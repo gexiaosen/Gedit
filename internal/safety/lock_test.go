@@ -42,6 +42,53 @@ func TestAcquireExclusiveReturnsErrLocked(t *testing.T) {
 	}
 }
 
+// TestStaleLockDetectsPidReuse reproduces P2-5: a live pid whose recorded
+// process start time does not match the lock holder's means the pid was
+// recycled after the holder died; the lock must be treated stale even
+// though signal 0 succeeds.
+func TestStaleLockDetectsPidReuse(t *testing.T) {
+	pid := os.Getpid()
+
+	// Live pid, but the start time recorded in the lock belongs to a dead
+	// process: pid reuse.
+	if !staleLock(pid, 1, time.Now().Add(-time.Minute), time.Now()) {
+		t.Error("pid 存活但启动时间不符，应判为 stale（pid 复用）")
+	}
+
+	start, ok := processStartTicks(pid)
+	if !ok {
+		t.Skip("/proc 不可用，跳过启动时间一致性校验")
+	}
+	if staleLock(pid, start, time.Now(), time.Now()) {
+		t.Error("同一进程且启动时间一致，不应判为 stale")
+	}
+	if !staleLock(999999, start, time.Now(), time.Now().Add(-time.Minute)) {
+		t.Error("pid 已退出应判 stale")
+	}
+}
+
+// TestAcquireTakesOverReusedPidLock writes a lock whose holder pid is alive
+// now but whose recorded start time never matches, then Acquire must take
+// it over instead of returning ErrLocked.
+func TestAcquireTakesOverReusedPidLock(t *testing.T) {
+	root := t.TempDir()
+	now := time.Now()
+
+	if err := os.MkdirAll(filepath.Join(root, ".gedit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	content := []byte(fmt.Sprintf("%d %d %d\n", os.Getpid(), 1, now.Add(-time.Minute).UnixNano()))
+	if err := os.WriteFile(lockPath(t, root), content, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	l, err := Acquire(root, os.Getpid()+1, now)
+	if err != nil {
+		t.Fatalf("pid 复用留下的旧锁应被接管: %v", err)
+	}
+	defer l.Release()
+}
+
 func TestReleaseFreesLock(t *testing.T) {
 	root := t.TempDir()
 	now := time.Now()

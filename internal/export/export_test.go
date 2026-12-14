@@ -31,6 +31,48 @@ func TestMarkdownToHTMLStructure(t *testing.T) {
 	}
 }
 
+// TestRenderHTMLStripsFrontMatter reproduces the export defect: in the
+// standalone HTML (and the PDF that renders through it) the front matter must
+// not render as body text, and its title becomes the document title.
+func TestRenderHTMLStripsFrontMatterAndUsesTitle(t *testing.T) {
+	root := t.TempDir()
+	src := "---\ntitle: 网页标题\ntags: [工作]\naliases: [别名]\n---\n# 正文章节\n\n正文段落。\n"
+	mustWrite(t, filepath.Join(root, "note.md"), src)
+
+	html, err := RenderHTML(root, "note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leaked := range []string{"---", "tags:", "工作", "aliases:", "别名"} {
+		if strings.Contains(html, leaked) {
+			t.Errorf("front matter 被当作正文渲染 (%q):\n%s", leaked, html)
+		}
+	}
+	if !strings.Contains(html, "<title>网页标题</title>") {
+		t.Errorf("front matter title 未用作文档标题:\n%s", html)
+	}
+	for _, want := range []string{"正文章节", "正文段落"} {
+		if !strings.Contains(html, want) {
+			t.Errorf("正文丢失 %q:\n%s", want, html)
+		}
+	}
+}
+
+// TestMarkdownToHTMLStripsLeadingFrontMatter guards the direct renderer: a
+// caller passing source that still carries its front matter must not see the
+// YAML block rendered as paragraphs.
+func TestMarkdownToHTMLStripsLeadingFrontMatter(t *testing.T) {
+	html := MarkdownToHTML("---\ntitle: T\ntags: [a]\n---\n正文", "T")
+	for _, leaked := range []string{"---", "tags:", "[a]"} {
+		if strings.Contains(html, leaked) {
+			t.Errorf("front matter 进入 HTML 正文 (%q):\n%s", leaked, html)
+		}
+	}
+	if !strings.Contains(html, "正文") {
+		t.Errorf("正文丢失:\n%s", html)
+	}
+}
+
 func TestMarkdownToHTMLBlocks(t *testing.T) {
 	cases := []struct {
 		name  string

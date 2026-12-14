@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/eason/gedit/internal/props"
 )
 
 // Kind is what a file in the library is.
@@ -31,6 +33,9 @@ type File struct {
 	Kind    Kind
 	Size    int64
 	ModTime time.Time
+	// Aliases are the front matter aliases of the document, used when
+	// matching [[wiki links]] against the page alongside its title.
+	Aliases []string
 }
 
 // Folder is one real directory under the library root, in the order the
@@ -117,6 +122,11 @@ func Scan(root string) (Result, error) {
 			Kind:    kind,
 			Size:    fi.Size(),
 			ModTime: fi.ModTime(),
+		}
+		if kind == Markdown {
+			if data, err := os.ReadFile(path); err == nil {
+				f.Aliases = props.Parse(string(data)).Aliases
+			}
 		}
 		res.Files = append(res.Files, f)
 		return nil

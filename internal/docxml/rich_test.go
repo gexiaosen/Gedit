@@ -49,6 +49,68 @@ func TestRichRejectsUnsupported(t *testing.T) {
 	}
 }
 
+// TestRichPassthroughHRKeepsStructuredEditing reproduces D-5: a common page
+// with headings, lists, todos, a quote and a code block plus a horizontal
+// rule must open in the structured editor; the hr stays a verbatim source
+// block instead of pushing the whole page back to the source editor.
+func TestRichPassthroughHRKeepsStructuredEditing(t *testing.T) {
+	src := `<title>DocxXML 示例文档</title>
+<h2>二级标题</h2>
+<p>正文段落，包含 <b>粗体</b>、<em>斜体</em>、<del>删除线</del> 与 <code>行内代码</code>，并可指向 <a href="https://example.com">链接</a>。</p>
+<ul>
+  <li>列表项一
+  <ul>
+    <li>嵌套子项</li>
+  </ul>
+  </li>
+  <li>列表项二</li>
+</ul>
+<checkbox done="true">已完成的任务
+  <checkbox done="false">嵌套子任务</checkbox>
+</checkbox>
+<checkbox done="false">尚未完成的任务</checkbox>
+<blockquote>
+  <p>引用段落，用于验收 DocxXML 引用块的渲染与往返保存。</p>
+</blockquote>
+<pre lang="go"><code>package main
+
+import "fmt"
+
+func main() {
+	fmt.Println("DocxXML 代码块")
+}</code></pre>
+<hr/>`
+	r, err := ToRichText(src)
+	if err != nil {
+		t.Fatalf("含 hr/待办/引用/代码的常见页面应进入结构化编辑: %v", err)
+	}
+	if len(r.Raw) != 1 || r.Raw[0].Name != "hr" {
+		t.Fatalf("Raw = %+v，期望仅保留 hr 源码块", r.Raw)
+	}
+	out, err := FromRichTextRaw(r.Text, r.TitleXML, r.PropertiesXML, r.PreLangs, r.Raw, r.Extras)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "<hr/>") {
+		t.Errorf("hr 未原样保留:\n%s", out)
+	}
+	if strings.Index(out, "<pre") > strings.Index(out, "<hr/>") {
+		t.Errorf("hr 位置被移动到代码块之前:\n%s", out)
+	}
+	// A second round trip keeps the hr in place instead of dropping it.
+	r2, err := ToRichPage(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.Raw, r2.Extras)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out2, "<hr/>") {
+		t.Errorf("二次往返后 hr 丢失:\n%s", out2)
+	}
+}
+
 func TestCalloutRoundTripPreservesAttrs(t *testing.T) {
 	src := `<callout emoji="💡" background-color="light-orange" border-color="orange" text-color="orange"><p>提示 <b>重点</b></p></callout>`
 	r, err := ToRichText(src)

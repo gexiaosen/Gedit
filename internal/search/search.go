@@ -155,10 +155,11 @@ func (m *Matcher) MatchIndex(x *Index) []Match {
 }
 
 // seg is one rune of the source text with the offsets and optional
-// pinyin used to test a query word against it.
+// pinyin used to test a query word against it. lower is the rune itself,
+// lowercased, so matching never allocates a per-rune string.
 type seg struct {
 	lo, hi  int
-	lower   string
+	lower   rune
 	han     bool
 	full    string
 	initial string
@@ -187,7 +188,7 @@ func buildSegs(text string, usePinyin bool) []seg {
 	i := 0
 	for _, r := range text {
 		hi := i + utf8.RuneLen(r)
-		s := seg{lo: i, hi: hi, lower: strings.ToLower(string(r))}
+		s := seg{lo: i, hi: hi, lower: unicode.ToLower(r)}
 		if unicode.Is(unicode.Han, r) {
 			s.han = true
 			if usePinyin {
@@ -211,7 +212,7 @@ func directHits(segs []seg, text, w string) []Match {
 	for i := 0; i+len(wr) <= n; i++ {
 		ok := true
 		for j, r := range wr {
-			if segs[i+j].lower != string(r) {
+			if segs[i+j].lower != r {
 				ok = false
 				break
 			}
