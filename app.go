@@ -2174,7 +2174,9 @@ func (a *app) documentHeader(c *ui.Context) {
 		if a.openPath == "" {
 			return
 		}
-		if a.status != "" {
+		if a.opErr != "" {
+			ui.Text(c, a.opErr).FontSize(10.5).TextColor(t.Danger).MaxLines(2)
+		} else if a.status != "" {
 			ui.Text(c, a.status).FontSize(10.5).TextColor(t.TextMuted)
 		}
 		if a.dirty {
@@ -2195,13 +2197,19 @@ func (a *app) documentHeader(c *ui.Context) {
 			if ui.Button(c, "历史").Clicked() {
 				a.openVersions()
 			}
-			exportLabel := "导出"
-			if a.kind == library.Markdown {
-				exportLabel = "导出 HTML"
-			}
-			if ui.Button(c, exportLabel).Clicked() {
-				a.exportHTML()
-			}
+			exportBtn := ui.Button(c, "导出")
+			exportBtn.PopoverMenuButton(func(m *ui.Menu) {
+				if m.Item("导出 HTML…").Chosen() {
+					a.exportHTML()
+				}
+				if m.Item("导出 PDF…").Chosen() {
+					a.exportPDF()
+				}
+				m.Separator()
+				if m.Item("打印…").Chosen() {
+					a.printDocument()
+				}
+			})
 		}
 		if ui.Button(c, "专注").Clicked() {
 			a.focus = true

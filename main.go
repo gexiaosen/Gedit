@@ -67,6 +67,12 @@ func main() {
 	if os.Getenv("GEDIT_RICH") == "1" && a.kind == library.Markdown {
 		a.toggleEdit()
 	}
+	// Test hook: render the open document straight to a PDF file, skipping
+	// the save panel, so headless GUI verification can exercise the real
+	// export path without automating the native dialog.
+	if p := os.Getenv("GEDIT_PDF_OUT"); p != "" && a.rel != "" {
+		a.writePDF(a.rel, p)
+	}
 	if os.Getenv("GEDIT_EDIT") == "1" {
 		switch a.kind {
 		case library.Markdown:

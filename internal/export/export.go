@@ -67,14 +67,14 @@ func MarkdownToHTML(src, title string) string {
 	return b.String()
 }
 
-// ExportHTML converts one document to HTML and writes it to out. A .md file
+// RenderHTML converts one document to a standalone HTML string. A .md file
 // is converted as-is; a .xml file goes through docxml.ToMarkdown first. The
-// HTML lands in out, creating its parent directory if needed.
-func ExportHTML(root, rel, out string) error {
+// returned HTML is the same document ExportHTML writes to disk.
+func RenderHTML(root, rel string) (string, error) {
 	src := filepath.Join(root, rel)
 	data, err := os.ReadFile(src)
 	if err != nil {
-		return err
+		return "", err
 	}
 	var md, title string
 	switch strings.ToLower(filepath.Ext(rel)) {
@@ -84,20 +84,31 @@ func ExportHTML(root, rel, out string) error {
 	case ".xml":
 		view, err := docxml.ToMarkdown(string(data))
 		if err != nil {
-			return err
+			return "", err
 		}
 		md = view.Markdown
 		title = view.Title
 	default:
-		return fmt.Errorf("export: unsupported extension %q", filepath.Ext(rel))
+		return "", fmt.Errorf("export: unsupported extension %q", filepath.Ext(rel))
 	}
 	if title == "" {
 		title = strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel))
 	}
+	return MarkdownToHTML(md, title), nil
+}
+
+// ExportHTML converts one document to HTML and writes it to out. A .md file
+// is converted as-is; a .xml file goes through docxml.ToMarkdown first. The
+// HTML lands in out, creating its parent directory if needed.
+func ExportHTML(root, rel, out string) error {
+	html, err := RenderHTML(root, rel)
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(out, []byte(MarkdownToHTML(md, title)), 0o644)
+	return os.WriteFile(out, []byte(html), 0o644)
 }
 
 // ImportReport describes what ImportMarkdown copied and what it left behind.
