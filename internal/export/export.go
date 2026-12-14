@@ -136,7 +136,7 @@ func ExportMarkdown(root, rel, out string) error {
 	case ".md", ".markdown":
 		md = NormalizeMarkdown(string(data))
 	case ".xml":
-		view, err := docxml.ToMarkdown(string(data))
+		view, err := docxml.ToMarkdownExport(string(data))
 		if err != nil {
 			return err
 		}

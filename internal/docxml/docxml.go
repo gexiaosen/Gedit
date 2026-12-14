@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"strings"
 	"unicode"
 )
@@ -90,6 +91,18 @@ func Parse(src string) (*node, error) {
 // quotes, callouts, tables, images and links as Markdown for the viewer.
 // Blocks Gedit does not implement yet are named instead of drawn.
 func ToMarkdown(src string) (View, error) {
+	return renderMarkdown(src, false)
+}
+
+// ToMarkdownExport renders the page as Markdown for export instead of the
+// reading pane. Blocks the structured editor has no form for degrade to plain
+// Markdown without losing content: a document link becomes a [[wiki link]],
+// a footnote keeps its reference, and math keeps its source in a code span.
+func ToMarkdownExport(src string) (View, error) {
+	return renderMarkdown(src, true)
+}
+
+func renderMarkdown(src string, export bool) (View, error) {
 	root, err := Parse(src)
 	if err != nil {
 		return View{}, err
@@ -102,11 +115,82 @@ func ToMarkdown(src string) (View, error) {
 		}
 	}
 	var out strings.Builder
-	renderBlocks(root.Children, &out)
+	renderBlocks(root.Children, &out, export)
 	return View{Title: title, Markdown: strings.TrimSpace(out.String())}, nil
 }
 
-func renderBlocks(nodes []*node, out *strings.Builder) {
+// DocLink is a reference from one document to another: a Quiet
+// `<cite type="doc" href="relative/page.xml">` (or the legacy `<doc-link>`
+// alias). Target is the href when present, otherwise the doc-id.
+type DocLink struct {
+	Target string
+	Title  string
+	ByID   bool
+}
+
+// DocLinks lists every document link in src, in source order, walking nested
+// blocks as well as top-level elements. It is shared by the backlink pane,
+// the outgoing-link list and the app's in-app open handler.
+func DocLinks(src string) []DocLink {
+	root, err := Parse(src)
+	if err != nil {
+		return nil
+	}
+	var out []DocLink
+	var walk func(n *node)
+	walk = func(n *node) {
+		if dl, ok := docLinkOf(n); ok {
+			out = append(out, dl)
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	for _, c := range root.Children {
+		walk(c)
+	}
+	return out
+}
+
+// docLinkOf recognizes a document-link element: Quiet's `<cite type="doc">`
+// or the `<doc-link>` alias. A missing target leaves it a plain cite.
+func docLinkOf(n *node) (DocLink, bool) {
+	isDoc := n.Name == "doc-link" || (n.Name == "cite" && n.Attrs["type"] == "doc")
+	if !isDoc {
+		return DocLink{}, false
+	}
+	target := strings.TrimSpace(n.Attrs["href"])
+	byID := false
+	if target == "" {
+		target = strings.TrimSpace(n.Attrs["doc-id"])
+		byID = target != ""
+	}
+	if target == "" {
+		return DocLink{}, false
+	}
+	title := strings.TrimSpace(textOf(n))
+	if title == "" {
+		title = baseName(target)
+	}
+	return DocLink{Target: target, Title: title, ByID: byID}, true
+}
+
+func baseName(target string) string {
+	if i := strings.LastIndexAny(target, "/\\"); i >= 0 {
+		target = target[i+1:]
+	}
+	return strings.TrimSuffix(target, filepathExt(target))
+}
+
+func filepathExt(p string) string {
+	i := strings.LastIndexByte(p, '.')
+	if i < 0 {
+		return ""
+	}
+	return p[i:]
+}
+
+func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
 	for _, n := range nodes {
 		switch n.Name {
 		case "title", "properties", "comments":
@@ -118,22 +202,22 @@ func renderBlocks(nodes []*node, out *strings.Builder) {
 			}
 			out.WriteString(strings.Repeat("#", level))
 			out.WriteString(" ")
-			out.WriteString(inline(n))
+			out.WriteString(inline(n, export))
 			out.WriteString("\n\n")
 		case "p":
-			s := strings.TrimSpace(inline(n))
+			s := strings.TrimSpace(inline(n, export))
 			if s != "" {
 				out.WriteString(s)
 				out.WriteString("\n\n")
 			}
 		case "ul", "ol":
-			renderList(n, 0, out)
+			renderList(n, 0, out, export)
 			out.WriteString("\n")
 		case "checkbox":
-			renderCheckbox(n, 0, out)
+			renderCheckbox(n, 0, out, export)
 			out.WriteString("\n")
 		case "blockquote":
-			body := renderChildren(n)
+			body := renderChildren(n, export)
 			for _, line := range strings.Split(strings.TrimRight(body, "\n"), "\n") {
 				out.WriteString("> ")
 				out.WriteString(line)
@@ -151,7 +235,7 @@ func renderBlocks(nodes []*node, out *strings.Builder) {
 		case "hr":
 			out.WriteString("---\n\n")
 		case "callout":
-			body := renderChildren(n)
+			body := renderChildren(n, export)
 			if body != "" {
 				for _, line := range strings.Split(strings.TrimRight(body, "\n"), "\n") {
 					out.WriteString("> ")
@@ -171,11 +255,23 @@ func renderBlocks(nodes []*node, out *strings.Builder) {
 				fmt.Fprintf(out, "📎 %s\n\n", escape(name))
 			}
 		case "figure":
-			renderBlocks(n.Children, out)
+			renderBlocks(n.Children, out, export)
 		case "table":
-			renderTable(n, out)
+			renderTable(n, out, export)
 		case "grid", "column", "document", "doc", "fragment":
-			renderBlocks(n.Children, out)
+			renderBlocks(n.Children, out, export)
+		case "cite", "doc-link":
+			if dl, ok := docLinkOf(n); ok {
+				writeDocLinkBlock(n, dl, out, export)
+			} else {
+				renderUnknownBlock(n, out, export)
+			}
+		case "sub-page-list":
+			writeSubPageList(n, out, export)
+		case "toc":
+			writeTOC(n, out, export)
+		case "math":
+			writeMathBlock(n, out, export)
 		case "whiteboard":
 			out.WriteString("> 画板未实现（已在本次重写中排除）\n\n")
 		case "datatable":
@@ -189,38 +285,99 @@ func renderBlocks(nodes []*node, out *strings.Builder) {
 				fmt.Fprintf(out, "[%s](%s)\n\n", escape(title), href)
 			}
 		default:
-			// Unknown blocks get a placeholder comment and keep their source
-			// verbatim, so Markdown export never silently drops a block the
-			// structured editor has no form for.
-			if n.Raw != "" {
-				fmt.Fprintf(out, "<!-- gedit:unsupported: <%s> preserved verbatim -->\n", n.Name)
-				writeRawFence(out, n.Raw)
-				out.WriteString("\n")
-			} else if body := strings.TrimSpace(inline(n)); body != "" {
-				out.WriteString(body)
-				out.WriteString("\n\n")
-			}
+			renderUnknownBlock(n, out, export)
 		}
 	}
 }
 
-func renderList(n *node, depth int, out *strings.Builder) {
+// renderUnknownBlock keeps a block the structured editor cannot model: the
+// source stays verbatim in a fenced block in both the reader and the Markdown
+// export, so nothing drops on the way out.
+func renderUnknownBlock(n *node, out *strings.Builder, export bool) {
+	if n.Raw != "" {
+		fmt.Fprintf(out, "<!-- gedit:unsupported: <%s> preserved verbatim -->\n", n.Name)
+		writeRawFence(out, n.Raw)
+		out.WriteString("\n")
+	} else if body := strings.TrimSpace(inline(n, export)); body != "" {
+		out.WriteString(body)
+		out.WriteString("\n\n")
+	}
+}
+
+// writeDocLinkBlock renders a document link standing on its own as a card: the
+// title links into the app, the relative path stays visible beside it. In the
+// Markdown export the card degrades to a [[wiki link]] so the reference
+// survives outside Gedit.
+func writeDocLinkBlock(n *node, dl DocLink, out *strings.Builder, export bool) {
+	if export {
+		fmt.Fprintf(out, "[[%s]]\n\n", escape(dl.Title))
+		return
+	}
+	dest := docLinkDest(dl)
+	out.WriteString("> 📄 ")
+	fmt.Fprintf(out, "[%s](%s)\n", escape(dl.Title), dest)
+	fmt.Fprintf(out, "> `%s`\n\n", escape(dl.Target))
+}
+
+// docLinkDest encodes a document link as an internal destination the app's
+// OnLink handler recognizes; doc-id links use a separate scheme because an id
+// never resolves as a library-relative path.
+func docLinkDest(dl DocLink) string {
+	scheme := "gedit-doc://"
+	if dl.ByID {
+		scheme = "gedit-doc-id://"
+	}
+	return scheme + url.QueryEscape(dl.Target)
+}
+
+func writeSubPageList(n *node, out *strings.Builder, export bool) {
+	if export {
+		out.WriteString("<!-- gedit:sub-page-list 子页面列表 -->\n\n")
+		return
+	}
+	out.WriteString("> 📑 子页面列表（Gedit 暂不结构化展示，源码已原样保留）\n\n")
+}
+
+func writeTOC(n *node, out *strings.Builder, export bool) {
+	if export {
+		out.WriteString("<!-- gedit:toc 目录块 -->\n\n")
+		return
+	}
+	out.WriteString("> 📑 目录块（Gedit 暂不自动生成目录，源码已原样保留）\n\n")
+}
+
+// writeMathBlock keeps a math block's source verbatim: Gedit draws no LaTeX and
+// adds no math dependency, the source stays readable in a code block.
+func writeMathBlock(n *node, out *strings.Builder, export bool) {
+	code := strings.TrimRight(textOf(n), "\n")
+	if export {
+		out.WriteString("```math\n")
+		out.WriteString(code)
+		out.WriteString("\n```\n\n")
+		return
+	}
+	out.WriteString("> 公式（源码保留，不渲染 LaTeX）：`")
+	out.WriteString(strings.ReplaceAll(strings.TrimSpace(code), "`", "\\`"))
+	out.WriteString("`\n\n")
+}
+
+func renderList(n *node, depth int, out *strings.Builder, export bool) {
 	for _, li := range childrenNamed(n, "li") {
 		indent := strings.Repeat("  ", depth)
 		marker := "- "
 		if n.Name == "ol" {
 			marker = "1. "
 		}
-		text := strings.TrimSpace(inlineShallow(li))
+		text := strings.TrimSpace(inlineShallow(li, export))
 		out.WriteString(indent)
 		out.WriteString(marker)
 		out.WriteString(text)
 		out.WriteString("\n")
 		for _, child := range li.Children {
 			if child.Name == "ul" || child.Name == "ol" {
-				renderList(child, depth+1, out)
+				renderList(child, depth+1, out, export)
 			} else if child.Name == "p" {
-				s := strings.TrimSpace(inline(child))
+				s := strings.TrimSpace(inline(child, export))
 				if s != "" {
 					out.WriteString(indent)
 					out.WriteString("  ")
@@ -228,22 +385,22 @@ func renderList(n *node, depth int, out *strings.Builder) {
 					out.WriteString("\n")
 				}
 			} else if child.Name == "checkbox" {
-				renderCheckbox(child, depth+1, out)
+				renderCheckbox(child, depth+1, out, export)
 			}
 		}
 	}
 }
 
-func renderCheckbox(n *node, depth int, out *strings.Builder) {
+func renderCheckbox(n *node, depth int, out *strings.Builder, export bool) {
 	box := "[ ]"
 	if n.Attrs["done"] == "true" {
 		box = "[x]"
 	}
 	indent := strings.Repeat("  ", depth)
-	fmt.Fprintf(out, "%s- %s %s\n", indent, box, strings.TrimSpace(inlineShallow(n)))
+	fmt.Fprintf(out, "%s- %s %s\n", indent, box, strings.TrimSpace(inlineShallow(n, export)))
 	for _, c := range n.Children {
 		if c.Name == "checkbox" {
-			renderCheckbox(c, depth+1, out)
+			renderCheckbox(c, depth+1, out, export)
 		}
 	}
 }
@@ -275,7 +432,7 @@ func writeImage(n *node, out *strings.Builder) {
 	fmt.Fprintf(out, "![%s](%s)\n\n", escape(caption), src)
 }
 
-func renderTable(n *node, out *strings.Builder) {
+func renderTable(n *node, out *strings.Builder, export bool) {
 	var rows [][]string
 	var header []string
 	for _, sec := range n.Children {
@@ -288,7 +445,7 @@ func renderTable(n *node, out *strings.Builder) {
 				if td.Name != "td" && td.Name != "th" {
 					continue
 				}
-				cell := strings.TrimSpace(cellMarkdown(td))
+				cell := strings.TrimSpace(cellMarkdown(td, export))
 				cell = strings.ReplaceAll(cell, "\n", "<br>")
 				cell = strings.ReplaceAll(cell, "|", "\\|")
 				cells = append(cells, cell)
@@ -346,40 +503,40 @@ func renderTable(n *node, out *strings.Builder) {
 	out.WriteString("\n")
 }
 
-func cellMarkdown(n *node) string {
+func cellMarkdown(n *node, export bool) string {
 	for _, c := range n.Children {
 		if isBlock(c.Name) {
-			return renderChildren(n)
+			return renderChildren(n, export)
 		}
 	}
-	return inline(n)
+	return inline(n, export)
 }
 
-func renderChildren(n *node) string {
+func renderChildren(n *node, export bool) string {
 	var b strings.Builder
-	renderBlocks(n.Children, &b)
+	renderBlocks(n.Children, &b, export)
 	return strings.TrimSpace(b.String())
 }
 
-func inline(n *node) string {
+func inline(n *node, export bool) string {
 	var b strings.Builder
-	inlineInto(n, &b)
+	inlineInto(n, &b, export)
 	return strings.TrimSpace(b.String())
 }
 
 // inlineShallow renders a node's own text and inline children, but not
 // nested block children such as lists or paragraphs.
-func inlineShallow(n *node) string {
+func inlineShallow(n *node, export bool) string {
 	var b strings.Builder
-	inlineParts(n, &b, true)
+	inlineParts(n, &b, true, export)
 	return strings.TrimSpace(b.String())
 }
 
-func inlineInto(n *node, b *strings.Builder) {
-	inlineParts(n, b, false)
+func inlineInto(n *node, b *strings.Builder, export bool) {
+	inlineParts(n, b, false, export)
 }
 
-func inlineParts(n *node, b *strings.Builder, shallow bool) {
+func inlineParts(n *node, b *strings.Builder, shallow bool, export bool) {
 	if len(n.Items) == 0 {
 		b.WriteString(escape(n.Text))
 		return
@@ -392,27 +549,27 @@ func inlineParts(n *node, b *strings.Builder, shallow bool) {
 		if shallow && isBlock(it.child.Name) {
 			continue
 		}
-		inlineNode(it.child, b)
+		inlineNode(it.child, b, export)
 	}
 }
 
-func inlineNode(n *node, b *strings.Builder) {
+func inlineNode(n *node, b *strings.Builder, export bool) {
 	switch n.Name {
 	case "b", "strong":
 		b.WriteString("**")
-		inlineInto(n, b)
+		inlineInto(n, b, export)
 		b.WriteString("**")
 	case "i", "em":
 		b.WriteString("*")
-		inlineInto(n, b)
+		inlineInto(n, b, export)
 		b.WriteString("*")
 	case "u":
 		b.WriteString("<u>")
-		inlineInto(n, b)
+		inlineInto(n, b, export)
 		b.WriteString("</u>")
 	case "del", "s", "strike":
 		b.WriteString("~~")
-		inlineInto(n, b)
+		inlineInto(n, b, export)
 		b.WriteString("~~")
 	case "code":
 		b.WriteString("`")
@@ -420,15 +577,23 @@ func inlineNode(n *node, b *strings.Builder) {
 		b.WriteString("`")
 	case "a":
 		href := n.Attrs["href"]
-		label := strings.TrimSpace(inline(n))
+		label := strings.TrimSpace(inline(n, export))
 		if href == "" {
 			b.WriteString(label)
 		} else {
 			fmt.Fprintf(b, "[%s](%s)", label, href)
 		}
-	case "cite":
+	case "cite", "doc-link":
+		if dl, ok := docLinkOf(n); ok {
+			if export {
+				fmt.Fprintf(b, "[[%s]]", escape(dl.Title))
+			} else {
+				fmt.Fprintf(b, "[%s](%s) `%s`", escape(dl.Title), docLinkDest(dl), escape(dl.Target))
+			}
+			return
+		}
 		href := n.Attrs["href"]
-		label := strings.TrimSpace(inline(n))
+		label := strings.TrimSpace(inline(n, export))
 		if label == "" {
 			if n.Attrs["type"] == "user" {
 				label = "@用户"
@@ -442,6 +607,8 @@ func inlineNode(n *node, b *strings.Builder) {
 			fmt.Fprintf(b, "[%s](%s)", label, href)
 		}
 	case "latex":
+		// The equation source is kept verbatim; Gedit renders no LaTeX and
+		// adds no math dependency.
 		b.WriteString("`")
 		b.WriteString(strings.ReplaceAll(textOf(n), "`", "\\`"))
 		b.WriteString("`")
@@ -450,12 +617,12 @@ func inlineNode(n *node, b *strings.Builder) {
 	case "footnote-ref":
 		fmt.Fprintf(b, "[^%s]", n.Attrs["id"])
 	case "span", "p", "checkbox", "li", "title":
-		inlineInto(n, b)
+		inlineInto(n, b, export)
 	case "img":
 		writeImage(n, b)
 	default:
 		if !isBlock(n.Name) {
-			inlineInto(n, b)
+			inlineInto(n, b, export)
 		}
 	}
 }
@@ -464,6 +631,7 @@ func isBlock(name string) bool {
 	switch name {
 	case "p", "ul", "ol", "li", "checkbox", "blockquote", "pre", "hr", "callout",
 		"img", "source", "figure", "table", "grid", "column", "whiteboard", "datatable", "sheet", "bookmark",
+		"sub-page-list", "toc", "math",
 		"h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "comments", "properties", "title":
 		return true
 	default:
@@ -545,4 +713,21 @@ func PlainText(src string) string {
 		}
 	}
 	return strings.Join(strings.Fields(strings.ReplaceAll(b.String(), "\r", " ")), " ")
+}
+
+// ReferencedText returns the plain text plus synthetic [[target]] references
+// for every document link, so wiki-link based backlink and outgoing matching
+// recognizes DocxXML document links the same way it recognizes [[wiki links]].
+func ReferencedText(src string) string {
+	var b strings.Builder
+	b.WriteString(PlainText(src))
+	for _, dl := range DocLinks(src) {
+		if t := strings.TrimSpace(dl.Target); t != "" {
+			b.WriteString(" [[" + t + "]]")
+		}
+		if t := strings.TrimSpace(dl.Title); t != "" {
+			b.WriteString(" [[" + t + "]]")
+		}
+	}
+	return b.String()
 }

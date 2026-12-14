@@ -567,6 +567,7 @@ func (a *app) open(f library.File) {
 			Theme:     a.markdownTheme(),
 			WrapCode:  false,
 			LoadImage: markdown.FileImages(a.root),
+			OnLink:    a.openDocLinkURL,
 		}
 	case library.DataTable:
 		t, err := datatable.Load(a.root, f.Rel)
@@ -1752,6 +1753,7 @@ func (a *app) docxRichReader(c *ui.Context) {
 					Font:     a.editorFont(),
 					ReadOnly: true,
 					Label:    "DocxXML 正文",
+					OnLink:   a.openDocLinkURL,
 				}).Fill()
 			})
 		})
@@ -1780,6 +1782,7 @@ func (a *app) docxRichEditor(c *ui.Context) {
 					Label:        "DocxXML 正文",
 					Spans:        a.dimFocusParagraphs,
 					SpansVersion: a.focusPara,
+					OnLink:       a.openDocLinkURL,
 				}).Fill()
 				if a.focusRich {
 					ed.AutoFocus()
@@ -2411,6 +2414,7 @@ func (a *app) documentHeader(c *ui.Context) {
 			if ui.Button(c, fmt.Sprintf("评论 · %d", a.unresolvedComments())).Clicked() {
 				a.toggleComments()
 			}
+			a.insertDocLinkMenu(c)
 		}
 		if a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
 			if ui.Button(c, "历史").Clicked() {

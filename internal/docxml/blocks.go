@@ -20,13 +20,16 @@ type Extra struct {
 }
 
 // BlockMeta is the app data attached to the attachment run that stands for
-// an img or source block, so the writer can rebuild its DocxXML element
-// without losing attributes the rich text has no slot for.
+// an img, source or doc-link block, so the writer can rebuild its DocxXML
+// element without losing attributes the rich text has no slot for.
 type BlockMeta struct {
-	Kind   string // "img" or "source"
+	Kind   string
 	Attrs  map[string]string
 	Order  []string
 	Figure bool
+	// Text keeps an element's inner plain text: a doc-link's title. It is
+	// empty for image and source attachments, whose label lives in an attr.
+	Text string
 }
 
 // AttachmentMeta returns the block meta an attachment carries, if any.
@@ -126,6 +129,8 @@ func writeBlockMeta(b *strings.Builder, meta *BlockMeta) {
 			inner = "<figure>" + inner + "</figure>"
 		}
 		b.WriteString(inner + "\n")
+	case "cite", "doc-link":
+		fmt.Fprintf(b, "<%s%s>%s</%s>\n", meta.Kind, attrString(meta.Attrs, meta.Order), xmlEscape(meta.Text), meta.Kind)
 	}
 }
 
@@ -183,6 +188,64 @@ func supportedSource(n *node) bool {
 		return false
 	}
 	return len(n.Children) == 0
+}
+
+// supportedDocLink reports whether the element is a document link the
+// structured editor can model: Quiet's <cite type="doc"> or the <doc-link>
+// alias, with only recognized attributes and a plain-text inner title. Any
+// other shape stays a raw source block and round trips byte for byte.
+func supportedDocLink(n *node) bool {
+	switch n.Name {
+	case "cite":
+		if n.Attrs["type"] != "doc" {
+			return false
+		}
+		if !onlyAttrs(n, "type", "href", "doc-id", "file-type", "title") {
+			return false
+		}
+	case "doc-link":
+		if !onlyAttrs(n, "href", "doc-id", "title") {
+			return false
+		}
+	default:
+		return false
+	}
+	for _, c := range n.Children {
+		if c.Name != "br" {
+			return false
+		}
+	}
+	target := strings.TrimSpace(n.Attrs["href"])
+	if target == "" {
+		target = strings.TrimSpace(n.Attrs["doc-id"])
+	}
+	return target != ""
+}
+
+func docLinkParagraph(n *node) richtext.Paragraph {
+	attrs, order := attrsOf(n)
+	target := strings.TrimSpace(n.Attrs["href"])
+	byID := false
+	if target == "" {
+		target = strings.TrimSpace(n.Attrs["doc-id"])
+		byID = target != ""
+	}
+	title := strings.TrimSpace(textOf(n))
+	if title == "" {
+		title = baseName(target)
+	}
+	meta := &BlockMeta{Kind: n.Name, Attrs: attrs, Order: order, Text: title}
+	dl := DocLink{Target: target, Title: title, ByID: byID}
+	at := &richtext.Attachment{URL: target, Name: title, Data: meta}
+	return richtext.Paragraph{
+		Runs: []richtext.Run{{
+			Text: string(richtext.ObjectReplacement),
+			Attributes: richtext.Attributes{
+				Attachment: at,
+				Link:       docLinkDest(dl),
+			},
+		}},
+	}
 }
 
 // supportedFigure returns the source child a figure wraps, or nil when the
