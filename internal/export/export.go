@@ -56,6 +56,11 @@ img { max-width: 100%; }
 // renderer. The document has no external JavaScript or CSS, and image paths
 // are left as the relative paths they were.
 func MarkdownToHTML(src, title string) string {
+	// The front matter is document metadata, not body text: strip it before
+	// rendering so YAML keys and values never show up as paragraphs.
+	if _, body, ok := splitFrontRaw(src); ok {
+		src = body
+	}
 	var b strings.Builder
 	b.WriteString("<!doctype html>\n")
 	b.WriteString(`<html lang="zh-CN"><head><meta charset="utf-8">`)
@@ -79,8 +84,14 @@ func RenderHTML(root, rel string) (string, error) {
 	var md, title string
 	switch strings.ToLower(filepath.Ext(rel)) {
 	case ".md":
-		md = string(data)
-		title = headingTitle(md)
+		front, body, hasFront := splitFrontRaw(string(data))
+		md = body
+		if hasFront {
+			title = frontMatterTitle(front)
+		}
+		if title == "" {
+			title = headingTitle(md)
+		}
 	case ".xml":
 		view, err := docxml.ToMarkdown(string(data))
 		if err != nil {
@@ -310,6 +321,28 @@ func uniquePath(dest string) (string, error) {
 		}
 	}
 	return "", errors.New("import: too many file collisions")
+}
+
+// frontMatterTitle reads a scalar `title:` value out of the raw front matter
+// block (the lines between the --- fences), trimming surrounding quotes. An
+// empty or list-valued title leaves the caller to fall back to the heading.
+func frontMatterTitle(front string) string {
+	for _, line := range strings.Split(front, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		i := strings.IndexByte(line, ':')
+		if i <= 0 || !strings.EqualFold(strings.TrimSpace(line[:i]), "title") {
+			continue
+		}
+		v := strings.TrimSpace(line[i+1:])
+		if v == "" || strings.HasPrefix(v, "[") || strings.HasPrefix(v, "{") {
+			return ""
+		}
+		return strings.Trim(v, `"'`)
+	}
+	return ""
 }
 
 // headingTitle takes the first Markdown heading as the document title, with

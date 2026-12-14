@@ -9,12 +9,13 @@ import (
 
 func TestMatch(t *testing.T) {
 	doc := library.File{
-		Path:  "/lib/notes/Weekly.md",
-		Rel:   "notes/Weekly.md",
-		Name:  "Weekly.md",
-		Title: "周报",
-		Ext:   ".md",
-		Kind:  library.Markdown,
+		Path:    "/lib/notes/Weekly.md",
+		Rel:     "notes/Weekly.md",
+		Name:    "Weekly.md",
+		Title:   "周报",
+		Ext:     ".md",
+		Kind:    library.Markdown,
+		Aliases: []string{"本周", "Weekly Note"},
 	}
 	cases := []struct {
 		target string
@@ -26,6 +27,8 @@ func TestMatch(t *testing.T) {
 		{"notes/weekly.md", true}, // path with extension
 		{"周报#章节", true},           // anchor stripped
 		{"周报|别名", true},           // display alias ignored
+		{"本周", true},              // front matter alias
+		{"weekly note", true},     // alias, case-insensitive
 		{"其他", false},
 		{"", false},
 	}

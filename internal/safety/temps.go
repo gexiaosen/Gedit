@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -26,13 +27,28 @@ func RecoverTemps(root string, olderThan time.Duration, now time.Time) ([]string
 		if err != nil {
 			return nil
 		}
-		if d.IsDir() && recoverSkipDirs[d.Name()] {
-			return filepath.SkipDir
-		}
 		if d.IsDir() {
+			// .gedit keeps its lock, snapshots and other state, but the
+			// leftover `.writing` atomic-write debris under it is crash
+			// recovery material like any other temp file, so descend.
+			if recoverSkipDirs[d.Name()] && d.Name() != ".gedit" {
+				return filepath.SkipDir
+			}
 			return nil
 		}
-		matched, _ := filepath.Match(tempPattern, d.Name())
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil {
+			return nil
+		}
+		inGedit := rel == ".gedit" || strings.HasPrefix(filepath.ToSlash(rel), ".gedit/")
+		matched := false
+		if inGedit {
+			// Only unfinished atomic writes go; the lock and finished
+			// snapshots stay untouched.
+			matched = strings.HasSuffix(d.Name(), ".writing")
+		} else {
+			matched, _ = filepath.Match(tempPattern, d.Name())
+		}
 		if !matched {
 			return nil
 		}

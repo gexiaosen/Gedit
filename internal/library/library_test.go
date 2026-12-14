@@ -44,6 +44,42 @@ func TestScanListsSupportedDocumentsAndSkipsInternalDirs(t *testing.T) {
 	}
 }
 
+func TestScanReadsFrontMatterAliases(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(root, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("Plan.md", "---\naliases: [方案, 计划]\ntags: [工作]\n---\n# Plan\n")
+	write("Empty.xml", "<doc/>")
+
+	res, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Files) != 2 {
+		t.Fatalf("files = %+v", res.Files)
+	}
+	var plan *File
+	for i := range res.Files {
+		if res.Files[i].Rel == "Plan.md" {
+			plan = &res.Files[i]
+		}
+	}
+	if plan == nil {
+		t.Fatal("Plan.md not scanned")
+	}
+	if len(plan.Aliases) != 2 || plan.Aliases[0] != "方案" || plan.Aliases[1] != "计划" {
+		t.Fatalf("aliases = %v, 期望 [方案 计划]", plan.Aliases)
+	}
+}
+
 func TestFilter(t *testing.T) {
 	files := []File{
 		{Rel: "Inbox.md", Title: "Inbox"},

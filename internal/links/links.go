@@ -45,7 +45,15 @@ func Match(target string, doc library.File) bool {
 	title := strings.ToLower(doc.Title)
 	rel := strings.ToLower(strings.TrimSuffix(doc.Rel, doc.Ext))
 	name := strings.ToLower(strings.TrimSuffix(doc.Name, doc.Ext))
-	return t == title || t == rel || t == name
+	if t == title || t == rel || t == name {
+		return true
+	}
+	for _, alias := range doc.Aliases {
+		if t == strings.ToLower(strings.TrimSpace(alias)) {
+			return true
+		}
+	}
+	return false
 }
 
 // Find returns the inner target text of every wiki link in src, in order.

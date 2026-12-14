@@ -41,7 +41,8 @@ func Acquire(root string, pid int, now time.Time) (*Lock, error) {
 		return nil, err
 	}
 	path := filepath.Join(meta, "lock")
-	content := []byte(fmt.Sprintf("%d %d\n", pid, now.UnixNano()))
+	start, _ := processStartTicks(pid)
+	content := []byte(fmt.Sprintf("%d %d %d\n", pid, start, now.UnixNano()))
 
 	l, err := createLockFile(path, pid, content)
 	if err == nil {
@@ -51,8 +52,8 @@ func Acquire(root string, pid int, now time.Time) (*Lock, error) {
 		return nil, err
 	}
 
-	owner, at, ok := readLockFile(path)
-	if ok && !staleLock(owner, at, now) {
+	owner, ownerStart, at, ok := readLockFile(path)
+	if ok && !staleLock(owner, ownerStart, at, now) {
 		return nil, ErrLocked
 	}
 
@@ -78,7 +79,7 @@ func (l *Lock) Release() error {
 	} else if err != nil {
 		return err
 	}
-	owner, _, ok := readLockFile(l.path)
+	owner, _, _, ok := readLockFile(l.path)
 	if !ok || owner != l.pid {
 		return ErrNotOwner
 	}
@@ -102,26 +103,46 @@ func createLockFile(path string, pid int, content []byte) (*Lock, error) {
 	return &Lock{path: path, pid: pid}, nil
 }
 
-func readLockFile(path string) (pid int, at time.Time, ok bool) {
+// readLockFile parses a lock file. The modern format records the holder's
+// pid, its process start time in clock ticks and the lock time; an older
+// two-field lock has no start time, in which case ownerStart is zero and the
+// pid-reuse check is skipped.
+func readLockFile(path string) (pid int, ownerStart int64, at time.Time, ok bool) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return 0, time.Time{}, false
+		return 0, 0, time.Time{}, false
 	}
 	fields := strings.Fields(string(b))
 	if len(fields) < 2 {
-		return 0, time.Time{}, false
+		return 0, 0, time.Time{}, false
 	}
 	pid, err = strconv.Atoi(fields[0])
 	if err != nil {
-		return 0, time.Time{}, false
+		return 0, 0, time.Time{}, false
 	}
-	nanos, err := strconv.ParseInt(fields[1], 10, 64)
-	if err != nil {
-		return 0, time.Time{}, false
+	switch len(fields) {
+	case 2:
+		nanos, err := strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			return 0, 0, time.Time{}, false
+		}
+		return pid, 0, time.Unix(0, nanos), true
+	default:
+		ownerStart, err = strconv.ParseInt(fields[1], 10, 64)
+		if err != nil {
+			return 0, 0, time.Time{}, false
+		}
+		nanos, err := strconv.ParseInt(fields[2], 10, 64)
+		if err != nil {
+			return 0, 0, time.Time{}, false
+		}
+		return pid, ownerStart, time.Unix(0, nanos), true
 	}
-	return pid, time.Unix(0, nanos), true
 }
 
-func staleLock(pid int, at time.Time, now time.Time) bool {
-	return now.Sub(at) > lockStaleAfter || !pidExists(pid)
+// staleLock reports whether a lock held by pid can be taken over. The holder
+// is gone when its pid no longer exists, or when the pid was reused: the
+// live process's start time no longer matches the one recorded in the lock.
+func staleLock(pid int, ownerStart int64, at time.Time, now time.Time) bool {
+	return now.Sub(at) > lockStaleAfter || !pidAlive(pid, ownerStart)
 }

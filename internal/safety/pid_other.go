@@ -7,3 +7,15 @@ package safety
 func pidExists(pid int) bool {
 	return true
 }
+
+// pidAlive matches pidExists on platforms without a process start time
+// probe: pid reuse cannot be detected there, so liveness alone decides.
+func pidAlive(pid int, ownerStart int64) bool {
+	return pidExists(pid)
+}
+
+// processStartTicks is unavailable without /proc; the caller treats ok=false
+// as "skip the start-time check".
+func processStartTicks(pid int) (int64, bool) {
+	return 0, false
+}

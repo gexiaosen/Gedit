@@ -41,6 +41,12 @@ func richBlocks(root *node) []*node {
 	return root.Children
 }
 
+// passthroughBlocks are top-level blocks the structured editor has no
+// paragraph for, but which round trip byte for byte as a retained source
+// block. A page made of supported blocks plus only these still opens in the
+// structured editor instead of falling back to the source editor.
+var passthroughBlocks = map[string]bool{"hr": true}
+
 // ToRichText converts a page whose blocks are all supported by the
 // structured editor. It returns an error for anything it cannot round
 // trip, including tables, images, boards, comments and styled spans.
@@ -49,8 +55,10 @@ func ToRichText(src string) (Rich, error) {
 	if err != nil {
 		return Rich{}, err
 	}
-	if len(r.Raw) > 0 {
-		return Rich{}, fmt.Errorf("包含暂不支持结构化编辑的块：<%s>", r.Raw[0].Name)
+	for _, rb := range r.Raw {
+		if !passthroughBlocks[rb.Name] {
+			return Rich{}, fmt.Errorf("包含暂不支持结构化编辑的块：<%s>", rb.Name)
+		}
 	}
 	return r, nil
 }

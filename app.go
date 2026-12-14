@@ -130,6 +130,7 @@ type app struct {
 	xmlPropsXML   string
 	xmlPreLangs   []string
 	xmlExtras     []docxml.Extra
+	xmlRaw        []docxml.RawBlock
 	focusRich     bool
 
 	imageCache map[string]ui.ImageSource
@@ -456,6 +457,7 @@ func (a *app) open(f library.File) {
 	a.xmlPropsXML = ""
 	a.xmlPreLangs = nil
 	a.xmlExtras = nil
+	a.xmlRaw = nil
 	a.dirty = false
 	a.saveErr = ""
 	a.savedAt = time.Time{}
@@ -681,6 +683,7 @@ func (a *app) buildRichXML(src string) bool {
 	if err != nil {
 		a.xmlRich = nil
 		a.xmlStructured = false
+		a.xmlRaw = nil
 		return false
 	}
 	a.xmlRich = richtext.NewDocument(rich.Text)
@@ -691,12 +694,13 @@ func (a *app) buildRichXML(src string) bool {
 	a.xmlPropsXML = rich.PropertiesXML
 	a.xmlPreLangs = rich.PreLangs
 	a.xmlExtras = rich.Extras
+	a.xmlRaw = rich.Raw
 	return true
 }
 
 func (a *app) xmlCurrentText() (string, error) {
 	if a.xmlEditing && a.xmlStructured && a.xmlRich != nil {
-		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, nil, a.xmlExtras)
+		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, a.xmlRaw, a.xmlExtras)
 		if err != nil {
 			return "", err
 		}
@@ -1181,8 +1185,8 @@ func (a *app) view(c *ui.Context) {
 	if c.Shortcut(ui.Cmd, ui.KeyF) {
 		a.toggleFind()
 	}
-	if c.Shortcut(ui.Cmd, ui.KeyZ) && a.canUndoFileOp() {
-		a.undoLastFileOp()
+	if c.Shortcut(ui.Cmd, ui.KeyZ) {
+		a.requestUndo()
 	}
 	if c.Shortcut(0, ui.KeyEscape) {
 		switch {
@@ -1219,6 +1223,21 @@ func (a *app) view(c *ui.Context) {
 	}
 	a.dialogs(c)
 	a.paletteOverlay(c)
+}
+
+// requestUndo routes ⌘Z: the active rich editor keeps its own undo history,
+// so its own document undoes first and the file-operation stack is left
+// alone; only when no rich editor is focused does the shortcut undo the last
+// file operation. It reports whether a rich editor consumed the shortcut.
+func (a *app) requestUndo() bool {
+	if d := a.activeRichDoc(); d != nil {
+		d.Undo()
+		return true
+	}
+	if a.canUndoFileOp() {
+		a.undoLastFileOp()
+	}
+	return false
 }
 
 // canUndoFileOp reports whether ⌘Z should undo the last file operation. It

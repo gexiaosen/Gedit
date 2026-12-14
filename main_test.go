@@ -186,6 +186,48 @@ func TestDocxXMLStructuredSave(t *testing.T) {
 	}
 }
 
+// TestDocxXMLStructuredKeepsHrRaw verifies D-5 end to end: a common page with
+// a horizontal rule, todos, a quote and a code block enters structured
+// editing, the hr stays a retained source block, and saving writes it back
+// verbatim instead of dropping it.
+func TestDocxXMLStructuredKeepsHrRaw(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "Page.xml")
+	src := `<title>示例</title>
+<h2>二级标题</h2>
+<p>正文 <b>粗</b> 与 <code>代码</code>。</p>
+<checkbox done="true">已完成</checkbox>
+<checkbox done="false">未完成</checkbox>
+<blockquote><p>引用段落。</p></blockquote>
+<pre lang="go"><code>fmt.Println(1)</code></pre>
+<hr/>`
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(root)
+	a.openPath = path
+	if !a.buildRichXML(src) {
+		t.Fatal("含 hr/待办/引用/代码的页面应进入结构化编辑")
+	}
+	if !a.xmlStructured || a.xmlRich == nil {
+		t.Fatal("结构化编辑状态未建立")
+	}
+	if len(a.xmlRaw) != 1 || a.xmlRaw[0].Name != "hr" {
+		t.Fatalf("xmlRaw = %+v，期望仅保留 hr 源码块", a.xmlRaw)
+	}
+	a.kind = library.DocxXML
+	a.xmlEditing = true
+	text, err := a.xmlCurrentText()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<hr/>", `<checkbox done="true">已完成</checkbox>`, "<blockquote>", `lang="go"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("写回丢失 %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestMarkdownSourceSavesExactly(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "Raw.md")
