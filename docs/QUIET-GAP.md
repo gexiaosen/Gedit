@@ -263,3 +263,41 @@
 - **Gedit 反向已有、Quiet 侧未确认**：全库拼音搜索（`internal/search/search.go:171`；Quiet `natural.rs` 未见拼音搜索证据）；独立 HTML 导出（`internal/export/export.go:58`；Quiet `.html` 为只读）。
 - **未确认项**：F08 库外文件独立窗口、B14 脚注编辑路径、B16 Markdown 自动触发与 `/` 菜单、I05 Logseq/iA Writer 专门导入、I10 富文本结构粘贴、H07 Quiet 崩溃临时恢复对应实现、Z04 镜像/Git 备份用户路径。以上需在对应批次开工前先核源码或跑冒烟确认。
 - **证据限制**：Gedit 侧 UI 行为以 `app.go`/`files.go`/`media.go`/`outline.go`/`trash.go`/`tabs.go`/`tableops.go`/`search.go` 与 `internal/**` 为准；Quiet 侧行为以 `src/**`、`crates/core/src/**`、`crates/cli/src/**` 为准。未在上述路径命中的功能，未计入「已有」。
+
+## a16 更新（Gedit 0.2.0）
+
+上面 130 项矩阵是 a14 时点的快照。0.2.0 这一轮把其中影响日常主路径的部分补齐，逐项状态变化如下（未列出的行维持原结论）。
+
+| 项 | a14 | 0.2.0 | 实现位置 |
+|---|---|---|---|
+| 多顶层文件夹 | 缺失 | 已完成（库切换器 + 最近库列表，非"并排多个根"） | `internal/libraryroots`、`roots.go` |
+| 文档置顶 | 缺失 | 已完成 | `internal/pins`、`pins.go` |
+| 拖拽笔记到文件夹 | 部分 | 已完成（文档 → 文件夹/库根；文件夹拖放未做） | `internal/docmove`、`dragmove.go` |
+| 未使用附件扫描清理 | 缺失 | 仍未做 | — |
+| 文件夹页卡片叠/排序 | 缺失 | 仍未做 | — |
+| 图片属性（宽/对齐/图注/比例） | 部分 | 已完成 | `internal/docxml/blocks.go`、`richblocks.go` |
+| 附件块（插入/打开/chip） | 缺失 | 已完成 | `internal/docxml/rich.go`、`richblocks.go` |
+| Callout 结构化编辑 | 部分 | 已完成（emoji/底色/边框/文字色属性往返） | `internal/docxml/blocks.go` |
+| 表格合并单元格/列宽 | 缺失 | 仍未做（GFM 限制，改走数据表） | — |
+| 子文档/页面链接 | 缺失 | 已完成（`<cite type="doc">`/`<doc-link>`，卡片 + 内部打开 + 反链） | `doclinks.go`、`docxml.DocLinks` |
+| 特殊块（脚注/目录/公式/子页面列表） | 缺失 | 部分（源码保留 + 导出降级，不渲染） | `internal/docxml` passthrough |
+| 评论（回复/解决/面板） | 缺失 | 已完成（全文与选区引文，Markdown sidecar） | `internal/comment`、`comments.go` |
+| 数据表 v1 | 缺失 | 部分（CSV 真源的网格/类型/排序筛选/CLI，无 SQLite） | `internal/datatable`、`datatable_view.go` |
+| 导出 Markdown | 缺失 | 已完成（front matter 不进正文） | `internal/export` |
+| PDF 导出与打印 | 缺失 | 已完成（chromium/weasyprint/pandoc 探测） | `internal/pdfexport`、`pdfprint.go` |
+| Obsidian/Logseq/Typora 导入 | 部分 | 已完成（SiYuan 未支持） | `internal/importer` |
+| 文档属性 icon/cover/别名 | 部分 | 已完成（编辑面板 + 头部展示） | `internal/props`、`docprops.go` |
+| 模板占位符全集 | 部分 | 已完成（含中文别名与 `{{date:layout}}`） | `internal/props` |
+| 字数/阅读时长 | 缺失 | 已完成 | `internal/docinfo` |
+| 深色主题 + 字号/行高/页宽/打字机/段落聚焦 | 缺失 | 已完成（浅/深/跟随系统，其余主题未做） | `internal/prefs`、`theme_dark.go`、`theme_semantic.go` |
+| CLI v2 全套命令 | 部分 | 已完成（含 `--json`、退出码、`table`） | `cmd/gedit` |
+| 版本保留份数/命名/另存 | 部分 | 已完成（5–30 份、命名、另存、回收站 7/30 天） | `internal/safety`、`internal/trash`、`housekeeping.go` |
+| 反向链接按标题/相对路径命中 | 部分 | 已完成（H1 / front matter title / XML `<title>` / 相对 doc-link） | `internal/links`、`internal/library` |
+| 快速打开 / 命令面板 | 缺失 | 已完成（`⌘P` / `⌘K` / `⌘/`） | `palette.go` |
+| 分屏、多窗口、快速笔记浮窗、托盘 | 缺失 | 仍未做 | — |
+| 拼写检查、Vim 键位 | 缺失 | 仍未做 | — |
+| i18n/RTL、字体包、多套主题 | 缺失 | 仍未做 | — |
+| 同步、移动端、Web | 暂缓 | 仍暂缓 | — |
+| 画板、LaTeX/Mermaid、分栏、无障碍专项 | 不做 | 不做（LaTeX 源码保留不渲染） | — |
+
+量化：130 项中本轮把约 24 项从"缺失/部分"推到"已完成/部分完成"；按 a14 的 22/18/68/6 口径，现在大致是"已完成约 44、部分约 16、缺失约 42、未确认 6"，剩余缺失集中在数据表 v2/v3、窗口形态、外观与多语言、同步与移动端。
