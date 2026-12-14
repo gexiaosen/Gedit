@@ -46,6 +46,13 @@
 
 按"日常写作 + 资料管理"这条主路径核对，Gedit 0.2.0 已经能替代 Quiet 做本地 Markdown/DocxXML 的读写、检索、导航、导出与备份；Quiet 的高阶能力（数据表 v2/v3、同步、移动端、画板、Mermaid/LaTeX）Gedit 没有或只做了简化版，详见 §6。
 
+### 两项 P1 修复的定点复验（`docs/QA-A16-fix.md`）
+
+| 项 | 结论 | 证据 |
+|---|---|---|
+| 深色活动标签浅灰残留 | 通过 | 活动标签底色采样 `#202020`（原 `#e9e9e7`），搜索选中行 `#2c2c2c`，错误横幅改用 `semDangerTint`；`docs/shots/qa-fix/dark-tabs-fixed.png`、`dark-error-banner.png` |
+| 反链四种写法与同来源去重 | 通过 | H1 标题 / front matter 别名 / 库内路径 / 相对路径 doc-link 在 GUI 与 CLI 均命中；`写作功能.md` 得到 4 行来源，README 内三种写法只列 1 次；`docs/shots/qa-fix/gui-backlinks-*.png` |
+
 ## 4. 验收证据索引
 
 - `docs/QA-A16.md`：第二轮全量复验（12 项新能力 + 回归 + 缺陷分级）
