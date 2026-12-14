@@ -56,7 +56,7 @@ func (a *app) searchText(f library.File) string {
 	} else if f.Kind == library.DocxXML {
 		// Backlinks match [[wiki links]]: a document link contributes its
 		// target and title as synthetic references so the pane recognizes it.
-		text = docxml.ReferencedText(text)
+		text = docxml.ReferencedText(text, f.Rel)
 	}
 	if a.searchDocs == nil {
 		a.searchDocs = map[string]searchDoc{}

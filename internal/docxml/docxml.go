@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"unicode"
 )
@@ -121,17 +122,23 @@ func renderMarkdown(src string, export bool) (View, error) {
 
 // DocLink is a reference from one document to another: a Quiet
 // `<cite type="doc" href="relative/page.xml">` (or the legacy `<doc-link>`
-// alias). Target is the href when present, otherwise the doc-id.
+// alias). Target is the href when present, otherwise the doc-id. Rel is the
+// href resolved against the source document's directory as a clean
+// library-relative path; it is empty when the link targets a doc-id, an
+// external URL, or escapes the library root.
 type DocLink struct {
 	Target string
 	Title  string
+	Rel    string
 	ByID   bool
 }
 
 // DocLinks lists every document link in src, in source order, walking nested
-// blocks as well as top-level elements. It is shared by the backlink pane,
-// the outgoing-link list and the app's in-app open handler.
-func DocLinks(src string) []DocLink {
+// blocks as well as top-level elements. sourceRel is the library-relative
+// path of the document src lives in; it lets each href be resolved to a
+// library-relative path for backlink matching. It is shared by the backlink
+// pane, the outgoing-link list and the app's in-app open handler.
+func DocLinks(src, sourceRel string) []DocLink {
 	root, err := Parse(src)
 	if err != nil {
 		return nil
@@ -140,6 +147,9 @@ func DocLinks(src string) []DocLink {
 	var walk func(n *node)
 	walk = func(n *node) {
 		if dl, ok := docLinkOf(n); ok {
+			if !dl.ByID {
+				dl.Rel = ResolveLinkRel(sourceRel, dl.Target)
+			}
 			out = append(out, dl)
 		}
 		for _, c := range n.Children {
@@ -150,6 +160,38 @@ func DocLinks(src string) []DocLink {
 		walk(c)
 	}
 	return out
+}
+
+// ResolveLinkRel turns an href relative to the source document into a clean
+// library-relative path using slash separators. It returns an empty string
+// when the href is empty, an external URL, absolute, carries no path, or
+// resolves above the library root.
+func ResolveLinkRel(sourceRel, href string) string {
+	href = strings.TrimSpace(href)
+	if href == "" {
+		return ""
+	}
+	if strings.HasPrefix(href, "http://") || strings.HasPrefix(href, "https://") ||
+		strings.HasPrefix(href, "mailto:") || strings.HasPrefix(href, "gedit-doc-id://") {
+		return ""
+	}
+	if i := strings.IndexByte(href, '#'); i >= 0 {
+		href = href[:i]
+	}
+	if i := strings.IndexByte(href, '?'); i >= 0 {
+		href = href[:i]
+	}
+	href = strings.TrimSpace(href)
+	if href == "" || strings.HasPrefix(href, "/") {
+		return ""
+	}
+	dir := filepath.Dir(filepath.FromSlash(sourceRel))
+	joined := filepath.Clean(filepath.Join(dir, filepath.FromSlash(href)))
+	joined = filepath.ToSlash(joined)
+	if joined == "." || joined == ".." || strings.HasPrefix(joined, "../") {
+		return ""
+	}
+	return joined
 }
 
 // docLinkOf recognizes a document-link element: Quiet's `<cite type="doc">`
@@ -718,11 +760,15 @@ func PlainText(src string) string {
 // ReferencedText returns the plain text plus synthetic [[target]] references
 // for every document link, so wiki-link based backlink and outgoing matching
 // recognizes DocxXML document links the same way it recognizes [[wiki links]].
-func ReferencedText(src string) string {
+// sourceRel is the library-relative path of the source document; a resolved
+// library-relative reference is emitted alongside the raw target and title.
+func ReferencedText(src, sourceRel string) string {
 	var b strings.Builder
 	b.WriteString(PlainText(src))
-	for _, dl := range DocLinks(src) {
-		if t := strings.TrimSpace(dl.Target); t != "" {
+	for _, dl := range DocLinks(src, sourceRel) {
+		if rel := strings.TrimSpace(dl.Rel); rel != "" {
+			b.WriteString(" [[" + rel + "]]")
+		} else if t := strings.TrimSpace(dl.Target); t != "" {
 			b.WriteString(" [[" + t + "]]")
 		}
 		if t := strings.TrimSpace(dl.Title); t != "" {

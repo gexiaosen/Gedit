@@ -5,6 +5,7 @@
 package links
 
 import (
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -26,8 +27,27 @@ type Backlink struct {
 // Match reports whether a raw link target (the text between [[ and ]]) refers
 // to doc. The target may be a title, a library-relative path (with or without
 // extension), or a path/title followed by |alias and #anchor. Matching is
-// case-insensitive, mirroring the editor's link resolution.
+// case-insensitive and trims surrounding whitespace, mirroring the editor's
+// link resolution.
 func Match(target string, doc library.File) bool {
+	t := cleanTarget(target)
+	if t == "" {
+		return false
+	}
+	lt := strings.ToLower(collapseSpace(t))
+	if lt == strings.ToLower(collapseSpace(doc.Title)) {
+		return true
+	}
+	for _, alias := range doc.Aliases {
+		if lt == strings.ToLower(collapseSpace(alias)) {
+			return true
+		}
+	}
+	return matchPath(t, doc.Rel, doc.Name, doc.Ext)
+}
+
+// cleanTarget strips the display alias and anchor from a [[...]] target.
+func cleanTarget(target string) string {
 	t := strings.TrimSpace(target)
 	if i := strings.IndexByte(t, '|'); i >= 0 {
 		t = t[:i]
@@ -35,25 +55,29 @@ func Match(target string, doc library.File) bool {
 	if i := strings.IndexByte(t, '#'); i >= 0 {
 		t = t[:i]
 	}
-	t = strings.TrimSpace(t)
-	if t == "" {
-		return false
-	}
-	t = strings.ToLower(t)
-	t = strings.TrimSuffix(t, ".md")
-	t = strings.TrimSuffix(t, ".markdown")
-	title := strings.ToLower(doc.Title)
-	rel := strings.ToLower(strings.TrimSuffix(doc.Rel, doc.Ext))
-	name := strings.ToLower(strings.TrimSuffix(doc.Name, doc.Ext))
-	if t == title || t == rel || t == name {
+	return strings.TrimSpace(t)
+}
+
+// matchPath compares a link target against a document's relative path and
+// file name. An extensionless spelling matches an extensioned one; a target
+// carrying a different document extension does not.
+func matchPath(target, rel, name, ext string) bool {
+	tl := strings.ToLower(filepath.ToSlash(strings.TrimSpace(target)))
+	relL := strings.ToLower(filepath.ToSlash(strings.TrimSpace(rel)))
+	nameL := strings.ToLower(filepath.ToSlash(strings.TrimSpace(name)))
+	if tl == relL || tl == nameL {
 		return true
 	}
-	for _, alias := range doc.Aliases {
-		if t == strings.ToLower(strings.TrimSpace(alias)) {
-			return true
-		}
+	tExt := filepath.Ext(tl)
+	if tExt != "" && tExt != ext {
+		return false
 	}
-	return false
+	return strings.TrimSuffix(relL, ext) == strings.TrimSuffix(tl, ext) ||
+		strings.TrimSuffix(nameL, ext) == strings.TrimSuffix(tl, ext)
+}
+
+func collapseSpace(s string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\r", " ")), " ")
 }
 
 // Find returns the inner target text of every wiki link in src, in order.
@@ -132,8 +156,4 @@ func excerpt(text, token string) string {
 		out += "…"
 	}
 	return out
-}
-
-func collapseSpace(s string) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\r", " ")), " ")
 }

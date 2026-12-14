@@ -133,6 +133,36 @@ func TestBacklinksCommand(t *testing.T) {
 	}
 }
 
+func TestBacklinksResolvesRelativeDocLinkAndTitle(t *testing.T) {
+	root := t.TempDir()
+	writeDoc(t, root, "子目录/相关文档.xml",
+		`<title>相关文档</title><p>指向 <cite type="doc" href="../文档.xml">DocxXML 示例文档</cite>。</p>`)
+	writeDoc(t, root, "文档.xml", `<title>DocxXML 示例文档</title><p>目标。</p>`)
+	writeDoc(t, root, "写作功能.md", "---\naliases: [功能清单]\n---\n# 写作功能样例\n")
+	writeDoc(t, root, "索引.md", "参见 [[写作功能样例]]、[[功能清单]]、[[写作功能.md]]。")
+
+	// 相对路径 doc-link：子目录文档指向库根的 文档.xml。
+	code, out, err := runCLI(t, root, "backlinks", "文档.xml")
+	if code != 0 {
+		t.Fatalf("backlinks 文档.xml 退出码 = %d, stderr: %s", code, err)
+	}
+	if !strings.Contains(out, "子目录/相关文档.xml") {
+		t.Errorf("backlinks 文档.xml 未列出相对路径来源:\n%s", out)
+	}
+
+	// H1 标题、别名、纯文件名/路径三种写法指向同一篇，来源只列一次。
+	code, out, err = runCLI(t, root, "backlinks", "写作功能.md")
+	if code != 0 {
+		t.Fatalf("backlinks 写作功能.md 退出码 = %d, stderr: %s", code, err)
+	}
+	if !strings.Contains(out, "索引.md") {
+		t.Errorf("backlinks 写作功能.md 未列出标题型来源:\n%s", out)
+	}
+	if strings.Count(out, "索引.md") != 1 {
+		t.Errorf("同一来源多种写法被重复列出:\n%s", out)
+	}
+}
+
 func TestTagsCommand(t *testing.T) {
 	root := v2Library(t)
 

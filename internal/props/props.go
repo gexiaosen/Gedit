@@ -13,8 +13,9 @@ import (
 )
 
 // Props is what the header of a document shows: its tags and aliases, and
-// the icon, cover and date it asks for.
+// the icon, cover, date and explicit title it asks for.
 type Props struct {
+	Title   string
 	Tags    []string
 	Aliases []string
 	Icon    string
@@ -37,6 +38,8 @@ func Parse(src string) Props {
 			continue
 		}
 		switch key {
+		case "title":
+			p.Title = unquote(strings.TrimSpace(value))
 		case "tags", "tag":
 			p.Tags, i = readList(lines, i, value)
 		case "aliases", "alias":

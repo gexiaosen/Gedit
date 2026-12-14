@@ -4,9 +4,11 @@ package library
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -114,19 +116,29 @@ func Scan(root string) (Result, error) {
 		if err != nil {
 			return nil
 		}
+		stem := strings.TrimSuffix(d.Name(), filepath.Ext(d.Name()))
 		f := File{
 			Path:    path,
 			Rel:     rel,
 			Name:    d.Name(),
-			Title:   strings.TrimSuffix(d.Name(), filepath.Ext(d.Name())),
+			Title:   stem,
 			Ext:     ext,
 			Kind:    kind,
 			Size:    fi.Size(),
 			ModTime: fi.ModTime(),
 		}
-		if kind == Markdown {
-			if data, err := os.ReadFile(path); err == nil {
-				f.Aliases = props.Parse(string(data)).Aliases
+		// Titles and aliases are read from the file head only: a backlink
+		// match never needs the whole body, and a 4 KB cap keeps scanning a
+		// large library fast.
+		if head, err := readHead(path, headTitleLimit); err == nil {
+			src := string(head)
+			switch kind {
+			case Markdown:
+				pr := props.Parse(src)
+				f.Aliases = pr.Aliases
+				f.Title = firstNonEmptyTitle(pr.Title, markdownH1(src), stem)
+			case DocxXML:
+				f.Title = firstNonEmptyTitle(xmlDocTitle(src), stem)
 			}
 		}
 		res.Files = append(res.Files, f)
@@ -166,6 +178,85 @@ func skipDir(name string) bool {
 	default:
 		return false
 	}
+}
+
+// headTitleLimit caps the bytes scanned for a document title and aliases.
+// Front matter and the first heading live at the head of the file; reading
+// more would only slow a library scan for no matching benefit.
+const headTitleLimit = 4 << 10
+
+// readHead reads up to limit bytes from path. A short file is not an error.
+func readHead(path string, limit int) ([]byte, error) {
+	fh, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer fh.Close()
+	buf := make([]byte, limit)
+	n, err := io.ReadFull(fh, buf)
+	if err == io.ErrUnexpectedEOF || err == io.EOF {
+		err = nil
+	}
+	return buf[:n], err
+}
+
+func firstNonEmptyTitle(candidates ...string) string {
+	for _, c := range candidates {
+		if s := strings.TrimSpace(c); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+var h1Re = regexp.MustCompile(`^#\s+(.+?)\s*#*\s*$`)
+
+// markdownH1 returns the first level-one heading in src, skipping the front
+// matter block and fenced code blocks. An empty string means no H1 was found.
+func markdownH1(src string) string {
+	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
+	start := 0
+	if len(lines) > 0 && strings.TrimSpace(lines[0]) == "---" {
+		for i := 1; i < len(lines); i++ {
+			if strings.TrimSpace(lines[i]) == "---" {
+				start = i + 1
+				break
+			}
+		}
+	}
+	inFence := false
+	for i := start; i < len(lines); i++ {
+		t := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			inFence = !inFence
+			continue
+		}
+		if inFence {
+			continue
+		}
+		if m := h1Re.FindStringSubmatch(t); m != nil {
+			return strings.TrimSpace(m[1])
+		}
+	}
+	return ""
+}
+
+var xmlTitleRe = regexp.MustCompile(`(?s)<title[^>]*>(.*?)</title>`)
+
+// xmlDocTitle returns the text of the first DocxXML <title> element, or an
+// empty string when the head carries none.
+func xmlDocTitle(src string) string {
+	m := xmlTitleRe.FindStringSubmatch(src)
+	if m == nil {
+		return ""
+	}
+	return strings.TrimSpace(unescapeXML(m[1]))
+}
+
+func unescapeXML(s string) string {
+	return strings.NewReplacer(
+		"&lt;", "<", "&gt;", ">", "&quot;", `"`, "&#39;", "'", "&apos;", "'", "&amp;", "&",
+	).Replace(s)
 }
 
 // Match reports whether a file's relative path or title contains query,
