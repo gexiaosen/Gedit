@@ -45,7 +45,14 @@ func richBlocks(root *node) []*node {
 // paragraph for, but which round trip byte for byte as a retained source
 // block. A page made of supported blocks plus only these still opens in the
 // structured editor instead of falling back to the source editor.
-var passthroughBlocks = map[string]bool{"hr": true}
+var passthroughBlocks = map[string]bool{
+	"hr": true,
+	// Read-only blocks Gedit does not structure yet: their source is kept
+	// verbatim and written back unchanged.
+	"sub-page-list": true,
+	"toc":           true,
+	"math":          true,
+}
 
 // ToRichText converts a page whose blocks are all supported by the
 // structured editor. It returns an error for anything it cannot round
@@ -120,6 +127,13 @@ func ToRichPage(src string) (Rich, error) {
 			} else {
 				keepRaw(n)
 			}
+			continue
+		case "cite", "doc-link":
+			if !supportedDocLink(n) {
+				keepRaw(n)
+				continue
+			}
+			paras = append(paras, docLinkParagraph(n))
 			continue
 		}
 		if !supportedBlock(n) {

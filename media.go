@@ -39,6 +39,11 @@ func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
 			changed = true
 			continue
 		}
+		if meta := docxml.AttachmentMeta(at); meta != nil && (meta.Kind == "cite" || meta.Kind == "doc-link") {
+			sourceChip(at, "📄 "+at.Name+" · "+at.URL)
+			changed = true
+			continue
+		}
 		path, ok := a.localImagePath(docPath, at.URL)
 		if !ok {
 			continue

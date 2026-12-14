@@ -98,7 +98,7 @@ func docSourceText(f library.File) string {
 	case library.Markdown:
 		return stripFrontMatter(string(b))
 	case library.DocxXML:
-		return docxml.PlainText(string(b))
+		return docxml.ReferencedText(string(b))
 	}
 	return ""
 }

@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/library"
 	linkspkg "github.com/eason/gedit/internal/links"
 	outlinepkg "github.com/eason/gedit/internal/outline"
@@ -192,12 +193,26 @@ func (a *app) currentSourceText() string {
 	return a.content
 }
 
-// outgoingLinks collects the [[...]] targets the current document references,
-// de-duplicated in source order, each matched against the open library.
+// outgoingLinks collects the [[...]] targets and DocxXML document links the
+// current document references, de-duplicated in source order, each matched
+// against the open library.
 func (a *app) outgoingLinks() []outgoingLink {
 	text := a.currentSourceText()
 	var out []outgoingLink
 	seen := map[string]bool{}
+	if a.kind == library.DocxXML {
+		for _, dl := range docxml.DocLinks(text) {
+			key := dl.Title
+			if key == "" {
+				key = dl.Target
+			}
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, outgoingLink{Target: dl.Title, File: a.resolveDocLink(dl.Target)})
+		}
+	}
 	for _, m := range wikiLinkRe.FindAllStringSubmatchIndex(text, -1) {
 		if len(m) < 4 {
 			continue

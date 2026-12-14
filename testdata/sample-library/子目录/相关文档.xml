@@ -1,0 +1,5 @@
+<title>相关文档</title>
+<p>主文档链接：<cite type="doc" href="../文档.xml" file-type="docx">DocxXML 示例文档</cite>，以及脚注<footnote-ref id="n1"/>与公式<latex>E = mc^2</latex>。</p>
+<sub-page-list/>
+<toc depth="2"/>
+<math>\sum_{i=1}^n i = \frac{n(n+1)}{2}</math>
