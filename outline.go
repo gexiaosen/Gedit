@@ -275,7 +275,7 @@ func (a *app) outlineList(c *ui.Context) {
 	items := a.outlineItems()
 	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
 		if len(items) == 0 {
-			ui.Text(c, "暂无标题").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+			ui.Text(c, "还没有标题").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
 		}
 		for _, it := range items {
 			it := it
@@ -306,7 +306,7 @@ func (a *app) outlineList(c *ui.Context) {
 func (a *app) backlinkList(c *ui.Context) {
 	t := c.Theme()
 	if len(a.backlinks) == 0 {
-		ui.Text(c, "这篇文档暂时没有反向链接").FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
+		ui.Text(c, "还没有反向链接").FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
 		return
 	}
 	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
@@ -333,7 +333,7 @@ func (a *app) outgoingList(c *ui.Context) {
 	t := c.Theme()
 	links := a.outgoingLinks()
 	if len(links) == 0 {
-		ui.Text(c, "本文档暂无 [[引用]]").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+		ui.Text(c, "还没有引用").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
 		return
 	}
 	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {

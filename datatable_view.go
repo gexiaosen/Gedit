@@ -111,10 +111,14 @@ func (a *app) dtGrid(c *ui.Context) {
 	ui.Column(c).WidthPercent(100).Children(func() {
 		// Header row: field name, type tag and, for sortable types, a
 		// click to sort by that column.
-		ui.Row(c).Height(32).Background(t.SurfaceHover).Children(func() {
+		ui.Row(c).Height(32).Background(t.SurfaceHover).
+			BorderWidth(0, 0, 1, 0).BorderColor(semBorder(t)).Children(func() {
 			for ci, f := range a.dt.Fields {
 				a.dtCellBox(c, f.Width, func() {
 					head := ui.Row(c).Gap(4).WidthPercent(100).AlignItems(ui.Center)
+					if f.Type == datatable.TypeNumber {
+						head.Justify(ui.End)
+					}
 					if f.Type.Sortable() {
 						if head.Clicked() {
 							if a.dtSortCol == ci {
@@ -139,7 +143,10 @@ func (a *app) dtGrid(c *ui.Context) {
 								suffix = " ↑"
 							}
 						}
-						ui.Text(c, name+suffix).FontSize(12).Bold().MaxLines(1).Grow(1)
+						label := ui.Text(c, name+suffix).FontSize(12).Bold().MaxLines(1)
+						if f.Type != datatable.TypeNumber {
+							label.Grow(1)
+						}
 						ui.Text(c, tableTypeLabel(f.Type)).FontSize(9.5).TextColor(t.TextMuted)
 					})
 				})
@@ -148,8 +155,12 @@ func (a *app) dtGrid(c *ui.Context) {
 
 		view := a.dt.View(a.dtFilter, a.dtSortCol, a.dtSortDesc)
 		if len(view) == 0 {
+			empty := "这张表还是空的"
+			if strings.TrimSpace(a.dtFilter) != "" {
+				empty = "没有匹配的记录"
+			}
 			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
-				ui.Text(c, "无记录").FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, empty).FontSize(12).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -181,7 +192,8 @@ func (a *app) dtRow(c *ui.Context, vr datatable.ViewRow) {
 		a.dt.Rows[rowIdx] = row
 	}
 
-	rowBox := ui.Row(c).Height(34).AlignItems(ui.Center)
+	rowBox := ui.Row(c).Height(34).AlignItems(ui.Center).
+		BorderWidth(0, 0, 1, 0).BorderColor(semBorder(t))
 	if rowIdx == a.dtSelRow {
 		rowBox.Background(rowSelected(t))
 	} else if rowBox.Hovered() {
@@ -375,7 +387,7 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 				f := a.dt.Fields[i]
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					name := f.Name
-					if input := ui.TextInput(c, &name).Width(130); input.Submitted() || name != f.Name {
+					if input := ui.TextInput(c, &name).Width(118); input.Submitted() || name != f.Name {
 						a.dtRenameField(i, name)
 					}
 					typeDraft := tableTypeLabel(f.Type)
@@ -385,12 +397,12 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 					}
 					if f.Type == datatable.TypeSelect {
 						optDraft := strings.Join(f.Options, ", ")
-						if input := ui.TextInput(c, &optDraft).Width(110); input.Submitted() ||
+						if input := ui.TextInput(c, &optDraft).Width(96); input.Submitted() ||
 							optDraft != strings.Join(f.Options, ", ") {
 							a.dtFieldOptions(i, optDraft)
 						}
 					}
-					del := ui.Button(c, "删").Width(30).Height(24).Padding(0, 0)
+					del := ui.Button(c, "删除")
 					if del.Clicked() {
 						a.dtRemoveField(i)
 					}
@@ -408,7 +420,7 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 				}
 			})
 			ui.Row(c).Justify(ui.End).Children(func() {
-				if ui.PrimaryButton(c, "关闭").Clicked() {
+				if ui.Button(c, "关闭").Clicked() {
 					a.dtFieldsOpen = false
 				}
 			})

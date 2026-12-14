@@ -211,7 +211,7 @@ func (a *app) exportMenu(c *ui.Context) {
 		if m.Item("保存为模板").Chosen() {
 			a.saveAsTemplate()
 		}
-	})
+	}, ui.PopoverMenuButtonOptions{Open: &a.exportMenuOpen})
 }
 
 // importMenu offers the source format the folder came from; the importer
@@ -230,7 +230,7 @@ func (a *app) importMenu(c *ui.Context) {
 		if m.Item("Logseq").Chosen() {
 			a.importSource(importer.SourceLogseq)
 		}
-	})
+	}, ui.PopoverMenuButtonOptions{Open: &a.importMenuOpen})
 }
 
 func (a *app) importSource(kind importer.Source) {

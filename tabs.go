@@ -140,7 +140,7 @@ func (a *app) tabBar(c *ui.Context) {
 					bg := ui.RGBA(0, 0, 0, 0)
 					fg := t.TextMuted
 					if active {
-						bg = ui.Hex("#e9e9e7")
+						bg = rowSelected(t)
 						fg = t.Text
 					}
 					tab := ui.Row(c).Height(28).Padding(0, 8).Gap(5).Radius(6).Background(bg)
