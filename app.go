@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/eason/gedit/internal/comment"
 	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
@@ -195,6 +196,21 @@ type app struct {
 	srcTypeLine     int
 	srcTypeVersion  uint64
 	appearanceOpen  bool
+
+	// Comments: review threads for the current document. DocxXML threads live
+	// in the page's <comments> block; Markdown threads live in a sidecar JSON
+	// beside the note. commentDrafts holds the pending reply per thread.
+	commentOpen       bool
+	commentWidth      float32
+	commentThreads    []*comment.Thread
+	commentFilter     int
+	commentDrafts     map[string]*string
+	commentNewText    string
+	commentPending    string
+	commentWhole      bool
+	commentDeleteOpen bool
+	commentDeleteID   string
+	commentErr        string
 }
 
 func newApp(root string) *app {
@@ -207,6 +223,7 @@ func newApp(root string) *app {
 		sidebar:        276,
 		searchSelected: -1,
 		outlineWidth:   230,
+		commentWidth:   280,
 	}
 	a.prefs = prefs.Load(root)
 	a.themeChoice = themeIndex(a.prefs.Theme)
@@ -427,6 +444,16 @@ func (a *app) open(f library.File) {
 	a.frontmatter = ""
 	a.shown = ""
 	a.backlinks = nil
+	a.commentOpen = false
+	a.commentFilter = 0
+	a.commentDrafts = map[string]*string{}
+	a.commentNewText = ""
+	a.commentPending = ""
+	a.commentWhole = false
+	a.commentDeleteOpen = false
+	a.commentDeleteID = ""
+	a.commentErr = ""
+	a.commentThreads = nil
 
 	a.revealPath(f.Rel)
 	a.rebuildRows()
@@ -485,6 +512,7 @@ func (a *app) open(f library.File) {
 			LoadImage: markdown.FileImages(a.root),
 		}
 	}
+	a.commentThreads = a.loadComments(f)
 	a.backlinks = a.findBacklinks(f)
 	a.status = fmt.Sprintf("%s · %s", f.Kind.String(), sizeText(f.Size))
 }
@@ -862,7 +890,11 @@ func (a *app) saveText() (string, error) {
 		}
 		return a.outputMarkdown(), nil
 	case library.DocxXML:
-		return a.xmlCurrentText()
+		text, err := a.xmlCurrentText()
+		if err != nil {
+			return "", err
+		}
+		return comment.InjectXML(text, a.commentThreads)
 	default:
 		return "", fmt.Errorf("此文件不支持编辑")
 	}
@@ -1164,7 +1196,7 @@ func (a *app) canUndoFileOp() bool {
 }
 
 func (a *app) anyModalOpen() bool {
-	return a.renameOpen || a.deleteOpen || a.purgeOpen || a.versionsOpen || a.versionAsk
+	return a.renameOpen || a.deleteOpen || a.purgeOpen || a.versionsOpen || a.versionAsk || a.commentDeleteOpen
 }
 
 // focusHeader is the slim header focus mode keeps: the title and the exit
@@ -1431,6 +1463,16 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 }
 
 func (a *app) readingPane(c *ui.Context) {
+	if a.commentOpen && !a.focus && !a.trashOpen && a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
+		ui.Split(c, &a.commentWidth, func() {
+			a.readingPaneBody(c)
+		}, func() {
+			a.commentPanel(c)
+		}).SplitSecond().SplitGap(0).SplitReset(280).SplitLimits(ui.SplitLimits{
+			FirstMin: 430, SecondMin: 220, SecondMax: 360,
+		}).Fill()
+		return
+	}
 	if a.outlineOpen && !a.focus && !a.trashOpen && a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
 		ui.Split(c, &a.outlineWidth, func() {
 			a.readingPaneBody(c)
@@ -2189,6 +2231,9 @@ func (a *app) documentHeader(c *ui.Context) {
 			}
 			if ui.Button(c, label).Clicked() {
 				a.outlineOpen = !a.outlineOpen
+			}
+			if ui.Button(c, fmt.Sprintf("评论 · %d", a.unresolvedComments())).Clicked() {
+				a.toggleComments()
 			}
 		}
 		if a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {

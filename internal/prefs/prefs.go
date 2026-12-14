@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // Defaults applied when a field is missing, unreadable, or out of range.
@@ -36,6 +37,7 @@ type Settings struct {
 	PageWidth      int     `json:"pageWidth"`
 	Typewriter     bool    `json:"typewriter"`
 	ParagraphFocus bool    `json:"paragraphFocus"`
+	Author         string  `json:"author"`
 }
 
 // Default returns the factory settings.
@@ -65,6 +67,7 @@ type rawSettings struct {
 	PageWidth      *int     `json:"pageWidth"`
 	Typewriter     *bool    `json:"typewriter"`
 	ParagraphFocus *bool    `json:"paragraphFocus"`
+	Author         *string  `json:"author"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -98,6 +101,9 @@ func Load(root string) Settings {
 	if raw.ParagraphFocus != nil {
 		out.ParagraphFocus = *raw.ParagraphFocus
 	}
+	if raw.Author != nil {
+		out.Author = strings.TrimSpace(*raw.Author)
+	}
 	return out
 }
 
@@ -126,7 +132,20 @@ func (s Settings) Normalize() Settings {
 		PageWidth:      normalizePageWidth(s.PageWidth),
 		Typewriter:     s.Typewriter,
 		ParagraphFocus: s.ParagraphFocus,
+		Author:         strings.TrimSpace(s.Author),
 	}
+}
+
+// AuthorName resolves the comment author: the configured author, then the
+// USER environment variable, then the fallback "我".
+func (s Settings) AuthorName() string {
+	if s.Author != "" {
+		return s.Author
+	}
+	if u := os.Getenv("USER"); u != "" {
+		return u
+	}
+	return "我"
 }
 
 func normalizeTheme(v string) string {
