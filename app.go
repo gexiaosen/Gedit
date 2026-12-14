@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eason/gedit/internal/comment"
+	"github.com/eason/gedit/internal/datatable"
 	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
@@ -132,6 +133,24 @@ type app struct {
 	xmlExtras     []docxml.Extra
 	xmlRaw        []docxml.RawBlock
 	focusRich     bool
+
+	// DataTable (CSV) document: dt is the loaded model. The edit, selection,
+	// sort and filter state here is transient; the CSV and the metadata JSON
+	// under .gedit/datatable are what survive a restart.
+	dt           *datatable.Table
+	dtSortCol    int
+	dtSortDesc   bool
+	dtFilter     string
+	dtEditRow    int
+	dtEditCol    int
+	dtSelRow     int
+	dtSource     bool
+	dtFieldsOpen bool
+	dtReloadNote string
+	dtSize       int64
+	dtModTime    time.Time
+	dtNewName    string
+	dtNewType    string
 
 	imageCache map[string]ui.ImageSource
 	tabs       []string
@@ -480,6 +499,17 @@ func (a *app) open(f library.File) {
 	a.commentErr = ""
 	a.commentThreads = nil
 
+	a.dt = nil
+	a.dtSortCol, a.dtSortDesc = -1, false
+	a.dtFilter = ""
+	a.dtEditRow, a.dtEditCol = -1, -1
+	a.dtSelRow = -1
+	a.dtSource = false
+	a.dtFieldsOpen = false
+	a.dtReloadNote = ""
+	a.dtNewName = ""
+	a.dtNewType = tableTypeLabel(datatable.TypeText)
+
 	a.revealPath(f.Rel)
 	a.rebuildRows()
 	if i := a.rowForPath(f.Path); i >= 0 {
@@ -536,6 +566,18 @@ func (a *app) open(f library.File) {
 			WrapCode:  false,
 			LoadImage: markdown.FileImages(a.root),
 		}
+	case library.DataTable:
+		t, err := datatable.Load(a.root, f.Rel)
+		if err != nil {
+			a.err = "数据表读取失败：" + err.Error()
+			a.shown = a.content
+			a.recordDiskSig(f.Path)
+			break
+		}
+		a.dt = t
+		a.dtSortCol = t.DefaultSortColumn()
+		a.dtSortDesc = t.DefaultSortDesc()
+		a.recordDiskSig(f.Path)
 	}
 	a.commentThreads = a.loadComments(f)
 	a.backlinks = a.findBacklinks(f)
@@ -725,7 +767,16 @@ func (a *app) markDirty() {
 		a.markMarkdownDirty()
 	case library.DocxXML:
 		a.markXMLDirty()
+	case library.DataTable:
+		a.markDataTableDirty()
 	}
+}
+
+func (a *app) markDataTableDirty() {
+	if a.kind != library.DataTable || a.dt == nil || a.openPath == "" {
+		return
+	}
+	a.scheduleSave()
 }
 
 func (a *app) markMarkdownDirty() {
@@ -771,6 +822,9 @@ func (a *app) flushSave(version int, path string) {
 
 func (a *app) flushSaveUI(version int, path string) {
 	if version != a.saveVersion || path != a.openPath || !a.dirty {
+		return
+	}
+	if a.checkExternalChange() {
 		return
 	}
 	start := time.Now()
@@ -828,6 +882,51 @@ func (a *app) snapshotBeforeWrite(path, text string) {
 	if _, err := (safety.Store{Root: a.root}).Snapshot(rel, old, a.snapshotRetention()); err != nil {
 		log.Printf("snapshot %s: %v", rel, err)
 	}
+}
+
+// recordDiskSig remembers the size and modification time of the open CSV
+// so an edit made outside Gedit can be noticed on the next save.
+func (a *app) recordDiskSig(path string) {
+	info, err := os.Stat(path)
+	if err != nil {
+		a.dtSize, a.dtModTime = 0, time.Time{}
+		return
+	}
+	a.dtSize, a.dtModTime = info.Size(), info.ModTime()
+}
+
+// checkExternalChange reloads the CSV from disk when it changed outside
+// Gedit: the CSV stays the source of truth, so on conflict the on-disk
+// content wins and pending in-memory edits are dropped. It reports whether
+// it reloaded.
+func (a *app) checkExternalChange() bool {
+	if a.kind != library.DataTable || a.openPath == "" || a.dt == nil {
+		return false
+	}
+	info, err := os.Stat(a.openPath)
+	if err != nil {
+		return false
+	}
+	if info.ModTime().Equal(a.dtModTime) && info.Size() == a.dtSize {
+		return false
+	}
+	if t, err := datatable.Load(a.root, a.rel); err == nil {
+		a.dt = t
+		a.dirty = false
+		if a.saveTimer != nil {
+			a.saveTimer.Stop()
+		}
+		a.dtSortCol = t.DefaultSortColumn()
+		a.dtSortDesc = t.DefaultSortDesc()
+		a.dtEditRow, a.dtEditCol = -1, -1
+		a.dtSelRow = -1
+		a.dtReloadNote = "外部已修改 CSV，已按磁盘内容重新加载"
+		if s, serr := t.SerializeCSV(); serr == nil {
+			a.content = s
+		}
+	}
+	a.recordDiskSig(a.openPath)
+	return true
 }
 
 // validateWrite keeps a broken DocxXML source out of the library. An
@@ -895,6 +994,9 @@ func (a *app) applySaved(text string) {
 		if !a.xmlStructured {
 			a.buildRichXML(text)
 		}
+	case library.DataTable:
+		a.recordDiskSig(a.openPath)
+		a.dtReloadNote = ""
 	}
 }
 
@@ -926,6 +1028,11 @@ func (a *app) saveText() (string, error) {
 			return "", err
 		}
 		return comment.InjectXML(text, a.commentThreads)
+	case library.DataTable:
+		if a.dt == nil {
+			return "", fmt.Errorf("数据表未就绪")
+		}
+		return a.dt.SerializeCSV()
 	default:
 		return "", fmt.Errorf("此文件不支持编辑")
 	}
@@ -936,6 +1043,9 @@ func (a *app) saveText() (string, error) {
 // or a failed write keeps it open.
 func (a *app) saveNow() bool {
 	if a.openPath == "" || !a.dirty {
+		return true
+	}
+	if a.checkExternalChange() {
 		return true
 	}
 	text, err := a.saveText()
@@ -1478,8 +1588,12 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 				})
 			}
 		} else {
+			icon := iconDoc
+			if r.node.file.Kind == library.DataTable {
+				icon = iconTable
+			}
 			box.Children(func() {
-				ui.Icon(c, iconDoc).FontSize(14.5).TextColor(t.TextMuted)
+				ui.Icon(c, icon).FontSize(14.5).TextColor(t.TextMuted)
 			})
 		}
 		ui.Text(c, r.title()).FontSize(12.5).MaxLines(1).Grow(1)
@@ -1536,6 +1650,9 @@ func (a *app) readingPaneBody(c *ui.Context) {
 			return
 		}
 		switch a.kind {
+		case library.DataTable:
+			a.datatableView(c)
+			return
 		case library.Markdown:
 			a.renderCover(c)
 			if a.editing {
@@ -2213,6 +2330,17 @@ func (a *app) stateLabel() string {
 			return "结构化阅读"
 		}
 		return "阅读"
+	case library.DataTable:
+		if a.saveErr != "" {
+			return "保存失败"
+		}
+		if a.dirty {
+			return "未保存…"
+		}
+		if a.dtSource {
+			return "源码"
+		}
+		return "数据表 · 已保存"
 	default:
 		return "只读"
 	}
@@ -2333,6 +2461,8 @@ func kindShort(k library.Kind) string {
 		return "MD"
 	case library.DocxXML:
 		return "XML"
+	case library.DataTable:
+		return "CSV"
 	default:
 		return "不支持"
 	}

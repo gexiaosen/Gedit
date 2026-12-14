@@ -472,6 +472,9 @@ func (a *app) newFromTemplate(name string) {
 }
 
 func (a *app) dialogs(c *ui.Context) {
+	if a.dtFieldsOpen {
+		a.datatableFieldsModal(c)
+	}
 	if a.renameOpen {
 		title := "重命名文档"
 		if a.renameIsDir {

@@ -68,6 +68,8 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdVersion(args)
 	case "open":
 		return c.cmdOpen(args)
+	case "table":
+		return c.cmdTable(args)
 	default:
 		fmt.Fprintf(stderr, "未知命令: %s\n\n", cmd)
 		printHelp(stderr)
@@ -148,6 +150,8 @@ func printHelp(w io.Writer) {
   version restore <相对路径> --index N
                                用第 N 份快照恢复文档内容
   open <相对路径>              打印文档绝对路径并提示用 GUI 打开（不启动图形界面）
+  table list <相对路径>        打印数据表表头与前 10 行；--json 输出结构化结果
+  table add-row <相对路径>     为数据表追加一行空记录
 
 全局参数:
   --library <目录>, -L <目录>  文档库目录（或环境变量 GEDIT_LIBRARY）；

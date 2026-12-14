@@ -707,3 +707,55 @@ func TestLocalImagePath(t *testing.T) {
 		t.Fatal("remote URL resolved as a local file")
 	}
 }
+
+func TestOpenDataTableGrid(t *testing.T) {
+	root := t.TempDir()
+	src := "项目,预算,完成\n\"首页, 改版\",12,true\n"
+	path := filepath.Join(root, "项目清单.csv")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(root)
+	if a.kind != library.DataTable || a.dt == nil {
+		t.Fatalf("kind = %v, dt = %v", a.kind, a.dt)
+	}
+	tt := ui.NewTester(a.view, 1120, 760)
+	for _, want := range []string{"项目", "预算", "完成", "增行", "字段…"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q: %q", want, tt.Texts())
+		}
+	}
+	a.dtFieldsOpen = true
+	tt = ui.NewTester(a.view, 1120, 760)
+	if !tt.HasText("字段管理") {
+		t.Fatalf("fields modal missing: %q", tt.Texts())
+	}
+}
+
+func TestDataTableSaveWritesCSV(t *testing.T) {
+	root := t.TempDir()
+	src := "项目,预算\n\"首页, 改版\",12\n"
+	path := filepath.Join(root, "项目清单.csv")
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := newApp(root)
+	if a.kind != library.DataTable {
+		t.Fatalf("kind = %v", a.kind)
+	}
+	if err := a.dt.SetCell(0, 1, "13"); err != nil {
+		t.Fatal(err)
+	}
+	a.markDirty()
+	if !a.saveNow() {
+		t.Fatalf("save failed: %v", a.saveErr)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	if !strings.Contains(got, `"首页, 改版"`) || !strings.Contains(got, "13") {
+		t.Fatalf("CSV write = %q", got)
+	}
+}

@@ -20,6 +20,7 @@ type Kind int
 const (
 	Markdown Kind = iota
 	DocxXML
+	DataTable
 	Unsupported
 )
 
@@ -149,6 +150,8 @@ func kindOf(ext string) (Kind, bool) {
 		return Markdown, true
 	case ".xml":
 		return DocxXML, true
+	case ".csv":
+		return DataTable, true
 	case ".excalidraw":
 		return Unsupported, true
 	default:
@@ -198,6 +201,8 @@ func (k Kind) String() string {
 		return "Markdown"
 	case DocxXML:
 		return "DocxXML"
+	case DataTable:
+		return "数据表"
 	default:
 		return "暂不支持"
 	}

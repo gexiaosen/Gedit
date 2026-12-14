@@ -97,6 +97,10 @@ step "新建文档 gedit new 冒烟/新页 --title 冒烟" \
 [[ -f "$LIB/冒烟/新页.md" ]] \
   || fail_step "新建文档 gedit new（未生成 冒烟/新页.md）"
 
+step "数据表列表 gedit table list" go run ./cmd/gedit --library "$LIB" table list 项目清单.csv
+step "数据表结构化输出 gedit table list --json" go run ./cmd/gedit --library "$LIB" --json table list 项目清单.csv
+step "数据表加行 gedit table add-row" go run ./cmd/gedit --library "$LIB" table add-row 项目清单.csv
+
 # --- 4. DocxXML AllBlocks 往返测试（用例名不存在时跳过并说明） -----------------
 
 echo "==> DocxXML AllBlocks 测试"

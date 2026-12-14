@@ -112,6 +112,12 @@ func main() {
 	if os.Getenv("GEDIT_SOLVE") == "1" && len(a.commentThreads) > 0 {
 		a.toggleSolve(a.commentThreads[0])
 	}
+	if os.Getenv("GEDIT_TABLE_FIELDS") == "1" && a.kind == library.DataTable {
+		a.dtFieldsOpen = true
+	}
+	if os.Getenv("GEDIT_TABLE_EDIT") == "1" && a.kind == library.DataTable && a.dt != nil && len(a.dt.Rows) > 0 {
+		a.dtEditRow, a.dtEditCol = 0, 0
+	}
 	mygo.App.WhenReady(func() {
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Gedit",
