@@ -1,0 +1,131 @@
+id	domain	feature	status	priority	evidence_quiet	evidence_gedit	suggestion
+F01	库与侧栏	真实文件夹扫描与磁盘目录树	已有	P0	crates/core/src/store.rs:1478	internal/library/library.go:55;internal/library/library.go:136;internal/library/library.go:149	保持
+F02	库与侧栏	多顶层文件夹并排（原地添加外部文件夹）	缺失	P2	crates/core/src/top_folders.rs:45;src/local_folders.rs:17	app.go:1247;internal/library/library.go:55	internal/library 支持多根登记与侧栏分组；M
+F03	库与侧栏	文件夹页卡片叠/列表视图、按列排序	缺失	P3	src/folder_page.rs:1;src/folder_card.rs:1;src/folder_table.rs:27	tree.go:52	后置；L
+F04	库与侧栏	文档置顶（侧栏顶部、跨顶层文件夹保持顺序）	缺失	P2	crates/core/src/pins.rs:25;src/sidebar.rs:323	app.go:135;app.go:247（pinned 为标签固定，非文档置顶）	元数据 pins + 侧栏置顶分组；M
+F05	库与侧栏	拖拽笔记到文件夹（悬停展开）、文件夹/页面移动与撤销	部分	P2	src/sidebar_drag.rs:1;src/sidebar_drop.rs:1	files.go:216;files.go:276	已有重命名/路径移动；补侧栏拖放与“移动到文件夹”菜单；L
+F06	库与侧栏	最近浏览文档（最近 20 条）	缺失	P2	src/search.rs:20	internal/session/session.go:81（仅会话标签）	最近记录持久化 + 侧栏/搜索行；M
+F07	库与侧栏	未使用图片/附件扫描与确认清理	缺失	P2	crates/core/src/asset_users.rs:13;crates/cli/src/lib.rs:370	无引用扫描代码	引用计数 + 清理确认 UI；M
+F08	库与侧栏	库外本地 Markdown 文件原地打开编辑	未确认	P3	src/local_files.rs:1;README.zh-CN.md「单独打开的 Markdown 文件在自己的窗口里原地编辑」	files.go:160（仅库内路径）	Quiet 窗口行为未确认；Gedit 库外打开后置；S
+F09	库与侧栏	.html 页面只读打开	缺失	P3	crates/core/src/html_page.rs:1;crates/core/src/store.rs:147	internal/library/library.go:136（仅 md/markdown/xml/excalidraw）	只读渲染；S
+F10	库与侧栏	隐藏目录与依赖目录忽略	已有	P0	crates/core/src/store.rs:1478	internal/library/library.go:149	保持
+B01	块与行内	标题/段落/列表/待办/引用结构化富文本编辑	已有	P0	crates/core/src/model.rs:787;crates/core/src/model.rs:789;crates/core/src/model.rs:790	internal/docxml/rich.go:305;internal/docxml/rich.go:312	保持
+B02	块与行内	Callout 结构化编辑（类型/标题/折叠/颜色）	部分	P1	crates/core/src/model.rs:799;crates/core/src/model.rs:809;crates/core/src/docxml.rs:519	internal/docxml/rich.go:312（默认 false 回退源码）;internal/docxml/rich.go:305（白名单无 callout）	Callout 纳入结构化编辑与属性写回；M
+B03	块与行内	代码块：标题 caption/换行/行号开关/命名代码块	部分	P2	crates/core/src/model.rs:797;src/settings.rs:315;src/settings.rs:317;crates/core/src/store.rs:107	internal/docxml/rich.go:322（pre 仅允许 lang 属性）	代码块属性读写与 UI；M
+B04	块与行内	表格合并单元格/列宽/单元格底色/垂直对齐/表头行/表标题	部分	P1	crates/core/src/model.rs:424;crates/core/src/model.rs:435;crates/core/src/model.rs:1377	tableops.go:181;app.go:1978;app.go:1989（合并/列宽/底色仅源码保留，rich.go:312 表格回退源码）	结构化表格编辑（合并/列宽/样式）；L
+B05	块与行内	图片裁剪/宽度比例/对齐/图注/远程图片开关	部分	P1	crates/core/src/model.rs:817;crates/core/src/model.rs:825;src/settings.rs:306;src/settings.rs:308;src/settings.rs:135;src/editor/image.rs:1	media.go:80;media.go:120;media.go:128;app.go:2234（裁剪/比例/对齐/图注/远程图缺）	图片属性面板；M
+B06	块与行内	附件/文件块（非图片文件嵌入）	缺失	P1	crates/core/src/model.rs:71;crates/core/src/model.rs:835;src/editor/file.rs:1;crates/core/src/docxml.rs:311	media.go 仅图片正则（app.go:2320）	附件块模型 + 插入/拖拽/列表；M
+B07	块与行内	文档封面 cover（属性与封面块渲染）	部分	P1	crates/core/src/docxml.rs:100;src/editor/cover.rs:1	internal/props/props.go:20;internal/props/props.go:45（解析未渲染）;app.go:2193（仅标签行）	封面渲染 + 选择入口；S/M
+B08	块与行内	子页面列表块 sub-page-list	缺失	P2	crates/core/src/docxml.rs:464;crates/core/src/model.rs:831;src/editor/subpages.rs:1	internal/docxml/rich.go:312（未知块回退源码，无渲染）	块渲染 + 子文档数据源；M
+B09	块与行内	倒计时块 Countdown	缺失	P2	crates/core/src/model.rs:833;crates/core/src/docxml.rs:465;src/editor/countdown.rs:1	internal/docxml/rich.go:312（回退源码）	后置；M
+B10	块与行内	提醒 Reminder（行内日期/全天/通知）	缺失	P2	crates/core/src/model.rs:73;crates/core/src/meta.rs:194;src/editor/reminder.rs:1	无	后置；M
+B11	块与行内	按钮 Button（行内动作/颜色/链接）	缺失	P2	crates/core/src/model.rs:72;src/editor/button.rs:1;crates/core/src/docxml.rs:318	无	后置；S/M
+B12	块与行内	内嵌数据表块 DataTable	缺失	P3	crates/core/src/docxml.rs:420;crates/core/src/model.rs:841	go.mod 无 sqlite；internal 无 table 包	随数据表 I5 批次；XL
+B13	块与行内	行内文本颜色/背景高亮色	部分	P2	crates/core/src/model.rs:45;crates/core/src/model.rs:48;src/settings.rs:332	internal/docxml/rich.go:397（仅 b/em/i/u/del/s/code/a/br，颜色不支持）	行内颜色 run 读写；M
+B14	块与行内	脚注 Footnote	未确认	P3	crates/core/src/model.rs:77	internal/docxml/rich.go:397（白名单无 footnote）	未确认 Quiet 编辑路径；按需补；S
+B15	块与行内	文档提及链接 DocLink/@ 引用与别名解析	部分	P1	crates/core/src/model.rs:74;src/editor/link.rs:1;crates/core/src/props.rs:231	outline.go:205（仅标题/相对路径/文件名，别名不参与）;outline.go:226	别名匹配 + 提及选择器；S
+B16	块与行内	Markdown 输入自动排版（#/-/[]/> 触发）与 `/` 插入菜单	未确认	P2	src/settings.rs:320;src/settings.rs:274;src/editor/catalogue.rs:1;src/editor/menus.rs:1	自动触发与 slash 菜单未见证据；富文本输入存在（README I1-04）	先核实 MyGo 编辑器行为再补；M
+B17	块与行内	有序列表自动编号（seq/seq_auto）	部分	P3	crates/core/src/model.rs:789;src/editor/numbering.rs:1	internal/docxml/rich.go:312（基础列表编辑，自动编号未见）	后置；S
+B18	块与行内	未知 HTML/原始块无损保存与源码写回	已有	P0	crates/core/src/model.rs:843	internal/docxml/rich.go:138;app.go:1528;README I1-07	保持
+B19	块与行内	分栏 Grid/Column	不做	—	crates/core/src/model.rs:829;crates/core/src/docxml.rs:535	—	路线图 B10 不做，不计缺口
+B20	块与行内	LaTeX 公式	不做	—	crates/core/src/model.rs:69;src/editor/math.rs:1	—	路线图 B11 不做，不计缺口
+B21	块与行内	Mermaid 图表	不做	—	crates/core/src/board/mermaid.rs:1;src/mermaid.rs:1	README 行30（.excalidraw 不支持）	路线图 B12 不做，不计缺口
+B22	块与行内	内嵌画板/独立 .excalidraw	不做	—	crates/core/src/model.rs:838;crates/core/src/docxml.rs:409	internal/library/library.go:140	路线图 D01-D09/B13/F18 不做，不计缺口
+E01	搜索与导航	文内查找/替换/正则/上一个下一个/替换保留格式	已有	P0	src/editor/find.rs:1;crates/core/src/find.rs:15;crates/core/src/find.rs:93	app.go:1877;app.go:1903;internal/search/search.go:86	保持
+E02	搜索与导航	全库搜索：标题+路径+正文、多词、忽略大小写、摘要	已有	P0	src/search.rs:1;crates/core/src/across.rs:1	search.go:133;internal/library/library.go:160	保持
+E03	搜索与导航	全库正则搜索	已有	P1	src/settings.rs:233;crates/core/src/find.rs:15	app.go:1337;search.go:199;internal/search/search.go:86	保持
+E04	搜索与导航	全库拼音搜索	已有(反向,Gedit额外)	P2	crates/core/src/natural.rs:1（仅排序用拼音；未见拼音搜索证据）	internal/search/search.go:171;app.go:1344;search.go:204	Gedit 已有；Quiet 侧未确认，不构成缺口；保持
+E05	搜索与导航	搜索结果标签/所属文件夹/改动时间展示与标签筛选	缺失	P2	src/search.rs:38	search.go:250（仅标题+摘要）	结果元信息展示；S/M
+E06	搜索与导航	大纲 TOC（层级缩进、点击定位、滚动跟随）	已有	P1	src/editor/toc.rs:19;src/settings.rs:182;src/settings.rs:185	outline.go:35;outline.go:76;outline.go:124;outline.go:160;app.go:80;app.go:1462	保持
+E07	搜索与导航	反向链接列表	部分	P1	src/editor/links.rs:93;src/editor/links.rs:73	outline.go:226;outline.go:297（仅反向，无子文档/本文引用）	配合 E08/E09 补齐三页签
+E08	搜索与导航	子文档（children）面板与“新建子文档”	缺失	P1	crates/core/src/subdocs.rs:1;src/editor/links.rs:73;src/editor/subpages.rs:1	tree.go:52（纯磁盘树，无子文档概念）	子文档模型 + 面板 + 新建入口；L
+E09	搜索与导航	本文引用（outgoing refs）列表	缺失	P2	src/editor/links.rs:75;src/editor/links.rs:182	无	面板第三页签；S
+E10	搜索与导航	大纲面板左右位置/隐藏开关持久化	部分	P3	src/settings.rs:182;src/settings.rs:185	app.go:80（outlineOpen 内存态，无持久化/左右位置）	偏好持久化；S
+P01	属性与模板	tags 解析与文档头展示	已有	P1	crates/core/src/props.rs:228	internal/props/props.go:25;app.go:2193	保持
+P02	属性与模板	aliases 解析	部分	P2	crates/core/src/props.rs:231	internal/props/props.go:18;internal/props/props.go:40（未展示/未参与链接）	展示 + 链接匹配；S
+P03	属性与模板	icon 属性解析与渲染/选择	部分	P2	crates/core/src/docxml.rs:99;src/editor/cover.rs:1	internal/props/props.go:19（解析未渲染）	文档头图标渲染与选择；S
+P04	属性与模板	cover 属性渲染	部分	P2	crates/core/src/docxml.rs:100	internal/props/props.go:20;internal/props/props.go:45	见 B07；S/M
+P05	属性与模板	标签编辑写回（SetTags）UI 入口	部分	P2	src/editor/props.rs:1	internal/props/props.go:54（后端已有）;app.go/files.go 无调用入口	属性编辑 UI；M
+P06	属性与模板	模板列表/模板新建	已有	P1	crates/core/src/template.rs:61;src/templates.rs:13	internal/props/props.go:95;internal/props/props.go:121;files.go:451	保持
+P07	属性与模板	模板占位符 {{time}}/{{weekday}}/格式串/中文别名	部分	P2	crates/core/src/template.rs:6	internal/props/props.go:134;internal/props/props.go:135（仅 {{title}}/{{date}}）	扩充占位符；S
+P08	属性与模板	保存当前文档为模板	缺失	P2	crates/cli/src/lib.rs:459;src/templates.rs:13	无	菜单 + 写 .gedit/templates；S
+P09	属性与模板	文档信息/字数统计/阅读时间	缺失	P2	src/docinfo.rs:1;crates/core/src/doc_stats.rs:1;src/settings.rs:299;crates/cli/src/lib.rs:336	无统计展示	头部/侧栏统计；S
+P10	属性与模板	文档属性面板（宽度/阅读/引用/大纲/信息行开关）	缺失	P3	src/editor/props.rs:1;src/settings.rs:303;crates/cli/src/lib.rs:341	无属性面板	后置；M
+H01	历史与安全	版本快照（内容变化才写、保留份数、恢复前快照）	已有	P0	crates/core/src/versions.rs:11;crates/core/src/versions.rs:16;crates/core/src/versions.rs:288	internal/safety/versions.go:81;internal/safety/versions.go:129;internal/safety/versions.go:166;versions_test.go:51;app.go:931	保持
+H02	历史与安全	快照保留上限可配（默认20/最多30）、最小间隔、库预算	部分	P2	crates/core/src/versions.rs:11;crates/core/src/versions.rs:12;crates/core/src/versions.rs:14;crates/core/src/versions.rs:16	internal/safety/versions.go retain 固定 20；无间隔/预算/上限配置	策略配置；S
+H03	历史与安全	版本命名标签/单版本删除/从版本另存副本	缺失	P2	crates/core/src/versions.rs:30;crates/core/src/versions.rs:42;crates/cli/src/lib.rs:311;crates/cli/src/lib.rs:313;crates/cli/src/session.rs:1296	app.go:1014;app.go:1017（仅查看/恢复，无标签/删除/另存）	版本元数据 + UI；M
+H04	历史与安全	回收站保留天数（1-30 可配，自动彻底删除）	缺失	P2	src/trash.rs:2;src/trash.rs:23;src/trash.rs:127;crates/cli/src/lib.rs:332	trash.go:152;trash.go:194;trash.go:212（手动清理，无 retention）	保留天数 + 定时清理；M
+H05	历史与安全	文件操作撤销（新建/重命名/删除/恢复/移动）	已有	P1	crates/core/src/history_ops.rs:1	internal/safety/undo.go:34;undo.go(root):17;files.go:411	保持
+H06	历史与安全	单实例锁/陈旧锁接管	已有	P1	src/single_instance.rs:1	internal/safety/lock.go:38;internal/safety/lock.go:125	保持
+H07	历史与安全	崩溃残留临时文件清理/恢复	已有	P1	crates/core/src/drop_later.rs:1（Quiet 对应实现未确认）	internal/safety/temps.go:21	Quiet 侧未确认；Gedit 已有；保持
+H08	历史与安全	原子写盘/写前 XML 校验/失败不覆盖原文件	已有	P0	crates/core/src/store.rs:564	app.go:1041;app.go:1055;app.go:759;README I1-06	保持
+H09	历史与安全	导入含 LaTeX/Mermaid/分栏内容源码原样保留	已有	P2	crates/core/src/model.rs:843（Raw 原样保留）	internal/docxml/rich.go:138;README 行30;ROADMAP §0	保持
+I01	导入导出	导入 Markdown 文件夹（保留结构/跳过隐藏/重名改名）	已有	P1	src/import_sources.rs:19	internal/export/export.go:116;internal/export/export.go:144;internal/export/export.go:150;internal/export/export.go:171	保持
+I02	导入导出	导入 Obsidian 库（[[双链]]保留）	缺失	P2	src/import_sources.rs:14;src/import_sources.rs:17	internal/export/export.go:116（仅通用 MD 目录）	Obsidian 元数据/链接迁移；M
+I03	导入导出	导入思源笔记工作空间（数据库→数据表）	缺失	P3	src/import_sources.rs:17;crates/core/src/siyuan/mod.rs:1	无	随数据表批次；L
+I04	导入导出	导入 Typora 目录	缺失	P2	src/import_sources.rs:17	internal/export/export.go:116（通用 MD 目录覆盖部分）	后置；S
+I05	导入导出	导入 Logseq/iA Writer	未确认	P3	README.zh-CN.md「带上旧笔记」;src/import_sources.rs:14（enum 未单列，按 Markdown 文件夹）	internal/export/export.go:116	未确认；按 MD 目录导入即可覆盖；S
+I06	导入导出	导出 Markdown	缺失	P1	crates/cli/src/lib.rs:362;README 导出 Markdown	internal/export/export.go:58;internal/export/export.go:73（仅 HTML）	正文写回，.xml 经 docxml.ToMarkdown；S
+I07	导入导出	导出 PDF	缺失	P2	src/printing.rs:1;src/printing.rs:14	无	打印/PDF 管线；L
+I08	导入导出	打印	缺失	P2	src/printing.rs:17	无	随 PDF 管线；M
+I09	导入导出	导出独立 HTML	已有(反向,Gedit额外)	P2	crates/core/src/html_page.rs:1（.html 只读；HTML 导出未确认）	internal/export/export.go:58;internal/export/export.go:73;app.go:1306	Gedit 已有；不构成对 Quiet 缺口；保持
+I10	导入导出	从飞书/网页粘贴保留结构（DocxXML/HTML 富文本粘贴）	未确认	P2	crates/core/src/paste.rs:1;crates/core/src/clip_html.rs:1;src/clipboard.rs:1	media.go:102（仅图片粘贴，结构粘贴未见证据）	先核实 MyGo 剪贴板路径；M
+R01	评论	块/范围/全文评论：添加/回复/编辑/表情回应/解决/重开/删除	缺失	P2	crates/core/src/comments.rs:21;src/editor/comments.rs:39	代码库无 comment 符号（grep 零命中）	评论锚点模型 + 编辑器 UI；L
+R02	评论	评论面板与状态筛选（未解决/已解决/全部）	缺失	P2	src/comments_page.rs:37;crates/cli/src/lib.rs:273	无	随评论；M
+R03	评论	评论 CLI（comment/comments 增删改查/解决）	缺失	P3	crates/cli/src/comments.rs:1;crates/cli/src/lib.rs:277	cmd/gedit 无	随评论批次；S
+T01	数据表	SQLite 数据表 + 字段类型（文本/单选/日期/数字/公式/查找引用/关联/笔记列）	缺失	P3	crates/core/src/table/sqlite.rs:43;src/table/fields.rs:9;crates/core/src/table/query.rs:1	go.mod 无 sqlite；internal 无 table 包	I5 批次；XL
+T02	数据表	表格视图/单元格编辑/文档内嵌数据表	缺失	P3	src/table/grid.rs:1;src/table/mod.rs:32	无	I5；L
+T03	数据表	视图：筛选/排序/分组；看板/日历/甘特/表单	缺失	P3	crates/core/src/table/query.rs:1;src/table/panels.rs:1	无	I5 v2；XL
+T04	数据表	10 万行性能/CSV/xlsx 导入导出/Obsidian Base 文件夹数据源	缺失	P3	crates/core/src/store.rs:193;crates/cli/src/lib.rs:384;crates/cli/src/lib.rs:456	无	I5 v3；XL
+T05	数据表	数据表 CLI（schema/记录 CRUD/字段/视图/导入）	缺失	P3	crates/cli/src/tables.rs:1;crates/cli/src/table_schema.rs:1;crates/cli/src/lib.rs:394	cmd/gedit 无 table	随数据表；M
+W01	窗口外设	标签页：打开/切换/关闭/固定/会话恢复/前进后退	已有	P1	src/tabs.rs:1	internal/session/session.go:81;internal/session/session.go:118;internal/session/session.go:147;internal/session/session.go:165;internal/session/session.go:175;tabs.go:13;tabs.go:37;tabs.go:65;tabs.go:77	保持
+W02	窗口外设	分屏（右/下分屏，同窗口多面板）	缺失	P2	src/tabs.rs:691;src/app.rs:2913;src/app.rs:2914	app.go:1462（Split 仅正文/大纲，无文档分屏）	分屏模型；L
+W03	窗口外设	多窗口/库外单文件独立窗口	缺失	P2	src/app.rs:1;src/local_files.rs:1	internal/safety/lock.go:38（单实例锁）;无新窗口命令	窗口管理；L
+W04	窗口外设	快速笔记（全局快捷键小窗；指定文件夹/命名模板/拖入清空）	缺失	P2	src/quick_note.rs:9;src/settings.rs:138;src/settings.rs:254;src/settings.rs:260;src/settings.rs:267;src/autostart.rs:1	无	全局快捷键 + 小窗；M
+W05	窗口外设	托盘/关闭到托盘	缺失	P3	src/tray.rs:35;src/settings.rs:156	无	后置；S
+W06	窗口外设	文件关联/URL scheme 打开	缺失	P3	crates/core/src/app_url.rs:1;src/url_session.rs:1	无	打包关联；S
+W07	窗口外设	系统启动项	缺失	P3	src/autostart.rs:1	无	后置；S
+A01	外观国际化	多主题（Craft/飞书/Notion/Obsidian）+ 浅色推算深色	缺失	P3	src/themes.rs:72;src/themes.rs:1148;src/settings.rs:126;src/settings.rs:150	app.go:185（quietTheme 固定，无主题切换）	主题包 + 设置；M
+A02	外观国际化	自定义 CSS 主题	缺失	P3	src/themes.rs:752;docs/THEMES.md	无	后置；S
+A03	外观国际化	界面/文档/代码字体选择、收藏与近期字体	缺失	P3	src/settings.rs:204;src/settings.rs:207;src/settings.rs:211;src/settings.rs:244;src/fonts.rs:15;src/font_classes.rs:1	无字体设置	字体菜单；M
+A04	外观国际化	按需下载文档 CJK 字体	缺失	P3	src/font_downloads.rs:1;Cargo.toml embed-xiaolai	无	后置；S
+A05	外观国际化	Emoji 风格/Emoji 选择器	缺失	P3	src/settings.rs:179;crates/core/src/emoji.rs:1;src/editor/emoji.rs:1;src/editor/emoji_picker.rs:60	无	后置；M
+A06	外观国际化	界面多语言（9 语言）	缺失	P3	src/settings.rs:133;src/l10n.rs:1;src/l10n/ar.rs	中文硬编码；无 l10n 包	词条抽取 + 切换；L
+A07	外观国际化	阿拉伯语 RTL/Bidi 排版	缺失	P3	src/editor/bidi.rs:1;src/l10n/ar.rs:1	无	随 i18n；M
+A08	外观国际化	基础组件库/画廊	缺失	P3	src/gallery/;src/gallery/pages.rs:13	无	后置；L
+X01	CLI Agent	CLI ls/cat/new/search	已有	P2	crates/cli/src/lib.rs:266;crates/cli/src/lib.rs:294;crates/cli/src/lib.rs:461;crates/cli/src/lib.rs:267	cmd/gedit/main.go:44;commands.go:169;commands.go:214;commands.go:272;commands.go:333	保持
+X02	CLI Agent	CLI 只读扩展：blocks/links/outline/path/info/check	缺失	P2	crates/cli/src/lib.rs:296;crates/cli/src/lib.rs:298;crates/cli/src/lib.rs:269;crates/cli/src/lib.rs:299;crates/cli/src/lib.rs:336;crates/cli/src/lib.rs:300	commands.go 仅四命令	只读子命令；M
+X03	CLI Agent	CLI 写入扩展：insert/replace/delete/move/set/rename/mv/duplicate/pin/unpin/mkdir	缺失	P2	crates/cli/src/lib.rs:467;crates/cli/src/lib.rs:468;crates/cli/src/lib.rs:469;crates/cli/src/lib.rs:470;crates/cli/src/lib.rs:471;crates/cli/src/lib.rs:472;crates/cli/src/lib.rs:473;crates/cli/src/lib.rs:511;crates/cli/src/lib.rs:502;crates/cli/src/lib.rs:466	无写命令	写命令 + 校验与原子提交；M
+X04	CLI Agent	CLI 评论/历史版本/回收站/属性/格式转换/替换文本/间距整理	缺失	P2	crates/cli/src/lib.rs:277;crates/cli/src/lib.rs:305;crates/cli/src/lib.rs:318;crates/cli/src/lib.rs:319;crates/cli/src/lib.rs:339;crates/cli/src/lib.rs:346;crates/cli/src/lib.rs:354;crates/cli/src/lib.rs:352	无	随对应功能落地；M
+X05	CLI Agent	CLI 导出/资产清理/模板保存/指南导入	缺失	P3	crates/cli/src/lib.rs:362;crates/cli/src/lib.rs:368;crates/cli/src/lib.rs:459;crates/cli/src/lib.rs:379	无	后置；S
+X06	CLI Agent	MCP server	缺失	P3	crates/cli/src/mcp.rs:16;crates/cli/src/lib.rs:545	无	Agent 批次；M
+X07	CLI Agent	Agent 脚本 quiet run（QuickJS + prelude，会话提交）	缺失	P3	crates/cli/src/js.rs:1;crates/cli/src/prelude.js;crates/cli/src/panel/	无	后置；M
+X08	CLI Agent	应用内 Agent 面板（侧栏连 Codex/Claude，带位置引用）	缺失	P3	src/agent_panel.rs:18;src/agent_connect.rs:20	无	后置；L
+X09	CLI Agent	Claude Code/Codex 插件集成	缺失	P3	integrations/claude/;integrations/codex/;skills/quiet-md/	无	发布态；S
+X10	CLI Agent	CLI/应用匿名统计开关	缺失	P3	src/usage.rs:26;crates/cli/src/usage.rs:159;src/settings.rs:145	无（不采集）	不构成数据缺口；保持（隐私默认）
+Z01	应用周边	应用内更新检查/下载安装/签名校验/更新日志	缺失	P3	src/update.rs:91;src/settings.rs:140;src/settings.rs:152;src/changelog.rs:1;src/releases.rs:1	无更新管线	发布批次；L
+Z02	应用周边	崩溃报告开关	缺失	P3	src/crash.rs:27;src/settings.rs:148	无（不采集）	不构成缺口；保持
+Z03	应用周边	开始指南导入	缺失	P3	src/guides.rs:1;crates/core/src/guides.rs:1;crates/core/src/guide_import.rs:1;shared-mock/	无	后置；S
+Z04	应用周边	本地镜像/Git 远程备份（git push）	未确认	P3	crates/core/src/mirror.rs:1;src/mirror_settings.rs:1;crates/core/src/git_export.rs:1;crates/core/src/git_push.rs:1	无	未确认用户路径；后置；L
+Z05	应用周边	性能/测试/fuzz/基准/三平台 CI/迁移/许可收尾	部分	P3	crates/core/src/format_fuzz_tests.rs:1;crates/core/src/editor/fuzz_tests.rs:1	history_test.go;internal/docxml/roundtrip_test.go;internal/search/verify_a14_bench_test.go;CI/打包/迁移/许可未做	I9 批次；M
+Z06	应用周边	拼写/语法检查（编辑器内波浪线、语言选择）	缺失	P2	src/settings.rs:289;src/settings.rs:291;src/settings.rs:294;crates/core/src/spell.rs:1;src/spelling/;src/editor/proof.rs:1	无	拼写引擎 + 词典；L
+Z07	应用周边	Vim 模式/Vim IME	缺失	P3	src/settings.rs:280;src/settings.rs:283;crates/core/src/editor/vim.rs:10	无	后置；M
+Z08	应用周边	快捷键查看（⌘/）与自定义/清除	缺失	P2	src/shortcuts.rs:1;src/editor/keymap.rs:1;src/home_shortcuts.rs:1	按键硬编码（app.go:2019 等）；无查看/自定义	快捷键表 + 可改映射；M
+Z09	应用周边	编辑器行为开关：自动配对/智能标点/CJK 间距/粘贴纯文本/退格回标题/代码换行缩进/自动计算	缺失	P3	src/settings.rs:322;src/settings.rs:324;src/settings.rs:240;src/settings.rs:329;src/settings.rs:236;src/settings.rs:315;src/settings.rs:317;src/settings.rs:326	无对应开关	后置；M
+Z10	应用周边	页宽/正文字号/行高/段距/标题字号设置	缺失	P2	src/settings.rs:229;src/settings.rs:215;src/settings.rs:219;src/settings.rs:222;src/settings.rs:226	app.go:1509（MaxWidth 800 固定）；无字号/行高设置	排版设置；M
+Z11	应用周边	打字机模式	缺失	P2	src/typewriter.rs:21;src/settings.rs:269	无	滚动跟随；S
+Z12	应用周边	段落聚焦	缺失	P2	src/settings.rs:271;src/focus.rs:20	无	段落高亮；S
+Z13	应用周边	正文放大缩放（只放大正文）	缺失	P3	src/zoom.rs:12	无	后置；S
+Z14	应用周边	专注模式	已有	P1	src/focus.rs:20	app.go:1159;app.go:1165;app.go:2230	保持
+X01D	明确不做	画板视图/形状箭头/便签/图层/导出 SVG/PNG/万形状性能	不做	—	crates/core/src/board/;src/board/;ROADMAP D01-D09	—	不计缺口
+X02D	明确不做	文档内嵌画板 block	不做	—	crates/core/src/model.rs:838;crates/core/src/docxml.rs:409	—	ROADMAP B13；不计缺口
+X03D	明确不做	独立 .excalidraw 文件查看编辑	不做	—	crates/core/src/whiteboard.rs:1	internal/library/library.go:140	ROADMAP F18；不计缺口
+X04D	明确不做	CLI 画板命令	不做	—	crates/cli/src/boards.rs:1;crates/cli/src/lib.rs:425	—	ROADMAP H06；不计缺口
+X05D	明确不做	多人实时协作/CRDT	不做	—	Quiet 现有无此功能；ROADMAP R06	—	不计缺口
+X06D	明确不做	无障碍专项（屏幕阅读器/ARIA/键盘全覆盖）	不做	—	ROADMAP J09	—	不计缺口
+X07D	暂缓	同步 v1：账号/配对/文件图片同步/状态页	暂缓	—	crates/core/src/remote/;src/cloud/	—	I7，按计划暂缓，不计本轮缺口
+X08D	暂缓	同步 v2：E2EE/恢复码/冲突三方合并/占位文件	暂缓	—	crates/core/src/remote/engine.rs;src/cloud/ui/conflict.rs	—	I7 暂缓
+X09D	暂缓	同步 v3：自托管/大库迁移/文件夹加密/同步 CLI	暂缓	—	crates/core/src/remote/cloud/;crates/cli/src/sync.rs	—	I7 暂缓
+X10D	暂缓	iPad/iPadOS	暂缓	—	packaging/ios/;docs/mobile/	—	I8 暂缓
+X11D	暂缓	iPhone/Android	暂缓	—	packaging/android/;src/phone.rs;src/android.rs	—	I8 暂缓
+X12D	暂缓	Web/wasm/Web clipper	暂缓	—	crates/web-parts/;src/web.rs;src/web_panel.rs	—	I8 暂缓

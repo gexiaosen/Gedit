@@ -1,0 +1,265 @@
+# Quiet v0.2.12 功能清单 vs Gedit 现状：逐项缺口矩阵
+
+- 基线：Quiet 仓库 `67c844c`，`quiet_md` v0.2.12（`Cargo.toml:5`）；Gedit 仓库 `module github.com/eason/gedit`（0.1.0, a14）。
+- 口径：只读分析，未修改两个仓库任何文件。证据均为真实存在的 `文件:行`；无法在源码中确认的标「未确认」并在备注说明。
+- 路径约定：Quiet 证据相对 `quiet-src-67c844c1/`；Gedit 证据相对 `gedit-eason/`。
+- 现状：**已有** = 两侧功能对齐；**部分** = 有骨架但缺明确子项（表内写清缺什么）；**缺失** = Gedit 无对应实现；**未确认** = Quiet 侧行为或 Gedit 侧实现未在源码中找到证据；**不做 / 暂缓** = 路线图已决定，不计入缺口。
+- 优先级：P0 日常使用主路径；P1 近期闭环；P2 中下一批；P3 后置/外观/工程。工作量：S ≤ 0.5 人日，M 1–2 人日，L 3+ 人日，XL 独立批次。
+- 统计（不含不做/暂缓 16 项）：已有 22、部分 18、缺失 68、未确认 6；P0 8、P1 19、P2 46、P3 41。机器可读版本见 `gaps.tsv`。
+
+## 0. 明确不做 / 暂缓（只标注，不计缺口）
+
+| 项 | Quiet 出处 | 路线图依据 | Gedit 现状 |
+|---|---|---|---|
+| 画板视图/形状/箭头/便签/图层/导出 SVG·PNG/万形状性能 | `crates/core/src/board/`、`src/board/` | D01–D09 | 无 |
+| 文档内嵌画板 block | `crates/core/src/model.rs:838`、`crates/core/src/docxml.rs:409` | B13 | 回退源码 |
+| 独立 `.excalidraw` 文件查看/编辑 | `crates/core/src/whiteboard.rs:1` | F18 | `internal/library/library.go:140` 显示「不支持」 |
+| CLI 画板命令 | `crates/cli/src/boards.rs:1`、`crates/cli/src/lib.rs:425` | H06 | 无 |
+| 分栏 Grid/Column | `crates/core/src/model.rs:829`、`crates/core/src/docxml.rs:535` | B10 不做 | 无 |
+| LaTeX 公式 | `crates/core/src/model.rs:69`、`src/editor/math.rs:1` | B11 不做 | 无 |
+| Mermaid 图表 | `crates/core/src/board/mermaid.rs:1`、`src/mermaid.rs:1` | B12 不做 | 无 |
+| 无障碍专项（屏幕阅读器/ARIA/键盘全覆盖） | — | J09 不做 | 基础键盘操作保留 |
+| 多人实时协作 / CRDT | Quiet 现有无此功能 | R06 不做 | 无 |
+| 同步 v1 账号/配对/文件图片同步/状态页 | `crates/core/src/remote/`、`src/cloud/` | I7 暂缓 | 无 |
+| 同步 v2 E2EE/恢复码/冲突三方合并/占位文件 | `crates/core/src/remote/engine.rs`、`src/cloud/ui/conflict.rs` | I7 暂缓 | 无 |
+| 同步 v3 自托管/大库迁移/文件夹加密/同步 CLI | `crates/core/src/remote/cloud/`、`crates/cli/src/sync.rs:1` | I7 暂缓 | 无 |
+| iPad / iPadOS | `packaging/ios/`、`docs/mobile/` | I8 暂缓 | 无 |
+| iPhone / Android | `packaging/android/`、`src/phone.rs:1`、`src/android.rs:1` | I8 暂缓 | 无 |
+| Web / wasm / Web clipper | `crates/web-parts/`、`src/web.rs:1`、`src/web_panel.rs:1` | I8 暂缓 | 无 |
+
+## 1. 库与侧栏
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 真实文件夹扫描与磁盘目录树 | 扫描库根，按磁盘层级列文件夹与文档 | 已有 | Q `crates/core/src/store.rs:1478`；G `internal/library/library.go:55,136,149` | P0 | 保持 |
+| 多顶层文件夹并排（原地添加外部文件夹） | 多个顶层文件夹并列，外部文件夹原地加入 | 缺失 | Q `crates/core/src/top_folders.rs:45`、`src/local_folders.rs:17`；G `app.go:1247`（单根打开对话框）、`library.go:55` | P2 | `internal/library` 支持多根登记 + 侧栏分组；M |
+| 文件夹页卡片叠/列表视图、按列排序 | 文件夹页把子文件夹显示成卡片叠，列表可按列排序 | 缺失 | Q `src/folder_page.rs:1`、`src/folder_card.rs:1`、`src/folder_table.rs:27`；G `tree.go:52`（纯树侧栏） | P3 | 后置；L |
+| 文档置顶（侧栏顶部、跨顶层文件夹保持顺序） | 置顶文档固定在侧栏顶部， fractional-index 保序 | 缺失 | Q `crates/core/src/pins.rs:25`、`src/sidebar.rs:323`；G `app.go:135,247`（pinned 是标签固定，非文档置顶） | P2 | 置顶元数据 + 侧栏置顶分组；M |
+| 拖拽笔记到文件夹（悬停展开）、文件夹/页面移动与撤销 | 拖笔记到文件夹悬停展开；页面/文件夹可移动，可撤销 | 部分 | Q `src/sidebar_drag.rs:1`、`src/sidebar_drop.rs:1`；G `files.go:216,276`（有重命名/路径移动，无拖放与「移动到文件夹」菜单） | P2 | 侧栏拖放 + 移动菜单；L |
+| 最近浏览文档（最近 20 条） | 搜索 dialog 列最近浏览 20 篇 | 缺失 | Q `src/search.rs:20`；G `internal/session/session.go:81`（仅会话标签） | P2 | 最近记录持久化 + 侧栏/搜索行；M |
+| 未使用图片/附件扫描与确认清理 | 统计文档引用，找出无引用图片/文件，确认后移出 | 缺失 | Q `crates/core/src/asset_users.rs:13`、`crates/cli/src/lib.rs:370`；G 无引用扫描代码 | P2 | 引用计数 + 清理确认 UI；M |
+| 库外本地 Markdown 文件原地打开编辑 | 单独打开的 MD 文件在自己窗口原地编辑 | 未确认 | Q `src/local_files.rs:1`、README.zh-CN.md「单独打开的 Markdown 文件在自己的窗口里原地编辑」；G `files.go:160`（仅库内路径） | P3 | Quiet 窗口行为未确认；Gedit 库外打开后置；S |
+| `.html` 页面只读打开 | `.html` 作为只读页面打开，不写回 | 缺失 | Q `crates/core/src/html_page.rs:1`、`store.rs:147`；G `library.go:136`（仅 md/markdown/xml/excalidraw） | P3 | 只读渲染；S |
+| 隐藏目录与依赖目录忽略 | 跳过 `.git`/`node_modules`/依赖目录与 `.assets` | 已有 | Q `store.rs:1478`；G `library.go:149` | P0 | 保持 |
+
+## 2. 块与行内
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 标题/段落/列表/待办/引用结构化富文本编辑 | 常见块在富文本模型内编辑并写回 | 已有 | Q `model.rs:787,789,790`；G `internal/docxml/rich.go:305,312` | P0 | 保持 |
+| Callout 结构化编辑（类型/标题/折叠/颜色） | Callout 带 md 类型、折叠符号、标题、配色，结构化编辑 | 部分 | Q `model.rs:799,809`、`docxml.rs:519`；G `rich.go:312`（默认 false 回退源码）、`rich.go:305`（白名单无 callout） | P1 | Callout 纳入结构化编辑与属性写回；M |
+| 代码块：标题 caption/换行/行号开关/命名代码块 | Code 带 lang/caption/wrap/show_code/raw/lines；命名与换行属性落盘 | 部分 | Q `model.rs:797`、`settings.rs:315,317`、`store.rs:107`；G `rich.go:322`（pre 仅允许 lang 属性） | P2 | 代码块属性读写与 UI；M |
+| 表格合并单元格/列宽/单元格底色/垂直对齐/表头行/表标题 | Table 有 col_widths/header_rows/header_col/caption；TableCell 有 colspan/rowspan/bg/valign | 部分 | Q `model.rs:424,435,1377`；G `tableops.go:181`、`app.go:1978,1989`（合并/列宽/底色仅源码保留，`rich.go:312` 表格回退源码） | P1 | 结构化表格编辑（合并/列宽/样式）；L |
+| 图片裁剪/宽度比例/对齐/图注/远程图片开关 | Image 有 crop/share/width/height/caption；设置图片宽度、对齐、远程图开关 | 部分 | Q `model.rs:817,825`、`settings.rs:306,308,135`、`src/editor/image.rs:1`；G `media.go:80,120,128`、`app.go:2234`（裁剪/比例/对齐/图注/远程图缺） | P1 | 图片属性面板；M |
+| 附件/文件块（非图片文件嵌入） | File 块嵌入视频或任意文件（`<source>`/`<figure>`） | 缺失 | Q `model.rs:71,835`、`src/editor/file.rs:1`、`docxml.rs:311`；G `media.go` 仅图片正则（`app.go:2320`） | P1 | 附件块模型 + 插入/拖拽/列表；M |
+| 文档封面 cover（属性与封面块渲染） | front matter / 文档封面渲染为页面封面 | 部分 | Q `docxml.rs:100`、`src/editor/cover.rs:1`；G `props.go:20,45`（解析未渲染）、`app.go:2193`（仅标签行） | P1 | 封面渲染 + 选择入口；S/M |
+| 子页面列表块 sub-page-list | 块自动列出本文档的子页面 | 缺失 | Q `docxml.rs:464`、`model.rs:831`、`src/editor/subpages.rs:1`；G `rich.go:312`（未知块回退源码，无渲染） | P2 | 块渲染 + 子文档数据源；M |
+| 倒计时块 Countdown | 倒计时附加块，带目标时间与展示样式 | 缺失 | Q `model.rs:833`、`docxml.rs:465`、`src/editor/countdown.rs:1`；G `rich.go:312`（回退源码） | P2 | 后置；M |
+| 提醒 Reminder（行内日期/全天/通知） | 行内提醒对象，带日期、全天、是否通知 | 缺失 | Q `model.rs:73`、`meta.rs:194`、`src/editor/reminder.rs:1`；G 无 | P2 | 后置；M |
+| 按钮 Button（行内动作/颜色/链接） | 行内按钮对象，带标签、动作、颜色、src | 缺失 | Q `model.rs:72`、`src/editor/button.rs:1`、`docxml.rs:318`；G 无 | P2 | 后置；S/M |
+| 内嵌数据表块 DataTable | 文档内嵌 `<datatable src=…/>` 视图 | 缺失 | Q `docxml.rs:420`、`model.rs:841`；G `go.mod` 无 sqlite、internal 无 table 包 | P3 | 随数据表 I5 批次；XL |
+| 行内文本颜色/背景高亮色 | Marks 带 text_color/bg_color，预设与自定义色 | 部分 | Q `model.rs:45,48`、`settings.rs:332`；G `rich.go:397`（仅 b/em/i/u/del/s/code/a/br，颜色不支持） | P2 | 行内颜色 run 读写；M |
+| 脚注 Footnote | 行内脚注对象 | 未确认 | Q `model.rs:77`；G `rich.go:397`（白名单无 footnote） | P3 | 未确认 Quiet 编辑路径；按需补；S |
+| 文档提及链接 DocLink/@ 引用与别名解析 | 提及另一篇笔记即链接；别名参与解析 | 部分 | Q `model.rs:74`、`src/editor/link.rs:1`、`core/props.rs:231`；G `outline.go:205`（仅标题/相对路径/文件名，别名不参与）、`outline.go:226` | P1 | 别名匹配 + 提及选择器；S |
+| Markdown 输入自动排版（#/-/[]/> 触发）与 `/` 插入菜单 | 敲 `#`/`-`/`[]`/`>` 自动排版；`/` 打开插入目录 | 未确认 | Q `settings.rs:320,274`、`src/editor/catalogue.rs:1`、`src/editor/menus.rs:1`；G 自动触发与 slash 菜单未见证据（富文本输入存在，README I1-04） | P2 | 先核实 MyGo 编辑器行为再补；M |
+| 有序列表自动编号（seq/seq_auto） | 有序项带序号与自动编号开关 | 部分 | Q `model.rs:789`、`src/editor/numbering.rs:1`；G `rich.go:312`（基础列表编辑，自动编号未见） | P3 | 后置；S |
+| 未知 HTML/原始块无损保存与源码写回 | Raw 块保留原标签与 XML，逐字节往返 | 已有 | Q `model.rs:843`；G `rich.go:138`、`app.go:1528`、README I1-07 | P0 | 保持 |
+
+## 3. 搜索与导航
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 文内查找/替换/正则/上一个下一个/替换保留格式 | 编辑器内查找栏，正则可切换，替换保留字符格式 | 已有 | Q `src/editor/find.rs:1`、`core/find.rs:15,93`；G `app.go:1877,1903`、`internal/search/search.go:86` | P0 | 保持 |
+| 全库搜索：标题+路径+正文、多词、忽略大小写、摘要 | 搜索 dialog 匹配标题/路径/正文，两行摘要 | 已有 | Q `src/search.rs:1`、`core/across.rs:1`；G `search.go:133`、`library.go:160` | P0 | 保持 |
+| 全库正则搜索 | 搜索可切正则，错误可解释 | 已有 | Q `settings.rs:233`、`core/find.rs:15`；G `app.go:1337`、`search.go:199`、`search.go:86` | P1 | 保持 |
+| 全库拼音搜索 | Quiet 侧未确认有拼音搜索（`natural.rs` 仅排序用拼音） | 已有（反向，Gedit 额外） | Q `crates/core/src/natural.rs:1`；G `internal/search/search.go:171`、`app.go:1344`、`search.go:204` | P2 | Gedit 已有；不构成对 Quiet 缺口；保持 |
+| 搜索结果标签/所属文件夹/改动时间展示与标签筛选 | 结果行显示标签、所在文件夹、改动时间；标签可筛选 | 缺失 | Q `src/search.rs:38`；G `search.go:250`（仅标题+摘要） | P2 | 结果元信息展示；S/M |
+| 大纲 TOC（层级缩进、点击定位、滚动跟随） | 右侧大纲按层级缩进，点击定位、滚动跟随 | 已有 | Q `src/editor/toc.rs:19`、`settings.rs:182,185`；G `outline.go:35,76,124,160`、`app.go:80,1462` | P1 | 保持 |
+| 反向链接列表 | 面板列引用本文档的来源文档 | 部分 | Q `src/editor/links.rs:93,73`；G `outline.go:226,297`（仅反向，无子文档/本文引用） | P1 | 配合下两项补齐三页签 |
+| 子文档（children）面板与「新建子文档」 | 子文档页签列子页面；可在文档下新建子文档 | 缺失 | Q `core/subdocs.rs:1`、`links.rs:73`、`src/editor/subpages.rs:1`；G `tree.go:52`（纯磁盘树，无子文档概念） | P1 | 子文档模型 + 面板 + 新建入口；L |
+| 本文引用（outgoing refs）列表 | 面板第三页签列本文档引用出去的链接 | 缺失 | Q `links.rs:75,182`；G 无 | P2 | 面板第三页签；S |
+| 大纲面板左右位置/隐藏开关持久化 | 大纲可隐藏、可左右换边，偏好持久化 | 部分 | Q `settings.rs:182,185`；G `app.go:80`（outlineOpen 内存态，无持久化/左右位置） | P3 | 偏好持久化；S |
+
+## 4. 属性、模板、标签
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| tags 解析与文档头展示 | front matter tags 解析并显示在文档头 | 已有 | Q `core/props.rs:228`；G `props.go:25`、`app.go:2193` | P1 | 保持 |
+| aliases 解析 | 别名解析，用于链接匹配与展示 | 部分 | Q `core/props.rs:231`；G `props.go:18,40`（未展示/未参与链接） | P2 | 展示 + 链接匹配；S |
+| icon 属性解析与渲染/选择 | 文档图标解析、渲染与选择 | 部分 | Q `docxml.rs:99`、`src/editor/cover.rs:1`；G `props.go:19`（解析未渲染） | P2 | 文档头图标渲染与选择；S |
+| cover 属性渲染 | 封面属性渲染为页面封面 | 部分 | Q `docxml.rs:100`；G `props.go:20,45` | P2 | 见 §2 封面行；S/M |
+| 标签编辑写回（SetTags）UI 入口 | 属性面板可编辑标签并写回 front matter | 部分 | Q `src/editor/props.rs:1`；G `props.go:54`（后端已有）、`app.go/files.go` 无调用入口 | P2 | 属性编辑 UI；M |
+| 模板列表/模板新建 | `.gedit/templates` 列模板，新建时填充占位符 | 已有 | Q `core/template.rs:61`、`src/templates.rs:13`；G `props.go:95,121`、`files.go:451` | P1 | 保持 |
+| 模板占位符 {{time}}/{{weekday}}/格式串/中文别名 | 支持 date/time/格式/weekday/title 及中文 `{{日期}}` 等 | 部分 | Q `core/template.rs:6`；G `props.go:134,135`（仅 {{title}}/{{date}}） | P2 | 扩充占位符；S |
+| 保存当前文档为模板 | 把当前文档存为库模板 | 缺失 | Q `crates/cli/src/lib.rs:459`、`src/templates.rs:13`；G 无 | P2 | 菜单 + 写 `.gedit/templates`；S |
+| 文档信息/字数统计/阅读时间 | 文档信息面板显示字数等统计 | 缺失 | Q `src/docinfo.rs:1`、`core/doc_stats.rs:1`、`settings.rs:299`、`lib.rs:336`；G 无统计展示 | P2 | 头部/侧栏统计；S |
+| 文档属性面板（宽度/阅读/引用/大纲/信息行开关） | 文档级属性与显示开关集中面板 | 缺失 | Q `src/editor/props.rs:1`、`settings.rs:303`、`lib.rs:341`；G 无属性面板 | P3 | 后置；M |
+
+## 5. 历史、回收站与数据安全
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 版本快照（内容变化才写、保留份数、恢复前快照） | 保存留快照，内容不变不写；恢复前先快照当前 | 已有 | Q `core/versions.rs:11,16,288`；G `safety/versions.go:81,129,166`、`versions_test.go:51`、`app.go:931` | P0 | 保持 |
+| 快照保留上限可配（默认 20/最多 30）、最小间隔、库预算 | 默认 20、上限 30、最小间隔 300s、库预算 200MB | 部分 | Q `versions.rs:11,12,14,16`；G `versions.go` retain 固定 20，无间隔/预算/上限配置 | P2 | 策略配置；S |
+| 版本命名标签/单版本删除/从版本另存副本 | 快照可命名、可删除、可从快照另存新文档 | 缺失 | Q `versions.rs:30,42`、`lib.rs:311,313`、`session.rs:1296`；G `app.go:1014,1017`（仅查看/恢复） | P2 | 版本元数据 + UI；M |
+| 回收站保留天数（1–30 可配，自动彻底删除） | 删除项在回收站保留 N 天后自动彻底删除 | 缺失 | Q `src/trash.rs:2,23,127`、`lib.rs:332`；G `trash.go:152,194,212`（手动清理，无 retention） | P2 | 保留天数 + 定时清理；M |
+| 文件操作撤销（新建/重命名/删除/恢复/移动） | 文件级操作可撤销，跨步骤回退 | 已有 | Q `core/history_ops.rs:1`；G `safety/undo.go:34`、`undo.go(root):17`、`files.go:411` | P1 | 保持 |
+| 单实例锁/陈旧锁接管 | 同一库单实例；陈旧锁自动接管 | 已有 | Q `src/single_instance.rs:1`；G `safety/lock.go:38,125` | P1 | 保持 |
+| 崩溃残留临时文件清理/恢复 | 启动清理崩溃残留临时文件 | 已有 | Q `core/drop_later.rs:1`（对应实现未确认）；G `safety/temps.go:21` | P1 | Quiet 侧未确认；Gedit 已有；保持 |
+| 原子写盘/写前 XML 校验/失败不覆盖原文件 | 临时文件 + 原子替换；XML 非法拒绝写盘 | 已有 | Q `store.rs:564`；G `app.go:1041,1055,759`、README I1-06 | P0 | 保持 |
+| 导入含 LaTeX/Mermaid/分栏内容源码原样保留 | 不渲染的内容按普通文本/代码原样保留 | 已有 | Q `model.rs:843`（Raw 原样保留）；G `rich.go:138`、README 行30、ROADMAP §0 | P2 | 保持 |
+
+## 6. 导入、导出、打印
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 导入 Markdown 文件夹（保留结构/跳过隐藏/重名改名） | 选 MD 文件夹导入，保留目录结构，重名自动改名 | 已有 | Q `src/import_sources.rs:19`；G `export.go:116,144,150,171` | P1 | 保持 |
+| 导入 Obsidian 库（[[双链]]保留） | 识别 Obsidian vault，保留双链与元数据 | 缺失 | Q `import_sources.rs:14,17`；G `export.go:116`（仅通用 MD 目录） | P2 | Obsidian 元数据/链接迁移；M |
+| 导入思源笔记工作空间（数据库→数据表） | 思源工作空间/笔记本/.sy.zip 导入，数据库转数据表 | 缺失 | Q `import_sources.rs:17`、`core/siyuan/mod.rs:1`；G 无 | P3 | 随数据表批次；L |
+| 导入 Typora 目录 | 识别 Typora 的 Markdown 目录 | 缺失 | Q `import_sources.rs:17`；G `export.go:116`（通用 MD 目录覆盖部分） | P2 | 后置；S |
+| 导入 Logseq / iA Writer | README 列名；代码 enum 未单列，按 Markdown 文件夹处理 | 未确认 | Q README.zh-CN.md「带上旧笔记」、`import_sources.rs:14`；G `export.go:116` | P3 | 未确认；按 MD 目录导入即可覆盖；S |
+| 导出 Markdown | 文档导出为 `.md`（CLI 可导出 FILE.md） | 缺失 | Q `lib.rs:362`、README 导出 Markdown；G `export.go:58,73`（仅 HTML） | P1 | 正文写回，`.xml` 走 `docxml.ToMarkdown`；S |
+| 导出 PDF | 离线 WebView 排版后导出 PDF | 缺失 | Q `src/printing.rs:1,14`；G 无 | P2 | 打印/PDF 管线；L |
+| 打印 | 系统打印面板打印当前文档 | 缺失 | Q `printing.rs:17`；G 无 | P2 | 随 PDF 管线；M |
+| 导出独立 HTML | Quiet `.html` 只读；HTML 导出未确认 | 已有（反向，Gedit 额外） | Q `core/html_page.rs:1`；G `export.go:58,73`、`app.go:1306` | P2 | Gedit 已有；不构成对 Quiet 缺口；保持 |
+| 从飞书/网页粘贴保留结构（DocxXML/HTML 富文本粘贴） | 粘贴保留 DocxXML/HTML 结构与格式 | 未确认 | Q `core/paste.rs:1`、`clip_html.rs:1`、`src/clipboard.rs:1`；G `media.go:102`（仅图片粘贴，结构粘贴未见证据） | P2 | 先核实 MyGo 剪贴板路径；M |
+
+## 7. 评论
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 块/范围/全文评论：添加/回复/编辑/表情回应/解决/重开/删除 | 评论锚定块或选区，支持回复、回应、解决状态 | 缺失 | Q `core/comments.rs:21`、`src/editor/comments.rs:39`；G 代码库无 comment 符号（grep 零命中） | P2 | 评论锚点模型 + 编辑器 UI；L |
+| 评论面板与状态筛选（未解决/已解决/全部） | 评论页签按状态筛选列出 | 缺失 | Q `src/comments_page.rs:37`、`lib.rs:273`；G 无 | P2 | 随评论；M |
+| 评论 CLI（comment/comments 增删改查/解决） | 命令行增删改查评论与解决状态 | 缺失 | Q `crates/cli/src/comments.rs:1`、`lib.rs:277`；G `cmd/gedit` 无 | P3 | 随评论批次；S |
+
+## 8. 数据表（路线图 I5，P3，非排除项）
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| SQLite 数据表 + 字段类型（文本/单选/日期/数字/公式/查找引用/关联/笔记列） | SQLite 存储，多字段类型，笔记列每格是真实笔记 | 缺失 | Q `core/table/sqlite.rs:43`、`src/table/fields.rs:9`、`core/table/query.rs:1`；G `go.mod` 无 sqlite、internal 无 table 包 | P3 | I5 批次；XL |
+| 表格视图/单元格编辑/文档内嵌数据表 | 网格视图与单元格编辑，文档内嵌数据表块 | 缺失 | Q `src/table/grid.rs:1`、`src/table/mod.rs:32`；G 无 | P3 | I5；L |
+| 视图：筛选/排序/分组；看板/日历/甘特/表单 | 多视图与二次整理 | 缺失 | Q `core/table/query.rs:1`、`src/table/panels.rs:1`；G 无 | P3 | I5 v2；XL |
+| 10 万行性能/CSV·xlsx 导入导出/Obsidian Base 文件夹数据源 | 大数据量性能、交换格式、文件夹数据源 | 缺失 | Q `store.rs:193`、`lib.rs:384,456`；G 无 | P3 | I5 v3；XL |
+| 数据表 CLI（schema/记录 CRUD/字段/视图/导入） | 命令行管理数据表与记录 | 缺失 | Q `crates/cli/src/tables.rs:1`、`table_schema.rs:1`、`lib.rs:394`；G `cmd/gedit` 无 table | P3 | 随数据表；M |
+
+## 9. 窗口、外设与 OS 集成
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 标签页：打开/切换/关闭/固定/会话恢复/前进后退 | 标签固定在前，重启恢复，导航历史前后 | 已有 | Q `src/tabs.rs:1`；G `session.go:81,118,147,165,175`、`tabs.go:13,37,65,77` | P1 | 保持 |
+| 分屏（右/下分屏，同窗口多面板） | 同窗口可向右/向下拆分面板 | 缺失 | Q `tabs.rs:691`、`app.rs:2913,2914`；G `app.go:1462`（Split 仅正文/大纲，无文档分屏） | P2 | 分屏模型；L |
+| 多窗口/库外单文件独立窗口 | 可多窗口；库外 MD 文件独立窗口原地编辑 | 缺失 | Q `app.rs:1`、`local_files.rs:1`；G `lock.go:38`（单实例锁）、无新窗口命令 | P2 | 窗口管理；L |
+| 快速笔记（全局快捷键小窗；指定文件夹/命名模板/拖入清空） | 全局快捷键弹出小笔记，可指定目录、命名模板、拖入清空 | 缺失 | Q `quick_note.rs:9`、`settings.rs:138,254,260,267`、`autostart.rs:1`；G 无 | P2 | 全局快捷键 + 小窗；M |
+| 托盘/关闭到托盘 | 关闭可收托盘，托盘提示 | 缺失 | Q `src/tray.rs:35`、`settings.rs:156`；G 无 | P3 | 后置；S |
+| 文件关联/URL scheme 打开 | 文档与 URL scheme 关联打开 | 缺失 | Q `core/app_url.rs:1`、`src/url_session.rs:1`；G 无 | P3 | 打包关联；S |
+| 系统启动项 | 快速笔记/应用登录项 | 缺失 | Q `src/autostart.rs:1`；G 无 | P3 | 后置；S |
+
+## 10. 外观、字体、Emoji、国际化
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 多主题（Craft/飞书/Notion/Obsidian）+ 浅色推算深色 | 四套风格，各有由浅色推算的深色 | 缺失 | Q `themes.rs:72,1148`、`settings.rs:126,150`；G `app.go:185`（quietTheme 固定，无切换） | P3 | 主题包 + 设置；M |
+| 自定义 CSS 主题 | 可写 CSS 自定义主题 | 缺失 | Q `themes.rs:752`、`docs/THEMES.md`；G 无 | P3 | 后置；S |
+| 界面/文档/代码字体选择、收藏与近期字体 | 三类字体可选，收藏与近期记录 | 缺失 | Q `settings.rs:204,207,211,244`、`fonts.rs:15`、`font_classes.rs:1`；G 无字体设置 | P3 | 字体菜单；M |
+| 按需下载文档 CJK 字体 | 首次需要时下载 CJK 文档字体 | 缺失 | Q `font_downloads.rs:1`、`Cargo.toml` embed-xiaolai；G 无 | P3 | 后置；S |
+| Emoji 风格/Emoji 选择器 | Emoji 风格可选，插入有选择器 | 缺失 | Q `settings.rs:179`、`core/emoji.rs:1`、`src/editor/emoji.rs:1`、`emoji_picker.rs:60`；G 无 | P3 | 后置；M |
+| 界面多语言（9 语言） | 英/简中/繁中/日/韩/西/法/阿/土 | 缺失 | Q `settings.rs:133`、`src/l10n.rs:1`、`src/l10n/ar.rs:1`；G 中文硬编码、无 l10n 包 | P3 | 词条抽取 + 切换；L |
+| 阿拉伯语 RTL/Bidi 排版 | 阿文正确连写、从右往左排 | 缺失 | Q `src/editor/bidi.rs:1`、`l10n/ar.rs:1`；G 无 | P3 | 随 i18n；M |
+| 基础组件库/画廊 | 按钮/输入/弹层等基础组件与画廊 | 缺失 | Q `src/gallery/`、`gallery/pages.rs:13`；G 无 | P3 | 后置；L |
+
+## 11. CLI、Agent 与脚本
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| CLI ls / cat / new / search | 四个基础读写命令 | 已有 | Q `lib.rs:266,294,461,267`；G `cmd/gedit/main.go:44`、`commands.go:169,214,272,333` | P2 | 保持 |
+| CLI 只读扩展：blocks/links/outline/path/info/check | 块列表、链接、大纲、路径、文档信息、完整性检查 | 缺失 | Q `lib.rs:296,298,269,299,336,300`；G `commands.go` 仅四命令 | P2 | 只读子命令；M |
+| CLI 写入扩展：insert/replace/delete/move/set/rename/mv/duplicate/pin/unpin/mkdir | 块级与文档级写入命令，一次提交 | 缺失 | Q `lib.rs:467,468,469,470,471,472,473,511,502,466`；G 无写命令 | P2 | 写命令 + 校验与原子提交；M |
+| CLI 评论/历史版本/回收站/属性/格式转换/替换文本/间距整理 | 对应桌面功能的命令行通道 | 缺失 | Q `lib.rs:277,305,318,319,339,346,354,352`；G 无 | P2 | 随对应功能落地；M |
+| CLI 导出/资产清理/模板保存/指南导入 | 导出、清理无引用资产、存模板、导指南 | 缺失 | Q `lib.rs:362,368,459,379`；G 无 | P3 | 后置；S |
+| MCP server | `quiet mcp` 起 MCP 服务供 Agent 接入 | 缺失 | Q `cli/mcp.rs:16`、`lib.rs:545`；G 无 | P3 | Agent 批次；M |
+| Agent 脚本 `quiet run`（QuickJS + prelude，会话提交） | QuickJS 脚本走同一会话 API，失败不提交 | 缺失 | Q `cli/js.rs:1`、`prelude.js`、`cli/panel/`；G 无 | P3 | 后置；M |
+| 应用内 Agent 面板（侧栏连 Codex/Claude，带位置引用） | 应用内侧栏 Agent，选中内容带位置引用 | 缺失 | Q `agent_panel.rs:18`、`agent_connect.rs:20`；G 无 | P3 | 后置；L |
+| Claude Code / Codex 插件集成 | 插件把 Quiet 挂进 Agent 对话侧栏 | 缺失 | Q `integrations/claude/`、`integrations/codex/`、`skills/quiet-md/`；G 无 | P3 | 发布态；S |
+| CLI/应用匿名统计开关 | 匿名计数与开关；Gedit 不采集 | 缺失（隐私默认，不构成数据缺口） | Q `usage.rs:26`、`cli/usage.rs:159`、`settings.rs:145`；G 无采集 | P3 | 保持（隐私默认） |
+
+## 12. 应用周边与工程项
+
+| 功能 | Quiet 行为摘要 | Gedit 现状 | 证据（Q / G） | 优先级 | 补齐建议（包/文件，工作量） |
+|---|---|---|---|---|---|
+| 应用内更新检查/下载安装/签名校验/更新日志 | 检查更新、应用内安装、签名校验、更新日志 | 缺失 | Q `update.rs:91`、`settings.rs:140,152`、`changelog.rs:1`、`releases.rs:1`；G 无更新管线 | P3 | 发布批次；L |
+| 崩溃报告开关 | 崩溃报告采集与开关；Gedit 不采集 | 缺失（隐私默认，不构成数据缺口） | Q `crash.rs:27`、`settings.rs:148`；G 无采集 | P3 | 保持 |
+| 开始指南导入 | 首次导入开始指南文档 | 缺失 | Q `guides.rs:1`、`core/guides.rs:1`、`guide_import.rs:1`、`shared-mock/`；G 无 | P3 | 后置；S |
+| 本地镜像/Git 远程备份（git push） | 本地镜像与 Git 远程推送备份 | 未确认 | Q `core/mirror.rs:1`、`src/mirror_settings.rs:1`、`core/git_export.rs:1`、`core/git_push.rs:1`；G 无 | P3 | 未确认用户路径；后置；L |
+| 性能/测试/fuzz/基准/三平台 CI/迁移/许可收尾 | fuzz、基准、CI、迁移、图标名称许可 | 部分 | Q `format_fuzz_tests.rs:1`、`editor/fuzz_tests.rs:1`；G `history_test.go`、`internal/docxml/roundtrip_test.go`、`internal/search/verify_a14_bench_test.go`；CI/打包/迁移/许可未做 | P3 | I9 批次；M |
+| 拼写/语法检查（编辑器内波浪线、语言选择） | 拼写/语法检查与语言选择 | 缺失 | Q `settings.rs:289,291,294`、`core/spell.rs:1`、`src/spelling/`、`editor/proof.rs:1`；G 无 | P2 | 拼写引擎 + 词典；L |
+| Vim 模式/Vim IME | Vim 编辑模式与 Vim IME 兼容 | 缺失 | Q `settings.rs:280,283`、`core/editor/vim.rs:10`；G 无 | P3 | 后置；M |
+| 快捷键查看（⌘/）与自定义/清除 | 快捷键表查看，可改、可清除 | 缺失 | Q `shortcuts.rs:1`、`editor/keymap.rs:1`、`home_shortcuts.rs:1`；G 按键硬编码（`app.go:2019` 等），无查看/自定义 | P2 | 快捷键表 + 可改映射；M |
+| 编辑器行为开关：自动配对/智能标点/CJK 间距/粘贴纯文本/退格回标题/代码换行缩进/自动计算 | 编辑器细节行为成组开关 | 缺失 | Q `settings.rs:322,324,240,329,236,315,317,326`；G 无对应开关 | P3 | 后置；M |
+| 页宽/正文字号/行高/段距/标题字号设置 | 排版参数可调 | 缺失 | Q `settings.rs:229,215,219,222,226`；G `app.go:1509`（MaxWidth 800 固定），无字号/行高设置 | P2 | 排版设置；M |
+| 打字机模式 | 输入行始终保持在视口居中 | 缺失 | Q `typewriter.rs:21`、`settings.rs:269`；G 无 | P2 | 滚动跟随；S |
+| 段落聚焦 | 聚焦当前段落，其余淡出 | 缺失 | Q `settings.rs:271`、`focus.rs:20`；G 无 | P2 | 段落高亮；S |
+| 正文放大缩放（只放大正文） | 显示菜单只放大正文字号 | 缺失 | Q `zoom.rs:12`；G 无 | P3 | 后置；S |
+| 专注模式 | 隐藏侧栏、大纲与多余控件，Esc 退出 | 已有 | Q `focus.rs:20`；G `app.go:1159,1165,2230` | P1 | 保持 |
+
+## 13. Top 15 缺口排序（指导本轮并行排期）
+
+排序依据：主路径阻塞度 × 现有骨架 × 工作量；P0/P1 优先，同档按今夜可交付度排。
+
+| # | 缺口 | 现状 | 优先级/工作量 | 一句话理由 |
+|---:|---|---|---|---|
+| 1 | B06 附件/文件块嵌入与渲染 | 缺失 | P1 / M | 非图片文件无法嵌入，日常资料归档主路径被挡。 |
+| 2 | B05 图片裁剪/宽度比例/对齐/图注 | 部分 | P1 / M | 图片只能原图缩放，展示与排版不完整。 |
+| 3 | B04 表格合并/列宽/底色结构化编辑 | 部分 | P1 / L | XML 复杂表只能源码改，不可日常维护。 |
+| 4 | E08 子文档模型 + 子页面列表 + 新建子文档 | 缺失 | P1 / L | 文档层级组织与导航缺一半。 |
+| 5 | B02 Callout 结构化编辑 | 部分 | P1 / M | 高频块回退源码，编辑链路断裂。 |
+| 6 | I06 导出 Markdown | 缺失 | P1 / S | `.xml` 无法回流纯 Markdown，跨工具交换缺一环。 |
+| 7 | P02+P03+P04 别名参与链接 + icon/cover 渲染 | 部分 | P1 / S-M | 属性只解析不呈现，双链与封面链路断。 |
+| 8 | I02 导入 Obsidian/Typora 等旧库 | 缺失 | P2 / M | 迁移入口只有通用 MD 目录，双链与元数据丢失。 |
+| 9 | I07+I08 导出 PDF / 打印 | 缺失 | P2 / L-M | 桌面闭环缺纸质与归档输出。 |
+| 10 | Z10+Z11+Z12 排版设置 + 打字机 + 段落聚焦 | 缺失 | P2 / M-S | 写作模式缺核心三件。 |
+| 11 | H03 版本标签/另存/删除 + H04 回收站保留天数 | 缺失 | P2 / M | 数据安全收尾缺可运维策略。 |
+| 12 | X02+X03 CLI 只读/写入基础命令 | 缺失 | P2 / M | Agent 与脚本路径只有四命令，自动化不可用。 |
+| 13 | R01+R02 评论模型与面板 | 缺失 | P2 / L | 文档标注协作能力完全缺失。 |
+| 14 | W02 分屏 + W04 快速笔记 | 缺失 | P2 / L-M | 双文档对照与速记效率缺。 |
+| 15 | Z06 拼写/语法检查 | 缺失 | P2 / L | 中英文校对缺基础能力。 |
+
+## 14. 今夜可补（S / M，不含 L/XL 与暂缓项）
+
+**S（≤0.5 人日）**
+
+1. P07 模板占位符扩充（`{{time}}`/{{weekday}}/格式串/中文别名）— `internal/props/props.go` `NewFromTemplate`。
+2. P02 别名参与 `[[链接]]` 匹配 — `outline.go` `linkMatches`（Props 解析已在）。
+3. P03 icon 前端渲染（front matter icon → 文档头图标）— `app.go` 标题行。
+4. P04/B07 cover 只读渲染 — `app.go` 标题行 + 媒体加载。
+5. I06 导出 Markdown — `internal/export/export.go`；`.xml` 走 `docxml.ToMarkdown`。
+6. P09 字数/信息统计 — `app.go` 头部或侧栏。
+7. E09 本文引用 outgoing refs 列表 — `outline.go` 链接面板页签。
+8. P08 保存当前文档为模板 — `files.go` 菜单 + 写 `.gedit/templates`。
+9. H02 快照保留上限/最小间隔配置 — `internal/safety/versions.go`。
+10. X02 CLI 只读扩展 outline/blocks/links/info/path — `cmd/gedit/commands.go`。
+11. I04 Typora 目录导入复用 MD 导入 — `internal/export/export.go` `ImportMarkdown` 路径约定。
+12. Z11 打字机模式 — `app.go` 滚动跟随 caret。
+13. Z12 段落聚焦 — `app.go` 当前段落高亮。
+14. Z08a 快捷键静态查看面板（自定义映射后置）— `app.go` 菜单/弹层。
+
+**M（1–2 人日）**
+
+15. B06 附件块基础：识别非图片附件、拖拽/插入复制到 `.assets`、列表展示（结构化编辑后置源码）— `media.go` / `docxml`。
+16. B05 图片宽度/对齐/图注展示（裁剪后置）— `media.go` + 编辑器图片属性。
+17. B02 Callout 纳入结构化编辑白名单 — `internal/docxml/rich.go`。
+18. P05 标签编辑写回 UI（`SetTags` 后端已有）— `app.go` 属性行菜单。
+19. H03 版本命名标签 + 从版本另存（单版本删除后置）— `safety/versions.go` + `app.go` 历史面板。
+20. H04 回收站保留天数 + 启动/定时自动清理 — `trash.go` + `safety`。
+21. X03 CLI 写入基础 insert/replace/rename/move/duplicate/pin/props set — `cmd/gedit`。
+22. E06+F06 最近浏览列表 + 搜索结果标签/文件夹/时间 — session 记录 + `search.go` 行渲染。
+23. I02 Obsidian 库导入（双链/元数据映射；思源随数据表后置）— `internal/export` 或新 importer。
+24. B13 行内文本色/背景色 run 读写 — `internal/docxml/rich.go`。
+
+**不在今夜清单**：图片裁剪、表格合并/列宽、分屏、多窗口、PDF/打印、评论、数据表、主题/字体/i18n、MCP/Agent 面板、同步、移动/Web（L、XL 或暂缓/不做）。
+
+## 15. 附注
+
+- **Quiet 亦未提供，不计缺口**：每日笔记（Quiet 源码无 daily note 功能；`daily` 命中仅为统计计数与同步清理）；文档星标/收藏（Quiet 仅有文档置顶 `core/pins.rs:25`，无星标概念；`star` 仅数据表评分字段 `src/gallery/pages.rs:13`）。
+- **Gedit 反向已有、Quiet 侧未确认**：全库拼音搜索（`internal/search/search.go:171`；Quiet `natural.rs` 未见拼音搜索证据）；独立 HTML 导出（`internal/export/export.go:58`；Quiet `.html` 为只读）。
+- **未确认项**：F08 库外文件独立窗口、B14 脚注编辑路径、B16 Markdown 自动触发与 `/` 菜单、I05 Logseq/iA Writer 专门导入、I10 富文本结构粘贴、H07 Quiet 崩溃临时恢复对应实现、Z04 镜像/Git 备份用户路径。以上需在对应批次开工前先核源码或跑冒烟确认。
+- **证据限制**：Gedit 侧 UI 行为以 `app.go`/`files.go`/`media.go`/`outline.go`/`trash.go`/`tabs.go`/`tableops.go`/`search.go` 与 `internal/**` 为准；Quiet 侧行为以 `src/**`、`crates/core/src/**`、`crates/cli/src/**` 为准。未在上述路径命中的功能，未计入「已有」。
