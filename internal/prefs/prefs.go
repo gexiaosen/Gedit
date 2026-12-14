@@ -1,0 +1,188 @@
+// Package prefs persists appearance and typography settings beside a
+// library, in <library>/.gedit/settings.json. The package is pure Go: it
+// must not import MyGo, and a corrupt or missing file falls back to defaults
+// instead of failing the editor.
+package prefs
+
+import (
+	"encoding/json"
+	"math"
+	"os"
+	"path/filepath"
+)
+
+// Defaults applied when a field is missing, unreadable, or out of range.
+const (
+	DefaultTheme       = "light"
+	DefaultFontSize    = 15.5
+	DefaultLineHeight  = 1.62
+	MinFontSize        = 13
+	MaxFontSize        = 20
+	MinLineHeight      = 1.4
+	MaxLineHeight      = 1.9
+	PageWidthUnlimited = 0
+)
+
+// validPageWidths are the body widths in DIPs the page-width setting allows;
+// 0 means the existing fill behavior.
+var validPageWidths = map[int]bool{0: true, 620: true, 720: true, 820: true}
+
+// Settings is the on-disk preference set. JSON keys are fixed by the
+// settings file and must stay stable across releases.
+type Settings struct {
+	Theme          string  `json:"theme"`
+	FontSize       float64 `json:"fontSize"`
+	LineHeight     float64 `json:"lineHeight"`
+	PageWidth      int     `json:"pageWidth"`
+	Typewriter     bool    `json:"typewriter"`
+	ParagraphFocus bool    `json:"paragraphFocus"`
+}
+
+// Default returns the factory settings.
+func Default() Settings {
+	return Settings{
+		Theme:          DefaultTheme,
+		FontSize:       DefaultFontSize,
+		LineHeight:     DefaultLineHeight,
+		PageWidth:      PageWidthUnlimited,
+		Typewriter:     false,
+		ParagraphFocus: false,
+	}
+}
+
+// Dir returns the per-library preferences directory.
+func Dir(root string) string { return filepath.Join(root, ".gedit") }
+
+// Path returns the settings file for a library root.
+func Path(root string) string { return filepath.Join(Dir(root), "settings.json") }
+
+// rawSettings uses pointers so a missing field can be told apart from an
+// explicit zero value; each missing field keeps the default.
+type rawSettings struct {
+	Theme          *string  `json:"theme"`
+	FontSize       *float64 `json:"fontSize"`
+	LineHeight     *float64 `json:"lineHeight"`
+	PageWidth      *int     `json:"pageWidth"`
+	Typewriter     *bool    `json:"typewriter"`
+	ParagraphFocus *bool    `json:"paragraphFocus"`
+}
+
+// Load reads the settings file. A missing file, corrupt JSON, or an out of
+// range value falls back to the default for that field; it never panics or
+// returns an error to the caller.
+func Load(root string) Settings {
+	out := Default()
+	data, err := os.ReadFile(Path(root))
+	if err != nil {
+		return out
+	}
+	var raw rawSettings
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return out
+	}
+	if raw.Theme != nil {
+		out.Theme = normalizeTheme(*raw.Theme)
+	}
+	if raw.FontSize != nil {
+		out.FontSize = normalizeFontSize(*raw.FontSize)
+	}
+	if raw.LineHeight != nil {
+		out.LineHeight = normalizeLineHeight(*raw.LineHeight)
+	}
+	if raw.PageWidth != nil {
+		out.PageWidth = normalizePageWidth(*raw.PageWidth)
+	}
+	if raw.Typewriter != nil {
+		out.Typewriter = *raw.Typewriter
+	}
+	if raw.ParagraphFocus != nil {
+		out.ParagraphFocus = *raw.ParagraphFocus
+	}
+	return out
+}
+
+// Save writes the settings atomically: a temporary file in the preferences
+// directory is written, synced and renamed over the old file, so a crash
+// mid-write cannot leave a truncated settings file. Out of range values are
+// normalized first.
+func (s Settings) Save(root string) error {
+	clean := s.Normalize()
+	data, err := json.MarshalIndent(clean, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(Dir(root), 0o755); err != nil {
+		return err
+	}
+	return writeAtomic(Path(root), data)
+}
+
+// Normalize returns a copy with every field clamped to a valid value.
+func (s Settings) Normalize() Settings {
+	return Settings{
+		Theme:          normalizeTheme(s.Theme),
+		FontSize:       normalizeFontSize(s.FontSize),
+		LineHeight:     normalizeLineHeight(s.LineHeight),
+		PageWidth:      normalizePageWidth(s.PageWidth),
+		Typewriter:     s.Typewriter,
+		ParagraphFocus: s.ParagraphFocus,
+	}
+}
+
+func normalizeTheme(v string) string {
+	switch v {
+	case "light", "dark", "system":
+		return v
+	}
+	return DefaultTheme
+}
+
+func normalizeFontSize(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < MinFontSize || v > MaxFontSize {
+		return DefaultFontSize
+	}
+	return v
+}
+
+func normalizeLineHeight(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < MinLineHeight || v > MaxLineHeight {
+		return DefaultLineHeight
+	}
+	return v
+}
+
+func normalizePageWidth(v int) int {
+	if validPageWidths[v] {
+		return v
+	}
+	return PageWidthUnlimited
+}
+
+// writeAtomic writes data to path through a temporary file and rename, so
+// readers never see a half-written settings file.
+func writeAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, ".settings.json.tmp-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
+}

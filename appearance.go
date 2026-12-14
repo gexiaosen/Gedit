@@ -1,0 +1,360 @@
+package main
+
+import (
+	"log"
+	"math"
+
+	"github.com/eason/gedit/internal/library"
+	"github.com/eason/gedit/internal/prefs"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/richtext"
+)
+
+// Appearance choice indexes shared by the prefs values and the Segmented
+// controls in the appearance panel.
+var themeChoices = []string{"light", "dark", "system"}
+var pageWidthChoices = []int{prefs.PageWidthUnlimited, 620, 720, 820}
+
+func themeIndex(theme string) int {
+	for i, v := range themeChoices {
+		if v == theme {
+			return i
+		}
+	}
+	return 0
+}
+
+func pageWidthIndex(pageWidth int) int {
+	for i, v := range pageWidthChoices {
+		if v == pageWidth {
+			return i
+		}
+	}
+	return 0
+}
+
+// resolveTheme builds the window theme for the current preferences: the
+// quiet light theme, its dark sibling, or whatever the desktop reports when
+// the preference is "system".
+func (a *app) resolveTheme() *ui.Theme {
+	if a.prefs.Theme == "dark" || a.prefs.Theme == "system" && systemIsDark() {
+		return darkTheme()
+	}
+	return quietTheme()
+}
+
+// systemIsDark reports the desktop appearance through mygo's Theme module.
+// mygo.Theme.IsDark panics before App.Run (see needsApp) and has no backend
+// on unsupported platforms; either case falls back to light so the editor
+// never crashes on a headless or unsupported desktop.
+func systemIsDark() (dark bool) {
+	defer func() {
+		if recover() != nil {
+			dark = false
+		}
+	}()
+	return mygo.Theme.IsDark()
+}
+
+// refreshDerived rebuilds the richtext and markdown themes after the
+// theme or typography preferences changed, so the new values apply at once.
+func (a *app) refreshDerived() {
+	a.theme = a.resolveTheme()
+	a.rtTheme = a.richtextTheme()
+	if a.md.Theme != nil {
+		a.md.Theme = a.markdownTheme()
+	}
+}
+
+// syncAppearance runs each frame: it applies a changed theme or system
+// appearance, tracks the caret paragraph for paragraph focus, and keeps the
+// caret centered when typewriter mode is on.
+func (a *app) syncAppearance() {
+	t := a.resolveTheme()
+	if a.appearanceDirty || a.theme == nil || t.Dark != a.theme.Dark {
+		a.theme = t
+		a.rtTheme = a.richtextTheme()
+		if a.md.Theme != nil {
+			a.md.Theme = a.markdownTheme()
+		}
+		a.appearanceDirty = false
+	}
+	a.updateFocusPara()
+	a.applyTypewriter()
+}
+
+// commitAppearance normalizes the edited preferences, persists them to
+// <library>/.gedit/settings.json, and marks the derived themes dirty. The
+// save is best effort: a settings write failure must not block editing.
+func (a *app) commitAppearance() {
+	a.prefs = a.prefs.Normalize()
+	if err := a.prefs.Save(a.root); err != nil {
+		log.Printf("settings save: %v", err)
+	}
+	a.appearanceDirty = true
+}
+
+// appearancePanel builds the popover behind the topbar "外观" button. Every
+// control changes the preference in place, applies it, and writes it to disk.
+func (a *app) appearancePanel(c *ui.Context) {
+	ui.Column(c).Width(272).Padding(14).Gap(12).Children(func() {
+		ui.Text(c, "主题").FontSize(12).Bold()
+		theme := ui.Segmented(c, &a.themeChoice, "浅色", "深色", "跟随系统").FillEqually()
+		if theme.Changed() {
+			a.prefs.Theme = themeChoices[a.themeChoice]
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "字号").FontSize(12).Bold()
+		fontSize := ui.Slider(c, &a.prefs.FontSize, prefs.MinFontSize, prefs.MaxFontSize).Label("字号")
+		if fontSize.Changed() {
+			a.prefs.FontSize = math.Round(a.prefs.FontSize*2) / 2
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "行高").FontSize(12).Bold()
+		lineHeight := ui.Slider(c, &a.prefs.LineHeight, prefs.MinLineHeight, prefs.MaxLineHeight).Label("行高")
+		if lineHeight.Changed() {
+			a.prefs.LineHeight = math.Round(a.prefs.LineHeight*20) / 20
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "页宽").FontSize(12).Bold()
+		pageWidth := ui.Segmented(c, &a.pageChoice, "不限", "620", "720", "820").FillEqually()
+		if pageWidth.Changed() {
+			a.prefs.PageWidth = pageWidthChoices[a.pageChoice]
+			a.commitAppearance()
+		}
+
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, "打字机模式").Grow(1)
+			typewriter := ui.Switch(c, &a.prefs.Typewriter).Label("打字机模式")
+			if typewriter.Changed() {
+				a.commitAppearance()
+			}
+		})
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, "段落聚焦").Grow(1)
+			focus := ui.Switch(c, &a.prefs.ParagraphFocus).Label("段落聚焦")
+			if focus.Changed() {
+				a.commitAppearance()
+			}
+		})
+	})
+}
+
+// markdownTheme builds the Markdown reading theme from the active theme and
+// the typography preferences.
+func (a *app) markdownTheme() *markdown.Theme {
+	return buildMarkdownTheme(a.theme, a.prefs)
+}
+
+// richtextTheme builds the rich text editor theme from the active theme and
+// the typography preferences.
+func (a *app) richtextTheme() *richtext.Theme {
+	return buildRichtextTheme(a.theme, a.prefs)
+}
+
+func buildMarkdownTheme(t *ui.Theme, s prefs.Settings) *markdown.Theme {
+	th := markdown.DefaultTheme(t)
+	th.FontSize = float32(s.FontSize)
+	th.LineHeight = float32(s.LineHeight)
+	th.CodeSize = 0.9
+	th.BlockSpacing = 0.9
+	if t.Dark {
+		th.TableBorder = t.Border
+		th.TableHeader = t.SurfaceHover
+		th.TableStripe = ui.Transparent
+		th.CodeBlockBackground = ui.Hex("#262626")
+		th.CodeBlockBorder = t.Border
+	} else {
+		th.TableBorder = ui.Hex("#e5e5e5")
+		th.TableHeader = ui.Hex("#f7f7f7")
+		th.TableStripe = ui.Transparent
+		th.CodeBlockBackground = ui.Hex("#f7f7f7")
+		th.CodeBlockBorder = ui.Hex("#ececec")
+	}
+	th.CodeBlockRadius = 8
+	th.Headings = [6]markdown.HeadingStyle{
+		{Size: 1.9, Weight: 650, Top: 0.2, Bottom: 0.62},
+		{Size: 1.55, Weight: 650, Top: 1.25, Bottom: 0.45},
+		{Size: 1.3, Weight: 600, Top: 1.15, Bottom: 0.35},
+		{Size: 1.12, Weight: 600, Top: 1.0, Bottom: 0.3},
+		{Size: 1.0, Weight: 600, Top: 0.9, Bottom: 0.2},
+		{Size: 0.92, Weight: 600, Top: 0.8, Bottom: 0.2},
+	}
+	return th
+}
+
+func buildRichtextTheme(t *ui.Theme, s prefs.Settings) *richtext.Theme {
+	th := richtext.DefaultTheme(t)
+	th.Padding = [2]float32{0, 0}
+	th.CodeBlockRadius = 0.35
+	th.CodeBlockPadding = [2]float32{0.85, 0.55}
+	th.ParagraphSpacing = 0.55
+	th.Indent = 1.55
+	if t.Dark {
+		th.CodeBackground = t.Text.Alpha(0.08)
+		th.CodeBlockBackground = t.Text.Alpha(0.06)
+		th.TableBorder = t.Border
+		th.TableHeaderBackground = t.SurfaceHover
+		th.QuoteBar = t.TextMuted
+		th.QuoteText = t.TextMuted
+		th.Marker = t.TextMuted
+	} else {
+		th.CodeBackground = ui.Hex("#f1f1ef")
+		th.CodeBlockBackground = ui.Hex("#f7f7f7")
+		th.TableBorder = ui.Hex("#e5e5e5")
+		th.TableHeaderBackground = ui.Hex("#f7f7f7")
+		th.QuoteBar = ui.Hex("#d4d4d4")
+		th.QuoteText = ui.Hex("#525252")
+		th.Marker = ui.Hex("#525252")
+	}
+	return th
+}
+
+// editorFont applies the preferred body size and leading to a rich text
+// editor.
+func (a *app) editorFont() ui.Font {
+	return ui.Font{Size: float32(a.prefs.FontSize), LineHeight: float32(a.prefs.LineHeight)}
+}
+
+// contentMax returns the body's maximum width: the preferred page width when
+// set, otherwise the layout's existing fallback width (the fill-ish behavior
+// the page had before page width was a preference).
+func (a *app) contentMax(fallback float32) float32 {
+	if a.prefs.PageWidth > 0 {
+		return float32(a.prefs.PageWidth)
+	}
+	return fallback
+}
+
+// rowSelected is the theme-aware background of a selected sidebar row or
+// toolbar toggle, replacing the light-only #e9e9e7 chip.
+func rowSelected(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return ui.Hex("#2c2c2c")
+	}
+	return ui.Hex("#e9e9e7")
+}
+
+// bannerColor is the background of the neutral inline note banners. The
+// warning/error banner keeps its own tint.
+func bannerColor(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return ui.Hex("#262626")
+	}
+	return ui.Hex("#f7f7f7")
+}
+
+// chipColor is the neutral toolbar state chip background, replacing the
+// light-only #f5f5f5 chip that would stay white in dark mode.
+func chipColor(t *ui.Theme) ui.Color {
+	if t.Dark {
+		return ui.Hex("#262626")
+	}
+	return ui.Hex("#f5f5f5")
+}
+
+// listState builds the list selection colors for the active theme.
+func listState(t *ui.Theme) ui.ListState {
+	if t.Dark {
+		return ui.ListState{
+			SelectionColor:     ui.Hex("#2c2c2c"),
+			SelectionTextColor: ui.Hex("#f4f4f5"),
+			KeepAccent:         true,
+		}
+	}
+	return ui.ListState{
+		SelectionColor:     ui.Hex("#e9e9e7"),
+		SelectionTextColor: ui.Hex("#0a0a0a"),
+		KeepAccent:         true,
+	}
+}
+
+// paragraphIndex returns the paragraph holding rune caret, using the public
+// Text paragraph-range and paragraph iteration APIs.
+func paragraphIndex(doc *richtext.Document, caret int) int {
+	text := doc.Text()
+	start, _ := text.ParagraphRange(caret)
+	p := 0
+	for s := range text.Paragraphs() {
+		if s == start {
+			return p
+		}
+		p++
+	}
+	return 0
+}
+
+// updateFocusPara records the paragraph under the caret, which paragraph
+// focus keeps at full contrast.
+func (a *app) updateFocusPara() {
+	doc := a.activeRichDoc()
+	if doc == nil {
+		a.focusPara = 0
+		return
+	}
+	_, caret := doc.Selection()
+	a.focusPara = paragraphIndex(doc, caret)
+}
+
+// dimFocusParagraphs is the richtext Spans hook: paragraphs other than the
+// caret paragraph lose contrast when paragraph focus is on. The framework
+// colors whole runs through this hook; there is no per-paragraph opacity, so
+// the muted text color stands in for dimming.
+func (a *app) dimFocusParagraphs(p int, _ richtext.ParagraphStyle, spans []ui.Span) []ui.Span {
+	if !a.prefs.ParagraphFocus || p == a.focusPara || a.rtTheme == nil {
+		return spans
+	}
+	for i := range spans {
+		spans[i].Color = a.rtTheme.Muted
+	}
+	return spans
+}
+
+// applyTypewriter keeps the caret line near the middle of the viewport. The
+// rich text path uses the public Document.ScrollToParagraph centering; the
+// source editors center the caret line through the public State scroll API.
+func (a *app) applyTypewriter() {
+	if !a.prefs.Typewriter {
+		a.typePara, a.typeVersion = -1, 0
+		a.srcTypeLine, a.srcTypeVersion = -1, 0
+		return
+	}
+	if doc := a.activeRichDoc(); doc != nil {
+		_, caret := doc.Selection()
+		p := paragraphIndex(doc, caret)
+		if p != a.typePara || doc.Version() != a.typeVersion {
+			doc.ScrollToParagraph(p, ui.ScrollCenter)
+			a.typePara, a.typeVersion = p, doc.Version()
+		}
+		return
+	}
+
+	var st *editor.State
+	switch {
+	case a.kind == library.Markdown && a.mdCodeEditing:
+		st = a.mdEditor
+	case a.kind == library.DocxXML && a.xmlSource:
+		st = a.xmlEditor
+	}
+	if st == nil || !st.Focused() {
+		a.srcTypeLine, a.srcTypeVersion = -1, 0
+		return
+	}
+	pos := st.CursorPos()
+	version := st.Buffer.Version()
+	if pos.Line == a.srcTypeLine && version == a.srcTypeVersion {
+		return
+	}
+	target := st.LineTop(pos.Line) - st.ViewportHeight()/2
+	if target < 0 {
+		target = 0
+	}
+	st.SetScrollY(target)
+	a.srcTypeLine, a.srcTypeVersion = pos.Line, version
+}

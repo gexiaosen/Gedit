@@ -14,6 +14,7 @@ import (
 	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
+	"github.com/eason/gedit/internal/prefs"
 	"github.com/eason/gedit/internal/props"
 	"github.com/eason/gedit/internal/safety"
 	"github.com/eason/gedit/internal/session"
@@ -179,31 +180,41 @@ type app struct {
 	md      markdown.Options
 	list    ui.ListState
 	win     *mygo.Window
+
+	// Appearance and typography preferences persist to
+	// <library>/.gedit/settings.json; they never touch documents or version
+	// snapshots. themeChoice and pageChoice mirror themeChoices/pageWidthChoices
+	// for the Segmented controls; appearanceDirty rebuilds derived themes.
+	prefs           prefs.Settings
+	themeChoice     int
+	pageChoice      int
+	appearanceDirty bool
+	focusPara       int
+	typePara        int
+	typeVersion     uint64
+	srcTypeLine     int
+	srcTypeVersion  uint64
+	appearanceOpen  bool
 }
 
 func newApp(root string) *app {
 	a := &app{
-		root:     root,
-		bootAt:   bootAt,
-		metrics:  os.Getenv("GEDIT_METRICS") != "",
-		expanded: map[string]bool{},
-		selected: -1,
-		sidebar:  276,
-		theme:    quietTheme(),
-		list: ui.ListState{
-			SelectionColor:     ui.Hex("#e9e9e7"),
-			SelectionTextColor: ui.Hex("#0a0a0a"),
-			KeepAccent:         true,
-		},
-		searchList: ui.ListState{
-			SelectionColor:     ui.Hex("#e9e9e7"),
-			SelectionTextColor: ui.Hex("#0a0a0a"),
-			KeepAccent:         true,
-		},
+		root:           root,
+		bootAt:         bootAt,
+		metrics:        os.Getenv("GEDIT_METRICS") != "",
+		expanded:       map[string]bool{},
+		selected:       -1,
+		sidebar:        276,
 		searchSelected: -1,
 		outlineWidth:   230,
 	}
-	a.rtTheme = richtextTheme(a.theme)
+	a.prefs = prefs.Load(root)
+	a.themeChoice = themeIndex(a.prefs.Theme)
+	a.pageChoice = pageWidthIndex(a.prefs.PageWidth)
+	a.theme = a.resolveTheme()
+	a.list = listState(a.theme)
+	a.searchList = listState(a.theme)
+	a.rtTheme = a.richtextTheme()
 	a.hist = session.NewHistory()
 	a.undo = &safety.Undo{}
 	a.pinned = map[string]bool{}
@@ -469,7 +480,7 @@ func (a *app) open(f library.File) {
 			a.shown = doc.Markdown
 		}
 		a.md = markdown.Options{
-			Theme:     markdownTheme(a.theme),
+			Theme:     a.markdownTheme(),
 			WrapCode:  false,
 			LoadImage: markdown.FileImages(a.root),
 		}
@@ -534,7 +545,7 @@ func (a *app) buildMarkdown(path string) {
 	a.rt.SetSelection(0, 0)
 	a.loadRichImages(a.rt, path)
 	a.md = markdown.Options{
-		Theme:      markdownTheme(a.theme),
+		Theme:      a.markdownTheme(),
 		WrapCode:   false,
 		LoadImage:  markdown.FileImages(filepath.Dir(path)),
 		Extensions: 0,
@@ -1088,52 +1099,12 @@ func quietTheme() *ui.Theme {
 	return t
 }
 
-func markdownTheme(t *ui.Theme) *markdown.Theme {
-	th := markdown.DefaultTheme(t)
-	th.FontSize = 15.5
-	th.LineHeight = 1.62
-	th.CodeSize = 0.9
-	th.BlockSpacing = 0.9
-	th.TableBorder = ui.Hex("#e5e5e5")
-	th.TableHeader = ui.Hex("#f7f7f7")
-	th.TableStripe = ui.Transparent
-	th.CodeBlockBackground = ui.Hex("#f7f7f7")
-	th.CodeBlockBorder = ui.Hex("#ececec")
-	th.CodeBlockRadius = 8
-	th.Headings = [6]markdown.HeadingStyle{
-		{Size: 1.9, Weight: 650, Top: 0.2, Bottom: 0.62},
-		{Size: 1.55, Weight: 650, Top: 1.25, Bottom: 0.45},
-		{Size: 1.3, Weight: 600, Top: 1.15, Bottom: 0.35},
-		{Size: 1.12, Weight: 600, Top: 1.0, Bottom: 0.3},
-		{Size: 1.0, Weight: 600, Top: 0.9, Bottom: 0.2},
-		{Size: 0.92, Weight: 600, Top: 0.8, Bottom: 0.2},
-	}
-	return th
-}
-
-func richtextTheme(t *ui.Theme) *richtext.Theme {
-	th := richtext.DefaultTheme(t)
-	th.Padding = [2]float32{0, 0}
-	th.Link = ui.Hex("#171717")
-	th.CodeBackground = ui.Hex("#f1f1ef")
-	th.CodeBlockBackground = ui.Hex("#f7f7f7")
-	th.CodeBlockRadius = 0.35
-	th.CodeBlockPadding = [2]float32{0.85, 0.55}
-	th.TableBorder = ui.Hex("#e5e5e5")
-	th.TableHeaderBackground = ui.Hex("#f7f7f7")
-	th.QuoteBar = ui.Hex("#d4d4d4")
-	th.QuoteText = ui.Hex("#525252")
-	th.Marker = ui.Hex("#525252")
-	th.ParagraphSpacing = 0.55
-	th.Indent = 1.55
-	return th
-}
-
 func (a *app) view(c *ui.Context) {
 	if a.metrics && !a.firstDraw {
 		a.firstDraw = true
 		log.Printf("metrics: first frame %s", time.Since(a.bootAt))
 	}
+	a.syncAppearance()
 	c.SetTheme(a.theme)
 	t := c.Theme()
 	if c.Shortcut(ui.Cmd, ui.KeyF) {
@@ -1233,6 +1204,13 @@ func (a *app) topbar(c *ui.Context) {
 		if ui.Button(c, "刷新").Clicked() {
 			a.reload(a.query)
 		}
+		appearance := ui.Button(c, "外观")
+		if appearance.Clicked() {
+			a.appearanceOpen = !a.appearanceOpen
+		}
+		ui.Popover(c, appearance, &a.appearanceOpen, func() {
+			a.appearancePanel(c)
+		})
 	})
 }
 
@@ -1330,14 +1308,14 @@ func (a *app) sidebarView(c *ui.Context) {
 			ui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Grow(1)
 			re := ui.Button(c, ".*").Label("正则搜索").Tooltip("正则搜索").FontSize(11).Width(24).Height(22).Padding(0, 0)
 			if a.searchRegex {
-				re.Background(ui.Hex("#e9e9e7"))
+				re.Background(rowSelected(t))
 			}
 			if re.Clicked() {
 				a.toggleSearchRegex()
 			}
 			py := ui.Button(c, "拼").Label("拼音搜索").Tooltip("拼音搜索").FontSize(11).Width(24).Height(22).Padding(0, 0)
 			if a.searchPinyin {
-				py.Background(ui.Hex("#e9e9e7"))
+				py.Background(rowSelected(t))
 			}
 			if py.Clicked() {
 				a.toggleSearchPinyin()
@@ -1378,7 +1356,7 @@ func (a *app) trashFooter(c *ui.Context) {
 	t := c.Theme()
 	row := ui.Row(c).Height(30).Padding(6, 6).Gap(6).Radius(6).WidthPercent(100)
 	if a.trashOpen {
-		row.Background(ui.Hex("#e9e9e7"))
+		row.Background(rowSelected(t))
 	} else if row.Hovered() {
 		row.Background(t.SurfaceHover)
 	}
@@ -1406,7 +1384,7 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		Radius(6).
 		WidthPercent(100)
 	if i == a.selected {
-		row.Background(ui.Hex("#e9e9e7"))
+		row.Background(rowSelected(t))
 	} else if row.Hovered() {
 		row.Background(t.SurfaceHover)
 	}
@@ -1500,7 +1478,7 @@ func (a *app) readingPaneBody(c *ui.Context) {
 			}
 			ui.Scroll(c).Grow(1).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
-					ui.Column(c).WidthPercent(100).MaxWidth(800).Padding(42, 52).Children(func() {
+					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(42, 52).Children(func() {
 						markdown.View(c, a.shown, &a.md)
 					})
 				})
@@ -1517,8 +1495,8 @@ func (a *app) readingPaneBody(c *ui.Context) {
 			if a.xmlSource {
 				ui.Scroll(c).Grow(1).Children(func() {
 					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
-						ui.Column(c).WidthPercent(100).MaxWidth(900).Padding(28, 42).Gap(14).Children(func() {
-							ui.Row(c).Padding(10, 12).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+						ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(900)).Padding(28, 42).Gap(14).Children(func() {
+							ui.Row(c).Padding(10, 12).Radius(6).Background(bannerColor(t)).Children(func() {
 								ui.Text(c, "DocxXML 源码视图 · 点“编辑”可修改；复杂块按原样保留").FontSize(12).TextColor(t.TextMuted)
 							})
 							ui.Text(c, a.content).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
@@ -1533,7 +1511,7 @@ func (a *app) readingPaneBody(c *ui.Context) {
 			}
 			ui.Scroll(c).Grow(1).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
-					ui.Column(c).WidthPercent(100).MaxWidth(800).Padding(42, 52).Children(func() {
+					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(42, 52).Children(func() {
 						if a.err != "" {
 							ui.Row(c).Padding(10, 12).Radius(6).Background(ui.Hex("#fff7ed")).Children(func() {
 								ui.Text(c, a.err).FontSize(12).TextColor(t.Danger)
@@ -1552,10 +1530,10 @@ func (a *app) readingPaneBody(c *ui.Context) {
 func (a *app) docxRichReader(c *ui.Context) {
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(42, 52).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Children(func() {
 				richtext.EditorBase(c, a.xmlRich, richtext.EditorOptions{
 					Theme:    a.rtTheme,
-					Font:     ui.Font{Size: 15.5},
+					Font:     a.editorFont(),
 					ReadOnly: true,
 					Label:    "DocxXML 正文",
 				}).Fill()
@@ -1572,17 +1550,19 @@ func (a *app) docxRichEditor(c *ui.Context) {
 	ui.Column(c).Grow(1).Children(func() {
 		a.findBar(c)
 		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
-			ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+			ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
 				ui.Text(c, "结构化编辑：标题、段落、列表、待办、引用、代码；表格、图片等复杂块请切回源码").FontSize(11.5).TextColor(t.TextMuted)
 			})
 		})
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(38, 52).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(38, 52).Children(func() {
 				ed := richtext.EditorBase(c, a.xmlRich, richtext.EditorOptions{
-					Theme:       a.rtTheme,
-					Font:        ui.Font{Size: 15.5},
-					Placeholder: "开始写作…",
-					Label:       "DocxXML 正文",
+					Theme:        a.rtTheme,
+					Font:         a.editorFont(),
+					Placeholder:  "开始写作…",
+					Label:        "DocxXML 正文",
+					Spans:        a.dimFocusParagraphs,
+					SpansVersion: a.focusPara,
 				}).Fill()
 				if a.focusRich {
 					ed.AutoFocus()
@@ -1605,7 +1585,7 @@ func (a *app) docxEditorView(c *ui.Context) {
 			ui.Text(c, "DocxXML 源码编辑 · 保存前校验 XML，无法解析时不会写入文件").FontSize(11.5).TextColor(c.Theme().TextMuted)
 		})
 		ui.Row(c).Grow(1).WidthPercent(100).Padding(0, 20, 0, 20).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(1040).Fill().Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(1040)).Fill().Children(func() {
 				editor.View(c, a.xmlEditor).Fill()
 			})
 		})
@@ -1878,7 +1858,7 @@ func (a *app) findBar(c *ui.Context) {
 		}
 		reBtn := ui.Button(c, ".*").Label("正则查找").Tooltip("正则查找").FontSize(11).Width(24).Height(22).Padding(0, 0)
 		if a.findRegex {
-			reBtn.Background(ui.Hex("#e9e9e7"))
+			reBtn.Background(rowSelected(t))
 		}
 		if reBtn.Clicked() {
 			a.findRegex = !a.findRegex
@@ -1913,7 +1893,7 @@ func (a *app) markdownSourceView(c *ui.Context, editing bool) {
 	a.mdEditor.ReadOnly = !editing
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
-			ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+			ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
 				label := "Markdown 源码 · 只读；切到编辑可无损修改"
 				if editing {
 					label = "Markdown 源码编辑 · 直接写回原文，不做富文本规范化"
@@ -1922,7 +1902,7 @@ func (a *app) markdownSourceView(c *ui.Context, editing bool) {
 			})
 		})
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(920).Fill().Padding(20, 40).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(920)).Fill().Padding(20, 40).Children(func() {
 				ed := editor.View(c, a.mdEditor).Grow(1).FillWidth()
 				if editing {
 					if a.mdFocus {
@@ -1947,10 +1927,10 @@ const largeMarkdown = 200 << 10
 func (a *app) markdownLargeReader(c *ui.Context) {
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(42, 52).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Children(func() {
 				richtext.EditorBase(c, a.rt, richtext.EditorOptions{
 					Theme:    a.rtTheme,
-					Font:     ui.Font{Size: 15.5},
+					Font:     a.editorFont(),
 					ReadOnly: true,
 					Label:    "Markdown 正文",
 				}).Fill()
@@ -1988,21 +1968,23 @@ func (a *app) markdownEditor(c *ui.Context) {
 		a.findBar(c)
 		if a.frontmatter != "" {
 			ui.Row(c).WidthPercent(100).Padding(18, 52, 0, 52).Children(func() {
-				ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+				ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
 					ui.Text(c, "顶部 Front matter 会原样保留，编辑区只显示正文").FontSize(11.5).TextColor(t.TextMuted)
 				})
 			})
 		}
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(38, 52).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(38, 52).Children(func() {
 				if a.rt == nil {
 					a.rt = richtext.NewDocument(richtext.NewText(""))
 				}
 				ed := richtext.EditorBase(c, a.rt, richtext.EditorOptions{
-					Theme:       a.rtTheme,
-					Font:        ui.Font{Size: 15.5},
-					Placeholder: "开始写作…",
-					Label:       "Markdown 正文",
+					Theme:        a.rtTheme,
+					Font:         a.editorFont(),
+					Placeholder:  "开始写作…",
+					Label:        "Markdown 正文",
+					Spans:        a.dimFocusParagraphs,
+					SpansVersion: a.focusPara,
 					OnCommand: func(name string) bool {
 						if name == "paste" && a.pasteClipboardImage() {
 							return true
@@ -2269,7 +2251,7 @@ func (a *app) documentHeader(c *ui.Context) {
 		if a.saveErr != "" {
 			color = t.Danger
 		}
-		ui.Text(c, a.stateLabel()).FontSize(10.5).TextColor(color).Padding(3, 8).Radius(5).Background(ui.Hex("#f5f5f5"))
+		ui.Text(c, a.stateLabel()).FontSize(10.5).TextColor(color).Padding(3, 8).Radius(5).Background(chipColor(t))
 	})
 }
 
@@ -2411,7 +2393,7 @@ func (a *app) imageViewer(c *ui.Context) {
 						}
 						box := ui.Row(c).Size(tw, th).Radius(6).Padding(2)
 						if i == a.viewerIndex {
-							box.Background(ui.Hex("#e9e9e7"))
+							box.Background(rowSelected(a.theme))
 						} else if box.Hovered() {
 							box.Background(c.Theme().SurfaceHover)
 						}
