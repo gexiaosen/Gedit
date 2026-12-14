@@ -16,6 +16,7 @@ import (
 	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
+	"github.com/eason/gedit/internal/libraryroots"
 	"github.com/eason/gedit/internal/prefs"
 	"github.com/eason/gedit/internal/safety"
 	"github.com/eason/gedit/internal/session"
@@ -248,6 +249,14 @@ type app struct {
 	commentDeleteOpen bool
 	commentDeleteID   string
 	commentErr        string
+
+	// Multi-library switching, document pins and sidebar drag-move are wired
+	// in roots.go, pins.go and dragmove.go; the fields below back those files.
+	rootsList libraryroots.State
+	rootsOpen bool
+	docPins   map[string]time.Time
+	lock      *safety.Lock
+	dropRel   string
 }
 
 func newApp(root string) *app {
@@ -261,22 +270,12 @@ func newApp(root string) *app {
 		searchSelected: -1,
 		outlineWidth:   230,
 		commentWidth:   280,
+		docPins:        map[string]time.Time{},
 	}
-	a.prefs = prefs.Load(root)
-	a.themeChoice = themeIndex(a.prefs.Theme)
-	a.pageChoice = pageWidthIndex(a.prefs.PageWidth)
-	a.theme = a.resolveTheme()
-	a.list = listState(a.theme)
-	a.searchList = listState(a.theme)
-	a.rtTheme = a.richtextTheme()
-	a.hist = session.NewHistory()
-	a.undo = &safety.Undo{}
-	a.pinned = map[string]bool{}
-	a.reload("")
-	a.restoreSession()
-	a.sessionLoaded = true
-	a.purgeExpiredTrash()
-	a.refreshTrash()
+	// The current root is recorded in the recent-libraries list in memory;
+	// the list is persisted again when another library is opened or chosen.
+	a.rootsList = libraryroots.Add(libraryroots.Load(libraryroots.DefaultPath()), root, "")
+	a.bootLibrary()
 	return a
 }
 
@@ -421,6 +420,9 @@ func (a *app) openSelected() {
 		return
 	}
 	r := a.rows[a.selected]
+	if r.header != "" {
+		return
+	}
 	if r.node.dir {
 		return
 	}
@@ -1427,12 +1429,7 @@ func (a *app) pickFolder() {
 	if len(paths) == 0 {
 		return
 	}
-	root := paths[0]
-	if a.win != nil {
-		a.win.SetTitle("Gedit — " + filepath.Base(root))
-	}
-	a.root = root
-	a.reload("")
+	a.switchLibrary(paths[0])
 }
 
 // exportHTML writes the current document to a standalone HTML file chosen in
@@ -1466,6 +1463,8 @@ func (a *app) exportFile(rel string) {
 func (a *app) sidebarView(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Fill().Background(t.Background).Padding(8, 14, 8, 14).Gap(8).Children(func() {
+		a.dropRel = ""
+		a.librarySelector(c)
 		search := ui.SearchField(c, &a.query).Label("搜索文档").Placeholder("搜索文档")
 		if search.Changed() {
 			a.queryChanged()
@@ -1511,14 +1510,21 @@ func (a *app) sidebarView(c *ui.Context) {
 			})
 		} else {
 			rows := a.rows
+			a.setupListDrag()
 			a.list.Selected = &a.selected
 			a.list.Key = func(i int) any { return rows[i].key() }
 			a.list.Label = func(i int) string { return rows[i].title() }
-			list := ui.List(c, &a.list, len(rows), func(i int) {
-				a.treeRow(c, rows[i], i)
-			}).Grow(1)
-			if list.Changed() {
-				a.openSelected()
+			target := ui.Column(c).Grow(1)
+			target.Children(func() {
+				list := ui.List(c, &a.list, len(rows), func(i int) {
+					a.treeRow(c, rows[i], i)
+				}).Grow(1)
+				if list.Changed() {
+					a.openSelected()
+				}
+			})
+			if v, ok := ui.Drop[dragDoc](target); ok {
+				a.moveDocTo(v, a.root, "")
 			}
 		}
 		a.trashFooter(c)
@@ -1549,6 +1555,12 @@ func (a *app) trashFooter(c *ui.Context) {
 
 func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 	t := c.Theme()
+	if r.header != "" {
+		ui.Row(c).Height(24).PaddingLeft(6).Children(func() {
+			ui.Text(c, r.header).FontSize(10.5).Bold().TextColor(t.TextMuted)
+		})
+		return
+	}
 	row := ui.Row(c).
 		Height(30).
 		PaddingLeft(6.0 + float32(r.depth)*14.0).
@@ -1556,9 +1568,12 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		Gap(6).
 		Radius(6).
 		WidthPercent(100)
-	if i == a.selected {
+	switch {
+	case i == a.selected:
 		row.Background(rowSelected(t))
-	} else if row.Hovered() {
+	case r.node.dir && r.node.rel == a.dropRel:
+		row.Background(t.SurfaceHover)
+	case row.Hovered():
 		row.Background(t.SurfaceHover)
 	}
 	if row.RowClicked() {
@@ -1569,6 +1584,12 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 			a.open(r.node.file)
 		}
 	}
+	if r.node.dir {
+		a.dropFolderRow(row, r.node)
+	} else {
+		a.dropDocRow(row)
+	}
+	row.ContextMenu(func(m *ui.Menu) { a.fileMenu(m, r.node) })
 	row.Children(func() {
 		box := ui.Row(c).Width(20).Height(20).AlignItems(ui.Center).Gap(1)
 		if r.node.dir {
@@ -1587,6 +1608,10 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 					ui.Icon(c, iconFolder).FontSize(14.5).TextColor(t.TextMuted)
 				})
 			}
+		} else if r.pinned {
+			box.Children(func() {
+				ui.Icon(c, iconPin).FontSize(14.5).TextColor(t.TextMuted)
+			})
 		} else {
 			icon := iconDoc
 			if r.node.file.Kind == library.DataTable {

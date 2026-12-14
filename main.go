@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/eason/gedit/internal/library"
@@ -30,8 +31,6 @@ func main() {
 			log.Fatal("这个库已经在另一个 Gedit 窗口中打开：", root)
 		}
 		log.Printf("warning: library lock: %v", err)
-	} else {
-		defer lock.Release()
 	}
 	// Leftover temp files are what a crash in the middle of a save leaves
 	// behind; they belong to no page and only clutter the library.
@@ -41,6 +40,9 @@ func main() {
 		log.Printf("recovered %d leftover temp files", len(gone))
 	}
 	a := newApp(root)
+	if lock != nil {
+		a.lock = lock
+	}
 	// Test hook: open a page by name and optionally start its editor,
 	// so the installed build can be checked without clicking the list.
 	if name := os.Getenv("GEDIT_OPEN"); name != "" {
@@ -118,6 +120,31 @@ func main() {
 	if os.Getenv("GEDIT_TABLE_EDIT") == "1" && a.kind == library.DataTable && a.dt != nil && len(a.dt.Rows) > 0 {
 		a.dtEditRow, a.dtEditCol = 0, 0
 	}
+	// Test hooks: reach the multi-library, pinning and drag-move states for
+	// headless verification without automating native dialogs or pointer drags.
+	if p := os.Getenv("GEDIT_QA_LIBRARY"); p != "" {
+		a.switchLibrary(p)
+	}
+	if rel := os.Getenv("GEDIT_QA_PIN"); rel != "" {
+		if f, ok := a.fileByRel(rel); ok {
+			a.toggleDocPin(f)
+		}
+	}
+	if mv := os.Getenv("GEDIT_QA_MOVE"); mv != "" {
+		if i := strings.Index(mv, ":"); i >= 0 {
+			srcRel, dstRel := mv[:i], mv[i+1:]
+			if f, ok := a.fileByRel(srcRel); ok {
+				dstDir := a.root
+				if dstRel != "" {
+					dstDir = filepath.Join(a.root, filepath.FromSlash(dstRel))
+				}
+				a.moveDocTo(dragDoc{path: f.Path, rel: f.Rel}, dstDir, dstRel)
+			}
+		}
+	}
+	if os.Getenv("GEDIT_QA_ROOTS_OPEN") == "1" {
+		a.rootsOpen = true
+	}
 	mygo.App.WhenReady(func() {
 		a.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Gedit",
@@ -131,7 +158,7 @@ func main() {
 		})
 		if a.win != nil {
 			a.win.OnFileDrop(func(e *mygo.FileDropEvent) { a.dropFiles(e.Paths) })
-			a.win.SetTitle("Gedit — " + filepath.Base(root))
+			a.win.SetTitle("Gedit — " + filepath.Base(a.root))
 			a.win.OnClose(func(*mygo.CloseEvent) {
 				a.saveNow()
 			})
@@ -139,6 +166,9 @@ func main() {
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
+	}
+	if a.lock != nil {
+		_ = a.lock.Release()
 	}
 }
 
