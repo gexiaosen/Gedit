@@ -1,0 +1,26 @@
+<title>DocxXML 示例文档</title>
+<h2>二级标题</h2>
+<p>正文段落，包含 <b>粗体</b>、<em>斜体</em>、<del>删除线</del> 与 <code>行内代码</code>，并可指向 <a href="https://example.com">链接</a>。</p>
+<ul>
+  <li>列表项一
+  <ul>
+    <li>嵌套子项</li>
+  </ul>
+  </li>
+  <li>列表项二</li>
+</ul>
+<checkbox done="true">已完成的任务
+  <checkbox done="false">嵌套子任务</checkbox>
+</checkbox>
+<checkbox done="false">尚未完成的任务</checkbox>
+<blockquote>
+  <p>引用段落，用于验收 DocxXML 引用块的渲染与往返保存。</p>
+</blockquote>
+<pre lang="go"><code>package main
+
+import "fmt"
+
+func main() {
+	fmt.Println("DocxXML 代码块")
+}</code></pre>
+<hr/>

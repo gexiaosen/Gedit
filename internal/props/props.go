@@ -1,0 +1,265 @@
+// Package props reads and writes the front matter properties Quiet keeps
+// on a Markdown document, and builds new documents from templates.
+package props
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+// Props is what the header of a document shows: its tags and aliases, and
+// the icon or cover it asks for.
+type Props struct {
+	Tags    []string
+	Aliases []string
+	Icon    string
+	Cover   string
+}
+
+// Parse reads the front matter of src. A document without front matter
+// has no properties.
+func Parse(src string) Props {
+	front, _, ok := splitFront(src)
+	if !ok {
+		return Props{}
+	}
+	var p Props
+	lines := strings.Split(front, "\n")
+	for i := 0; i < len(lines); i++ {
+		key, value, ok := keyLine(lines[i])
+		if !ok {
+			continue
+		}
+		switch key {
+		case "tags", "tag":
+			p.Tags, i = readList(lines, i, value)
+		case "aliases", "alias":
+			p.Aliases, i = readList(lines, i, value)
+		case "icon":
+			p.Icon = unquote(strings.TrimSpace(value))
+		case "cover":
+			p.Cover = unquote(strings.TrimSpace(value))
+		}
+	}
+	return p
+}
+
+// SetTags returns src with its tags replaced. Other front matter keys, the
+// rest of the front matter and the body stay as they are. An empty list
+// removes the key; when nothing is left the front matter goes too.
+func SetTags(src string, tags []string) string {
+	front, body, ok := splitFront(src)
+	if !ok {
+		if len(tags) == 0 {
+			return src
+		}
+		return "---\ntags: " + inlineList(tags) + "\n---\n" + src
+	}
+	lines := strings.Split(front, "\n")
+	var kept []string
+	for i := 0; i < len(lines); i++ {
+		key, value, isKey := keyLine(lines[i])
+		if !isKey {
+			kept = append(kept, lines[i])
+			continue
+		}
+		if key == "tags" || key == "tag" {
+			// Skip the block list the key may own.
+			for i+1 < len(lines) && blockItem(lines[i+1]) {
+				i++
+			}
+			if len(tags) > 0 {
+				kept = append(kept, "tags: "+inlineList(tags))
+			}
+			continue
+		}
+		_ = value
+		kept = append(kept, lines[i])
+	}
+	if len(tags) > 0 && !hasKey(kept, "tags", "tag") {
+		kept = append(kept, "tags: "+inlineList(tags))
+	}
+	kept = trimBlank(kept)
+	if len(kept) == 0 {
+		return body
+	}
+	return "---\n" + strings.Join(kept, "\n") + "\n---\n" + body
+}
+
+// Templates lists the template documents of a library, by display name,
+// sorted. Templates live in .gedit/templates and are plain Markdown.
+func Templates(root string) ([]string, error) {
+	dir := filepath.Join(root, ".gedit", "templates")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var names []string
+	for _, e := range entries {
+		if e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		if !strings.EqualFold(filepath.Ext(e.Name()), ".md") {
+			continue
+		}
+		names = append(names, strings.TrimSuffix(e.Name(), filepath.Ext(e.Name())))
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// NewFromTemplate returns the body of a new document built from the named
+// template, with {{title}} and {{date}} filled in. A missing template gives
+// a plain heading so creating a document never fails.
+func NewFromTemplate(root, name, title string, now time.Time) (string, error) {
+	if title == "" {
+		title = "未命名"
+	}
+	src := "# {{title}}\n\n"
+	if name != "" {
+		path := filepath.Join(root, ".gedit", "templates", name+".md")
+		data, err := os.ReadFile(path)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		if err == nil {
+			src = string(data)
+		}
+	}
+	out := strings.ReplaceAll(src, "{{title}}", title)
+	out = strings.ReplaceAll(out, "{{date}}", now.Format("2006-01-02"))
+	if !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	return out, nil
+}
+
+// splitFront cuts the front matter block of src from its body. The block
+// starts with a --- line and ends at the next one; the body starts after
+// the closing line.
+func splitFront(src string) (front, body string, ok bool) {
+	s := strings.ReplaceAll(src, "\r\n", "\n")
+	rest := s
+	if !strings.HasPrefix(rest, "---\n") {
+		return "", s, false
+	}
+	rest = rest[len("---\n"):]
+	index := strings.Index(rest, "\n---\n")
+	if index < 0 {
+		return "", s, false
+	}
+	front = rest[:index]
+	body = rest[index+len("\n---\n"):]
+	return front, body, true
+}
+
+// keyLine reads a "key: value" front matter line.
+func keyLine(line string) (key, value string, ok bool) {
+	if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") || strings.HasPrefix(line, "-") {
+		return "", "", false
+	}
+	i := strings.Index(line, ":")
+	if i <= 0 {
+		return "", "", false
+	}
+	return strings.TrimSpace(line[:i]), line[i+1:], true
+}
+
+// readList reads a list value, inline on the key's line or as the block
+// of "- item" lines after it, and returns the index of the last line used.
+func readList(lines []string, i int, value string) ([]string, int) {
+	v := strings.TrimSpace(value)
+	if v != "" {
+		return listOf(v), i
+	}
+	var items []string
+	j := i + 1
+	for j < len(lines) && blockItem(lines[j]) {
+		item := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(lines[j]), "-"))
+		if item != "" {
+			items = append(items, unquote(item))
+		}
+		j++
+	}
+	return items, j - 1
+}
+
+// listOf reads an inline list: "[a, b]" or "a, b".
+func listOf(v string) []string {
+	v = strings.TrimSpace(v)
+	v = strings.TrimPrefix(v, "[")
+	v = strings.TrimSuffix(v, "]")
+	var out []string
+	for _, part := range strings.Split(v, ",") {
+		part = unquote(strings.TrimSpace(part))
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// inlineList writes a list as [a, b], quoting items that need it.
+func inlineList(items []string) string {
+	var b strings.Builder
+	b.WriteByte('[')
+	for i, item := range items {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		if strings.ContainsAny(item, ",:[]{}#") || strings.Contains(item, " ") {
+			b.WriteString("\"" + strings.ReplaceAll(item, "\"", "\\\"") + "\"")
+		} else {
+			b.WriteString(item)
+		}
+	}
+	b.WriteByte(']')
+	return b.String()
+}
+
+func blockItem(line string) bool {
+	trimmed := strings.TrimSpace(line)
+	return strings.HasPrefix(trimmed, "- ")
+}
+
+func unquote(s string) string {
+	if len(s) >= 2 {
+		if (s[0] == '"' && s[len(s)-1] == '"') || (s[0] == '\'' && s[len(s)-1] == '\'') {
+			inner := s[1 : len(s)-1]
+			return strings.ReplaceAll(inner, "\\\"", "\"")
+		}
+	}
+	return s
+}
+
+func hasKey(lines []string, keys ...string) bool {
+	for _, line := range lines {
+		key, _, ok := keyLine(line)
+		if !ok {
+			continue
+		}
+		for _, k := range keys {
+			if key == k {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func trimBlank(lines []string) []string {
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	return lines
+}

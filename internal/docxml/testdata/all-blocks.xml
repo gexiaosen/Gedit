@@ -1,0 +1,40 @@
+<title>全部块 <b>示例</b></title>
+<properties><property name="tags" type="list"><item>a</item><item>b</item></property></properties>
+<h1>标题一</h1>
+<h2>标题二</h2>
+<h3>标题三</h3>
+<h4>标题四</h4>
+<h5>标题五</h5>
+<h6>标题六</h6>
+<p>正文 <b>粗</b> <em>斜</em> <u>下划线</u> <del>删除线</del> <code>行内代码</code> <a href="https://example.com">链接</a><br/>换行后的文字</p>
+<ul>
+  <li>一
+  <ul>
+    <li>一.一</li>
+  </ul>
+  </li>
+  <li>二</li>
+</ul>
+<ol>
+  <li>三
+  <ol>
+    <li>三.一</li>
+  </ol>
+  </li>
+  <li>四</li>
+</ol>
+<checkbox done="true">完成
+  <checkbox done="false">子任务</checkbox>
+</checkbox>
+<checkbox done="false">未完成</checkbox>
+<blockquote>
+  <p>引用段落 <em>内联斜体</em></p>
+</blockquote>
+<pre lang="go"><code>func main() {
+    println("hi")
+}</code></pre>
+<hr/>
+<callout emoji="💡"><p>提示</p></callout>
+<table caption="表"><thead><tr><th><p>A</p></th><th><p>B</p></th></tr></thead><tbody><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>
+<img path=".assets/a.png" caption="图"/>
+<aside>未建模块</aside>

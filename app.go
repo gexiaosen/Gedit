@@ -1,0 +1,2435 @@
+package main
+
+import (
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/richtext"
+	"github.com/eason/gedit/internal/docxml"
+	"github.com/eason/gedit/internal/export"
+	"github.com/eason/gedit/internal/library"
+	"github.com/eason/gedit/internal/props"
+	"github.com/eason/gedit/internal/safety"
+	"github.com/eason/gedit/internal/session"
+)
+
+// app is the state of the window: the library, the chosen file, and the
+// text the reading pane shows.
+type app struct {
+	root      string
+	bootAt    time.Time
+	metrics   bool
+	firstDraw bool
+	lib       library.Result
+	visible   []library.File
+	tree      []*treeNode
+	rows      []treeRow
+	expanded  map[string]bool
+	fileCount int
+	query     string
+
+	// Search switches the sidebar from the folder tree to all-library
+	// results when the field has text. The tree stays as it was so clearing
+	// the query returns to the same place.
+	searchHits     []searchHit
+	searchSelected int
+	searchList     ui.ListState
+	searchDocs     map[string]searchDoc
+
+	selected int
+	openPath string
+	title    string
+	rel      string
+	content  string
+	shown    string
+	kind     library.Kind
+	err      string
+	status   string
+
+	// Markdown editing: the body without its front matter, the rich text
+	// document the editor owns, and the file it will be written back to.
+	// The source editor is the lossless path for syntax the rich model
+	// does not carry.
+	editing       bool
+	mdSource      bool
+	mdCodeEditing bool
+	mdEditor      *editor.State
+	mdSeen        uint64
+	mdFocus       bool
+	findOpen      bool
+	findQuery     string
+	findReplace   string
+	findFocus     bool
+	findErr       string
+	findRegex     bool
+	rt            *richtext.Document
+	rtTheme       *richtext.Theme
+	frontmatter   string
+	codeLangs     []string
+	outlineOpen   bool
+	outlineWidth  float32
+	backlinks     []backlink
+
+	dirty       bool
+	saveErr     string
+	saveVersion int
+	saveTimer   *time.Timer
+	savedAt     time.Time
+	saveMu      sync.Mutex
+	opErr       string
+
+	// File operations use the selected tree row as their target. Rename
+	// and delete are confirmed in modals so a stray click cannot move a
+	// document out of the library.
+	renameOpen  bool
+	renamePath  string
+	renameName  string
+	renameIsDir bool
+	renameErr   string
+	deleteOpen  bool
+	deletePath  string
+	deleteName  string
+	deleteIsDir bool
+	deleteErr   string
+
+	// The trash is a view of the library's own .trash, with the original
+	// path kept in an index beside the deleted items.
+	trashOpen  bool
+	trashItems []trashEntry
+	trashNote  string
+	trashErr   string
+	purgeOpen  bool
+	purgeAll   bool
+	purgePath  string
+	purgeTrash string
+	purgeName  string
+	purgeErr   string
+
+	// DocxXML pages show a structured preview, or the source on request.
+	// Simple pages edit as rich text; other pages edit as source, with
+	// every write validated first.
+	xmlSource     bool
+	xmlEditing    bool
+	xmlEditor     *editor.State
+	xmlSeen       uint64
+	xmlRich       *richtext.Document
+	xmlStructured bool
+	xmlTitleXML   string
+	xmlPropsXML   string
+	xmlPreLangs   []string
+	focusRich     bool
+
+	imageCache map[string]ui.ImageSource
+	tabs       []string
+	pinned     map[string]bool
+	hist       *session.History
+	nav        bool
+	// sessionLoaded gates saving until the persisted session has been
+	// restored, so the first scan's auto-open cannot overwrite it.
+	sessionLoaded bool
+
+	// Search switches: a regular expression instead of words, and pinyin
+	// matching for Chinese text. searchErr holds a compile failure for the
+	// sidebar to show; a bad query must not panic.
+	searchRegex  bool
+	searchPinyin bool
+	searchErr    string
+
+	// Focus mode hides the sidebar, outline and every header control but the
+	// title and the exit button. The image viewer overlays the reading pane.
+	focus       bool
+	viewerOpen  bool
+	viewerPaths []string
+	viewerIndex int
+
+	// Version history: a modal list of the current document's snapshots, a
+	// read-only overlay preview of one snapshot, and the snapshot pending a
+	// restore confirmation.
+	versionsOpen        bool
+	versionItems        []safety.Version
+	versionPreview      string
+	versionPreviewTitle string
+	versionTarget       safety.Version
+	versionAsk          bool
+
+	// undo stacks the reversible file operations (create, rename, delete,
+	// restore) so the last one can be undone without touching document text.
+	undo *safety.Undo
+
+	sidebar float32
+	theme   *ui.Theme
+	md      markdown.Options
+	list    ui.ListState
+	win     *mygo.Window
+}
+
+func newApp(root string) *app {
+	a := &app{
+		root:     root,
+		bootAt:   bootAt,
+		metrics:  os.Getenv("GEDIT_METRICS") != "",
+		expanded: map[string]bool{},
+		selected: -1,
+		sidebar:  276,
+		theme:    quietTheme(),
+		list: ui.ListState{
+			SelectionColor:     ui.Hex("#e9e9e7"),
+			SelectionTextColor: ui.Hex("#0a0a0a"),
+			KeepAccent:         true,
+		},
+		searchList: ui.ListState{
+			SelectionColor:     ui.Hex("#e9e9e7"),
+			SelectionTextColor: ui.Hex("#0a0a0a"),
+			KeepAccent:         true,
+		},
+		searchSelected: -1,
+		outlineWidth:   230,
+	}
+	a.rtTheme = richtextTheme(a.theme)
+	a.hist = session.NewHistory()
+	a.undo = &safety.Undo{}
+	a.pinned = map[string]bool{}
+	a.reload("")
+	a.restoreSession()
+	a.sessionLoaded = true
+	a.refreshTrash()
+	return a
+}
+
+func (a *app) reload(query string) {
+	if !a.saveNow() {
+		return
+	}
+	scanStart := time.Now()
+	res, err := library.Scan(a.root)
+	if a.metrics {
+		log.Printf("metrics: scan %s", time.Since(scanStart))
+	}
+	if err != nil {
+		a.err = err.Error()
+		a.visible = nil
+		a.tree = nil
+		a.rows = nil
+		a.fileCount = 0
+		a.selected = -1
+		return
+	}
+	a.err = ""
+	a.trashOpen = false
+	a.lib = res
+	a.tree = buildTree(res)
+	a.query = query
+	a.filter()
+	a.selected = a.firstFileRow()
+	a.tabs = nil
+	a.openPath = ""
+	if i := firstMarkdown(a.visible); i >= 0 {
+		a.open(a.visible[i])
+	}
+}
+
+// sessionState serialises the open tabs (with their pinned flag) and the
+// active document for the session file.
+func (a *app) sessionState() session.State {
+	st := session.State{Active: a.openPath}
+	for _, p := range a.tabs {
+		st.Tabs = append(st.Tabs, session.Tab{Path: p, Pinned: a.pinned[p]})
+	}
+	return st
+}
+
+// saveSession writes the current tabs and active path to .gedit/session.json
+// under the library root. Failures are ignored: the session is a convenience,
+// never something that blocks opening a document.
+func (a *app) saveSession() {
+	if !a.sessionLoaded || a.root == "" {
+		return
+	}
+	_ = session.Save(a.root, a.sessionState())
+}
+
+// restoreSession loads the persisted tabs, drops the ones whose file is gone
+// through Validate, and reopens the active document when it differs from the
+// page the scan opened first.
+func (a *app) restoreSession() {
+	st, err := session.Load(a.root)
+	if err != nil {
+		return
+	}
+	st = st.Validate(func(path string) bool { _, ok := a.fileAt(path); return ok })
+	a.tabs = nil
+	a.pinned = map[string]bool{}
+	for _, t := range st.Tabs {
+		a.tabs = append(a.tabs, t.Path)
+		if t.Pinned {
+			a.pinned[t.Path] = true
+		}
+	}
+	if st.Active != "" && st.Active != a.openPath {
+		if f, ok := a.fileAt(st.Active); ok {
+			a.nav = true
+			a.open(f)
+			a.nav = false
+		}
+	}
+}
+
+// navigateBack and navigateForward walk the history without pushing the
+// destination onto the stack again.
+func (a *app) navigateBack()    { a.navigate(a.hist.Back()) }
+func (a *app) navigateForward() { a.navigate(a.hist.Forward()) }
+
+func (a *app) navigate(path string, ok bool) {
+	if !ok || path == "" {
+		return
+	}
+	f, ok := a.fileAt(path)
+	if !ok {
+		return
+	}
+	a.nav = true
+	a.open(f)
+	a.nav = false
+}
+
+func firstMarkdown(files []library.File) int {
+	for i, f := range files {
+		if f.Kind == library.Markdown {
+			return i
+		}
+	}
+	if len(files) > 0 {
+		return 0
+	}
+	return -1
+}
+
+func (a *app) filter() {
+	a.visible = library.Filter(a.lib.Files, a.query)
+	a.rebuildRows()
+	if i := a.rowForPath(a.openPath); i >= 0 {
+		a.selected = i
+	} else {
+		a.selected = a.firstFileRow()
+	}
+	if a.searching() {
+		a.search()
+	} else {
+		a.searchHits = nil
+		a.searchSelected = -1
+		a.searchErr = ""
+	}
+}
+
+func (a *app) openSelected() {
+	if a.selected < 0 || a.selected >= len(a.rows) {
+		return
+	}
+	r := a.rows[a.selected]
+	if r.node.dir {
+		return
+	}
+	if r.node.file.Path == a.openPath {
+		return
+	}
+	a.open(r.node.file)
+}
+
+func (a *app) open(f library.File) {
+	openStart := time.Now()
+	defer func() {
+		if a.metrics {
+			log.Printf("metrics: open %s %s", time.Since(openStart), f.Rel)
+		}
+	}()
+	a.trashOpen = false
+	if f.Path == a.openPath {
+		return
+	}
+	if !a.saveNow() {
+		return
+	}
+	a.openPath = f.Path
+	a.addTab(f.Path)
+	if !a.nav {
+		a.hist.Visit(f.Path)
+	}
+	a.saveSession()
+	a.saveVersion++
+	a.title = f.Title
+	a.rel = f.Rel
+	a.kind = f.Kind
+	a.err = ""
+	a.editing = false
+	a.mdSource = false
+	a.mdCodeEditing = false
+	a.mdEditor = nil
+	a.mdSeen = 0
+	a.mdFocus = false
+	a.findOpen = false
+	a.findQuery = ""
+	a.findReplace = ""
+	a.findFocus = false
+	a.findErr = ""
+	a.xmlSource = false
+	a.xmlEditing = false
+	a.xmlEditor = nil
+	a.xmlRich = nil
+	a.xmlStructured = false
+	a.xmlTitleXML = ""
+	a.xmlPropsXML = ""
+	a.xmlPreLangs = nil
+	a.dirty = false
+	a.saveErr = ""
+	a.savedAt = time.Time{}
+	a.rt = nil
+	a.frontmatter = ""
+	a.shown = ""
+	a.backlinks = nil
+
+	a.revealPath(f.Rel)
+	a.rebuildRows()
+	if i := a.rowForPath(f.Path); i >= 0 {
+		a.selected = i
+	}
+	data, err := os.ReadFile(f.Path)
+	if err != nil {
+		a.err = err.Error()
+		a.content = ""
+		a.shown = ""
+		return
+	}
+	a.content = string(data)
+	a.shown = a.content
+
+	switch f.Kind {
+	case library.Markdown:
+		a.buildMarkdown(f.Path)
+		a.mdEditor = &editor.State{
+			Buffer:     editor.NewBuffer(a.content),
+			Font:       ui.Font{Size: 13},
+			LineHeight: 1.55,
+			SoftWrap:   true,
+			TabSize:    2,
+			Indent:     editor.IndentSpaces,
+			Label:      "Markdown 源码",
+		}
+		a.mdEditor.Buffer.SetLanguage(editor.LanguageFor("note.md"))
+		a.mdSeen = a.mdEditor.Buffer.Version()
+	case library.DocxXML:
+		a.xmlEditor = &editor.State{
+			Buffer:     editor.NewBuffer(a.content),
+			Font:       ui.Font{Size: 13},
+			LineHeight: 1.55,
+			SoftWrap:   true,
+			TabSize:    2,
+			Indent:     editor.IndentSpaces,
+			Label:      "DocxXML 源码",
+		}
+		a.xmlEditor.Buffer.SetLanguage(editor.LanguageFor("page.xml"))
+		a.xmlSeen = a.xmlEditor.Buffer.Version()
+		a.buildRichXML(a.content)
+		doc, err := docxml.ToMarkdown(a.content)
+		if err != nil {
+			a.err = "DocxXML 解析失败：" + err.Error()
+			a.shown = a.content
+			a.xmlSource = true
+		} else {
+			a.title = firstNonEmpty(doc.Title, f.Title)
+			a.shown = doc.Markdown
+		}
+		a.md = markdown.Options{
+			Theme:     markdownTheme(a.theme),
+			WrapCode:  false,
+			LoadImage: markdown.FileImages(a.root),
+		}
+	}
+	a.backlinks = a.findBacklinks(f)
+	a.status = fmt.Sprintf("%s · %s", f.Kind.String(), sizeText(f.Size))
+}
+
+// splitFrontmatter keeps a leading YAML block out of the rich text,
+// because the editor has no paragraph for it. It is put back on save.
+func splitFrontmatter(src string) (body, front string) {
+	if !strings.HasPrefix(src, "---") {
+		return src, ""
+	}
+	start := len("---")
+	if start < len(src) && src[start] == '\n' {
+		start++
+	} else if start+1 < len(src) && src[start] == '\r' && src[start+1] == '\n' {
+		start += 2
+	} else {
+		return src, ""
+	}
+	rest := src[start:]
+	for i := 0; i < len(rest); {
+		lineEnd := strings.IndexByte(rest[i:], '\n')
+		if lineEnd < 0 {
+			break
+		}
+		lineEnd += i
+		line := strings.TrimSuffix(rest[i:lineEnd], "\r")
+		if line == "---" || line == "..." {
+			return rest[lineEnd+1:], src[:start+lineEnd+1]
+		}
+		i = lineEnd + 1
+	}
+	return src, ""
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (a *app) markdownBody() string {
+	if a.rt == nil {
+		return ""
+	}
+	return a.rt.Text().Markdown()
+}
+
+// buildMarkdown parses the body for the rich editor and preview. Front
+// matter and code fence languages are kept outside the rich model.
+func (a *app) buildMarkdown(path string) {
+	body, front := splitFrontmatter(a.content)
+	a.frontmatter = front
+	a.codeLangs = codeFenceLanguages(body)
+	a.rt = richtext.NewDocument(richtext.ParseMarkdown(body))
+	a.rt.SetSelection(0, 0)
+	a.loadRichImages(a.rt, path)
+	a.md = markdown.Options{
+		Theme:      markdownTheme(a.theme),
+		WrapCode:   false,
+		LoadImage:  markdown.FileImages(filepath.Dir(path)),
+		Extensions: 0,
+	}
+	a.md.EnableFrontmatter()
+}
+
+func (a *app) outputMarkdown() string {
+	body := restoreFenceLanguages(a.markdownBody(), a.codeLangs)
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	if a.frontmatter == "" {
+		return body
+	}
+	front := a.frontmatter
+	if !strings.HasSuffix(front, "\n") {
+		front += "\n"
+	}
+	return front + body
+}
+
+// codeFenceLanguages records the language of each fenced block in a
+// Markdown source, in order. The rich text model has no place for it,
+// so it is put back when the text is written.
+func codeFenceLanguages(src string) []string {
+	var langs []string
+	inFence := false
+	for _, line := range strings.Split(src, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !inFence && (strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")) {
+			fence := trimmed[:3]
+			lang := strings.TrimSpace(strings.TrimPrefix(trimmed, fence))
+			// A closing fence has nothing after it. At the start of the
+			// scan there is no open block, so this is an opener.
+			langs = append(langs, lang)
+			inFence = true
+		} else if inFence && strings.HasPrefix(trimmed, "```") {
+			inFence = false
+		}
+	}
+	return langs
+}
+
+func restoreFenceLanguages(src string, langs []string) string {
+	var b strings.Builder
+	inFence := false
+	index := 0
+	for _, line := range strings.SplitAfter(src, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if !inFence && (strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~")) {
+			lang := ""
+			if index < len(langs) {
+				lang = langs[index]
+			}
+			b.WriteString("```")
+			b.WriteString(lang)
+			if strings.HasSuffix(line, "\n") {
+				b.WriteString("\n")
+			}
+			inFence = true
+			index++
+			continue
+		}
+		if inFence && strings.HasPrefix(trimmed, "```") {
+			b.WriteString("```")
+			if strings.HasSuffix(line, "\n") {
+				b.WriteString("\n")
+			}
+			inFence = false
+			continue
+		}
+		b.WriteString(line)
+	}
+	return b.String()
+}
+
+// buildRichXML makes the structured editor's document from source.
+// Pages with blocks it cannot round trip stay in the source editor.
+func (a *app) buildRichXML(src string) bool {
+	rich, err := docxml.ToRichText(src)
+	if err != nil {
+		a.xmlRich = nil
+		a.xmlStructured = false
+		return false
+	}
+	a.xmlRich = richtext.NewDocument(rich.Text)
+	a.xmlRich.SetSelection(0, 0)
+	a.loadRichImages(a.xmlRich, a.openPath)
+	a.xmlStructured = true
+	a.xmlTitleXML = rich.TitleXML
+	a.xmlPropsXML = rich.PropertiesXML
+	a.xmlPreLangs = rich.PreLangs
+	return true
+}
+
+func (a *app) xmlCurrentText() (string, error) {
+	if a.xmlEditing && a.xmlStructured && a.xmlRich != nil {
+		text, err := docxml.FromRichText(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs)
+		if err != nil {
+			return "", err
+		}
+		if err := a.validateWrite(text); err != nil {
+			return "", err
+		}
+		return text, nil
+	}
+	if a.xmlEditor == nil {
+		return a.content, nil
+	}
+	text := a.xmlEditor.Buffer.String()
+	if err := a.validateWrite(text); err != nil {
+		return "", err
+	}
+	return text, nil
+}
+
+func (a *app) markDirty() {
+	switch a.kind {
+	case library.Markdown:
+		a.markMarkdownDirty()
+	case library.DocxXML:
+		a.markXMLDirty()
+	}
+}
+
+func (a *app) markMarkdownDirty() {
+	if a.kind != library.Markdown || a.openPath == "" {
+		return
+	}
+	a.scheduleSave()
+}
+
+func (a *app) markXMLDirty() {
+	if a.kind != library.DocxXML || !a.xmlEditing || a.openPath == "" {
+		return
+	}
+	a.scheduleSave()
+}
+
+// scheduleSave marks the page dirty and waits for a pause in typing before
+// serialising it. The serialisation is deferred to the timer: a million
+// character markdown document must not be turned into one string on every
+// keystroke. The version rises on each edit so an older write cannot apply
+// itself over newer text.
+func (a *app) scheduleSave() {
+	a.dirty = true
+	a.saveErr = ""
+	a.saveVersion++
+	version := a.saveVersion
+	path := a.openPath
+	if a.saveTimer != nil {
+		a.saveTimer.Stop()
+	}
+	a.saveTimer = time.AfterFunc(700*time.Millisecond, func() {
+		a.flushSave(version, path)
+	})
+}
+
+func (a *app) flushSave(version int, path string) {
+	if a.win != nil {
+		a.win.Update(func() { a.flushSaveUI(version, path) })
+		return
+	}
+	a.flushSaveUI(version, path)
+}
+
+func (a *app) flushSaveUI(version int, path string) {
+	if version != a.saveVersion || path != a.openPath || !a.dirty {
+		return
+	}
+	start := time.Now()
+	text, err := a.saveText()
+	if a.metrics {
+		log.Printf("metrics: serialize %d chars in %v", len(text), time.Since(start))
+	}
+	if err != nil {
+		a.saveErr = err.Error()
+		return
+	}
+	go a.write(version, path, text)
+}
+
+func (a *app) write(version int, path, text string) {
+	start := time.Now()
+	err := a.validateWrite(text)
+	if err != nil {
+		a.saveDone(version, text, err)
+		return
+	}
+	a.saveMu.Lock()
+	a.snapshotBeforeWrite(path, text)
+	err = writeFileAtomic(path, text)
+	a.saveMu.Unlock()
+	if a.metrics {
+		log.Printf("metrics: write %d chars in %v", len(text), time.Since(start))
+	}
+	a.saveDone(version, text, err)
+}
+
+// snapshotBeforeWrite keeps the on-disk content just before it is replaced.
+// The read and the snapshot happen under saveMu so two saves cannot interleave
+// a stale snapshot. A missing file or a snapshot failure only logs: history
+// must never block saving a document.
+func (a *app) snapshotBeforeWrite(path, text string) {
+	if a.root == "" {
+		return
+	}
+	rel, err := filepath.Rel(a.root, path)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+		return
+	}
+	rel = filepath.ToSlash(rel)
+	old, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	if string(old) == text {
+		return
+	}
+	if _, err := (safety.Store{Root: a.root}).Snapshot(rel, old, 20); err != nil {
+		log.Printf("snapshot %s: %v", rel, err)
+	}
+}
+
+// validateWrite keeps a broken DocxXML source out of the library. An
+// empty page is allowed: it is a page being written.
+func (a *app) validateWrite(text string) error {
+	if a.kind != library.DocxXML {
+		return nil
+	}
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	if _, err := docxml.Parse(text); err != nil {
+		return fmt.Errorf("XML 语法错误：%w", err)
+	}
+	return nil
+}
+
+func (a *app) saveDone(version int, text string, err error) {
+	update := func() {
+		if version != a.saveVersion {
+			return
+		}
+		if err != nil {
+			a.saveErr = err.Error()
+			return
+		}
+		a.applySaved(text)
+	}
+	if a.win != nil {
+		a.win.Update(update)
+	} else {
+		update()
+	}
+}
+
+func (a *app) applySaved(text string) {
+	a.dirty = false
+	a.savedAt = time.Now()
+	a.saveErr = ""
+	a.content = text
+	a.status = fmt.Sprintf("%s · %s", a.kind.String(), sizeText(int64(len(text))))
+	switch a.kind {
+	case library.Markdown:
+		if a.mdCodeEditing {
+			if a.mdEditor != nil {
+				a.mdEditor.Buffer.MarkSaved()
+			}
+		} else if a.mdEditor != nil {
+			a.mdEditor.Buffer.Reset(text)
+			a.mdSeen = a.mdEditor.Buffer.Version()
+		}
+		if a.mdSource || a.mdCodeEditing {
+			a.shown = text
+		}
+	case library.DocxXML:
+		if a.xmlStructured && a.xmlRich != nil {
+			if a.xmlEditor != nil {
+				a.xmlEditor.Buffer.Reset(text)
+				a.xmlSeen = a.xmlEditor.Buffer.Version()
+			}
+		} else if a.xmlEditor != nil {
+			a.xmlEditor.Buffer.MarkSaved()
+		}
+		a.refreshXML(text)
+		if !a.xmlStructured {
+			a.buildRichXML(text)
+		}
+	}
+}
+
+func (a *app) refreshXML(text string) {
+	doc, err := docxml.ToMarkdown(text)
+	if err != nil {
+		a.err = "DocxXML 解析失败：" + err.Error()
+		a.shown = text
+		return
+	}
+	a.err = ""
+	a.title = firstNonEmpty(doc.Title, a.title)
+	a.shown = doc.Markdown
+}
+
+func (a *app) saveText() (string, error) {
+	switch a.kind {
+	case library.Markdown:
+		if a.mdCodeEditing {
+			if a.mdEditor == nil {
+				return "", fmt.Errorf("Markdown 源码编辑器未就绪")
+			}
+			return a.mdEditor.Buffer.String(), nil
+		}
+		return a.outputMarkdown(), nil
+	case library.DocxXML:
+		return a.xmlCurrentText()
+	default:
+		return "", fmt.Errorf("此文件不支持编辑")
+	}
+}
+
+// saveNow writes at once, as before switching pages or leaving the
+// editor. It reports whether the page may be left: a broken XML source
+// or a failed write keeps it open.
+func (a *app) saveNow() bool {
+	if a.openPath == "" || !a.dirty {
+		return true
+	}
+	text, err := a.saveText()
+	if err != nil {
+		a.saveErr = err.Error()
+		return false
+	}
+	if a.saveTimer != nil {
+		a.saveTimer.Stop()
+	}
+	a.saveVersion++
+	a.saveMu.Lock()
+	a.snapshotBeforeWrite(a.openPath, text)
+	err = writeFileAtomic(a.openPath, text)
+	a.saveMu.Unlock()
+	if err != nil {
+		a.saveErr = err.Error()
+		return false
+	}
+	a.applySaved(text)
+	return true
+}
+
+// openVersions lists the snapshots of the current document in an app modal.
+func (a *app) openVersions() {
+	if a.rel == "" {
+		return
+	}
+	items, err := (safety.Store{Root: a.root}).Versions(a.rel)
+	if err != nil {
+		a.opErr = "读取历史失败：" + err.Error()
+		return
+	}
+	a.versionItems = items
+	a.versionPreview = ""
+	a.versionPreviewTitle = ""
+	a.versionTarget = safety.Version{}
+	a.versionAsk = false
+	a.versionsOpen = true
+}
+
+// previewVersion reads one snapshot into the read-only overlay preview.
+func (a *app) previewVersion(v safety.Version) {
+	data, err := (safety.Store{Root: a.root}).Read(v)
+	if err != nil {
+		a.opErr = "读取快照失败：" + err.Error()
+		return
+	}
+	a.versionPreview = string(data)
+	a.versionPreviewTitle = v.At.Local().Format("2006-01-02 15:04:05")
+}
+
+// confirmRestoreVersion asks once before overwriting the current document,
+// then restores the snapshot through restoreVersion.
+func (a *app) confirmRestoreVersion(v safety.Version) {
+	a.versionTarget = v
+	a.versionAsk = true
+	res, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Type:               mygo.MessageQuestion,
+		Title:              "恢复历史版本？",
+		Message:            "当前内容会先保存为一个历史快照，然后被这个版本覆盖。",
+		Buttons:            []string{"取消", "恢复"},
+		DestructiveButtons: []int{1},
+		DefaultButton:      0,
+		CancelButton:       0,
+	})
+	a.versionAsk = false
+	if err != nil {
+		a.opErr = "确认失败：" + err.Error()
+		return
+	}
+	if res.Button != 1 {
+		return
+	}
+	a.restoreVersion(v)
+}
+
+// restoreVersion snapshots the current content, writes the snapshot back to
+// the open document, and reloads the page so every editor reflects it.
+func (a *app) restoreVersion(v safety.Version) {
+	// Unsaved edits are part of "the current content" too: save them
+	// first so the snapshot below keeps them, not just what is on disk.
+	if !a.saveNow() {
+		a.opErr = "当前内容保存失败，未恢复"
+		return
+	}
+	data, err := (safety.Store{Root: a.root}).Read(v)
+	if err != nil {
+		a.opErr = "读取快照失败：" + err.Error()
+		return
+	}
+	if old, err := os.ReadFile(a.openPath); err == nil && string(old) != string(data) {
+		if _, err := (safety.Store{Root: a.root}).Snapshot(a.rel, old, 20); err != nil {
+			log.Printf("snapshot before restore %s: %v", a.rel, err)
+		}
+	}
+	if err := writeFileAtomic(a.openPath, string(data)); err != nil {
+		a.opErr = "恢复失败：" + err.Error()
+		return
+	}
+	if a.saveTimer != nil {
+		a.saveTimer.Stop()
+	}
+	a.dirty = false
+	a.versionsOpen = false
+	a.versionAsk = false
+	a.versionPreview = ""
+	a.versionPreviewTitle = ""
+	f, ok := a.fileAt(a.openPath)
+	if ok {
+		// open() early-returns when the path already matches; clear it so
+		// the restored file is read back from disk.
+		a.openPath = ""
+		a.open(f)
+	} else {
+		a.reload("")
+	}
+	a.status = "已恢复到 " + v.At.Local().Format("2006-01-02 15:04:05") + " 版本"
+}
+
+// versionPreviewOverlay shows one snapshot read-only; a click on the dimmed
+// backdrop or Escape closes it.
+func (a *app) versionPreviewOverlay(c *ui.Context) {
+	ui.Overlay(c, func() {
+		backdrop := ui.Row(c).Absolute().Left(0).Top(0).WidthPercent(100).HeightPercent(100).
+			Background(ui.RGBA(0, 0, 0, 0.55))
+		if backdrop.Clicked() {
+			a.versionPreview = ""
+			a.versionPreviewTitle = ""
+		}
+		ui.Row(c).Absolute().Left(0).Top(0).WidthPercent(100).HeightPercent(100).
+			Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).WidthPercent(90).MaxWidth(800).HeightPercent(80).Gap(12).Children(func() {
+				ui.Row(c).WidthPercent(100).Justify(ui.SpaceBetween).Children(func() {
+					ui.Text(c, a.versionPreviewTitle).FontSize(15).Bold()
+					if ui.Button(c, "关闭").Clicked() {
+						a.versionPreview = ""
+						a.versionPreviewTitle = ""
+					}
+				})
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Text(c, a.versionPreview).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
+				})
+			})
+		})
+	})
+}
+
+// versionsModal lists the retained snapshots of the current document, each
+// with a read-only preview and a restore action.
+func (a *app) versionsModal(c *ui.Context) {
+	if !a.versionsOpen {
+		return
+	}
+	ui.Modal(c, &a.versionsOpen, func() {
+		ui.Column(c).Width(480).Gap(10).Children(func() {
+			ui.Text(c, "历史版本").FontSize(15).Bold()
+			if len(a.versionItems) == 0 {
+				ui.Text(c, "暂无历史快照").FontSize(12).TextColor(c.Theme().TextMuted)
+			} else {
+				ui.Scroll(c).Height(320).Children(func() {
+					for _, v := range a.versionItems {
+						v := v
+						ui.Row(c).WidthPercent(100).Padding(8, 8).Gap(10).Radius(6).Children(func() {
+							ui.Column(c).Grow(1).Gap(1).Children(func() {
+								ui.Text(c, v.At.Local().Format("2006-01-02 15:04:05")).FontSize(12.5)
+								ui.Text(c, sizeText(v.Size)).FontSize(10.5).TextColor(c.Theme().TextMuted)
+							})
+							if ui.Button(c, "查看").Clicked() {
+								a.previewVersion(v)
+							}
+							if ui.Button(c, "恢复").Clicked() {
+								a.confirmRestoreVersion(v)
+							}
+						})
+					}
+				})
+			}
+			ui.Row(c).WidthPercent(100).Justify(ui.End).Children(func() {
+				if ui.Button(c, "关闭").Clicked() {
+					a.versionsOpen = false
+				}
+			})
+		})
+	})
+}
+
+// writeFileAtomic writes beside the file and renames it into place, so a
+// crash leaves either the old page or the new one, never half of either.
+func writeFileAtomic(path, text string) error {
+	info, err := os.Stat(path)
+	mode := os.FileMode(0o644)
+	if err == nil {
+		mode = info.Mode().Perm()
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.WriteString(text); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(mode); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
+}
+
+func sizeText(n int64) string {
+	switch {
+	case n < 1024:
+		return fmt.Sprintf("%d B", n)
+	case n < 1024*1024:
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
+	}
+}
+
+func quietTheme() *ui.Theme {
+	t := ui.LightTheme()
+	t.Background = ui.Hex("#f5f5f5")
+	t.Surface = ui.Hex("#ffffff")
+	t.SurfaceHover = ui.Hex("#ededed")
+	t.SurfacePressed = ui.Hex("#e5e5e5")
+	t.Border = ui.Hex("#e5e5e5")
+	t.Text = ui.Hex("#0a0a0a")
+	t.TextMuted = ui.Hex("#737373")
+	t.Accent = ui.Hex("#171717")
+	t.AccentHover = ui.Hex("#262626")
+	t.AccentPressed = ui.Hex("#404040")
+	t.AccentText = ui.Hex("#ffffff")
+	t.Selection = ui.RGBA(23, 23, 23, 0.18)
+	t.Focus = ui.RGBA(23, 23, 23, 0.35)
+	t.Radius = 8
+	t.Spacing = 4
+	t.FocusRingWidth = 1
+	t.FocusRingOffset = 2
+	return t
+}
+
+func markdownTheme(t *ui.Theme) *markdown.Theme {
+	th := markdown.DefaultTheme(t)
+	th.FontSize = 15.5
+	th.LineHeight = 1.62
+	th.CodeSize = 0.9
+	th.BlockSpacing = 0.9
+	th.TableBorder = ui.Hex("#e5e5e5")
+	th.TableHeader = ui.Hex("#f7f7f7")
+	th.TableStripe = ui.Transparent
+	th.CodeBlockBackground = ui.Hex("#f7f7f7")
+	th.CodeBlockBorder = ui.Hex("#ececec")
+	th.CodeBlockRadius = 8
+	th.Headings = [6]markdown.HeadingStyle{
+		{Size: 1.9, Weight: 650, Top: 0.2, Bottom: 0.62},
+		{Size: 1.55, Weight: 650, Top: 1.25, Bottom: 0.45},
+		{Size: 1.3, Weight: 600, Top: 1.15, Bottom: 0.35},
+		{Size: 1.12, Weight: 600, Top: 1.0, Bottom: 0.3},
+		{Size: 1.0, Weight: 600, Top: 0.9, Bottom: 0.2},
+		{Size: 0.92, Weight: 600, Top: 0.8, Bottom: 0.2},
+	}
+	return th
+}
+
+func richtextTheme(t *ui.Theme) *richtext.Theme {
+	th := richtext.DefaultTheme(t)
+	th.Padding = [2]float32{0, 0}
+	th.Link = ui.Hex("#171717")
+	th.CodeBackground = ui.Hex("#f1f1ef")
+	th.CodeBlockBackground = ui.Hex("#f7f7f7")
+	th.CodeBlockRadius = 0.35
+	th.CodeBlockPadding = [2]float32{0.85, 0.55}
+	th.TableBorder = ui.Hex("#e5e5e5")
+	th.TableHeaderBackground = ui.Hex("#f7f7f7")
+	th.QuoteBar = ui.Hex("#d4d4d4")
+	th.QuoteText = ui.Hex("#525252")
+	th.Marker = ui.Hex("#525252")
+	th.ParagraphSpacing = 0.55
+	th.Indent = 1.55
+	return th
+}
+
+func (a *app) view(c *ui.Context) {
+	if a.metrics && !a.firstDraw {
+		a.firstDraw = true
+		log.Printf("metrics: first frame %s", time.Since(a.bootAt))
+	}
+	c.SetTheme(a.theme)
+	t := c.Theme()
+	if c.Shortcut(ui.Cmd, ui.KeyF) {
+		a.toggleFind()
+	}
+	if c.Shortcut(ui.Cmd, ui.KeyZ) && a.canUndoFileOp() {
+		a.undoLastFileOp()
+	}
+	if c.Shortcut(0, ui.KeyEscape) {
+		switch {
+		case a.viewerOpen:
+			a.viewerOpen = false
+		case a.versionPreview != "":
+			a.versionPreview = ""
+			a.versionPreviewTitle = ""
+		case a.focus:
+			a.focus = false
+		}
+	}
+
+	ui.Column(c).Fill().Background(t.Background).Children(func() {
+		if a.focus {
+			a.focusHeader(c)
+			a.readingPaneBody(c)
+			return
+		}
+		a.topbar(c)
+		ui.Split(c, &a.sidebar, func() {
+			a.sidebarView(c)
+		}, func() {
+			a.readingPane(c)
+		}).SplitGap(0).SplitReset(276).SplitLimits(ui.SplitLimits{
+			FirstMin: 210, FirstMax: 380, SecondMin: 520,
+		}).Fill()
+	})
+	if a.viewerOpen {
+		a.imageViewer(c)
+	}
+	if a.versionPreview != "" {
+		a.versionPreviewOverlay(c)
+	}
+	a.dialogs(c)
+}
+
+// canUndoFileOp reports whether ⌘Z should undo the last file operation. It
+// stays out of the way while a rich editor or a source editor has the focus,
+// or while an app modal is open; there the shortcut belongs to the editor.
+func (a *app) canUndoFileOp() bool {
+	if a.activeRichDoc() != nil || a.mdCodeEditing || a.xmlSource {
+		return false
+	}
+	if a.xmlEditing && !a.xmlStructured {
+		return false
+	}
+	return !a.anyModalOpen()
+}
+
+func (a *app) anyModalOpen() bool {
+	return a.renameOpen || a.deleteOpen || a.purgeOpen || a.versionsOpen || a.versionAsk
+}
+
+// focusHeader is the slim header focus mode keeps: the title and the exit
+// button only; the sidebar, outline and editing controls stay hidden.
+func (a *app) focusHeader(c *ui.Context) {
+	ui.Row(c).Height(56).Padding(0, 24).Gap(10).Children(func() {
+		ui.Column(c).Grow(1).Gap(2).Children(func() {
+			title := a.title
+			if title == "" {
+				title = "Gedit"
+			}
+			ui.Text(c, title).FontSize(16).Bold().MaxLines(1)
+		})
+		if ui.Button(c, "退出专注").Clicked() {
+			a.focus = false
+		}
+	})
+}
+
+func (a *app) topbar(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).Height(56).PaddingX(16).Gap(10).Children(func() {
+		ui.Column(c).Gap(2).Children(func() {
+			ui.Text(c, "Gedit").FontSize(14).Bold()
+			ui.Text(c, a.root).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
+		})
+		ui.Row(c).Grow(1)
+		if a.err != "" {
+			ui.Text(c, a.err).FontSize(11.5).TextColor(t.Danger).MaxLines(2).MaxWidth(280)
+		}
+		if ui.Button(c, "导入").Clicked() {
+			a.importFolder()
+		}
+		if ui.Button(c, "打开文件夹").Clicked() {
+			a.pickFolder()
+		}
+		if ui.Button(c, "刷新").Clicked() {
+			a.reload(a.query)
+		}
+	})
+}
+
+func (a *app) pickFolder() {
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Title:       "打开文件夹",
+		DefaultPath: a.root,
+		ButtonLabel: "打开",
+		Directory:   true,
+	})
+	if err != nil {
+		a.err = err.Error()
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	root := paths[0]
+	if a.win != nil {
+		a.win.SetTitle("Gedit — " + filepath.Base(root))
+	}
+	a.root = root
+	a.reload("")
+}
+
+// importFolder copies a folder of Markdown and DocxXML files into the
+// library, reporting how many were copied and how many were skipped.
+func (a *app) importFolder() {
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Title:       "导入 Markdown 文件夹",
+		Directory:   true,
+		DefaultPath: a.root,
+	})
+	if err != nil {
+		a.opErr = "导入失败：" + err.Error()
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	rep, err := export.ImportMarkdown(paths[0], a.root)
+	if err != nil {
+		a.opErr = "导入失败：" + err.Error()
+		return
+	}
+	if !a.rescan() {
+		return
+	}
+	a.status = fmt.Sprintf("导入 %d 篇，跳过 %d 项", len(rep.Files), len(rep.Skipped))
+}
+
+// exportHTML writes the current document to a standalone HTML file chosen in
+// the save panel. Cancelling the panel leaves the library untouched.
+func (a *app) exportHTML() {
+	if a.rel != "" {
+		a.exportFile(a.rel)
+	}
+}
+
+func (a *app) exportFile(rel string) {
+	if rel == "" {
+		return
+	}
+	def := filepath.Join(a.root, strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel))+".html")
+	out, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: "导出 HTML", DefaultPath: def})
+	if err != nil {
+		a.opErr = "导出失败：" + err.Error()
+		return
+	}
+	if out == "" {
+		return
+	}
+	if err := export.ExportHTML(a.root, rel, out); err != nil {
+		a.opErr = "导出失败：" + err.Error()
+		return
+	}
+	a.status = "已导出 HTML"
+}
+
+func (a *app) sidebarView(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c).Fill().Background(t.Background).Padding(8, 14, 8, 14).Gap(8).Children(func() {
+		search := ui.SearchField(c, &a.query).Label("搜索文档").Placeholder("搜索文档")
+		if search.Changed() {
+			a.queryChanged()
+		}
+		if search.Submitted() {
+			a.openFirstSearchHit()
+		}
+		ui.Row(c).PaddingX(0).Children(func() {
+			count := fmt.Sprintf("%d 篇文档", a.fileCount)
+			if a.searching() {
+				count = fmt.Sprintf("%d 个结果", len(a.searchHits))
+			}
+			ui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Grow(1)
+			re := ui.Button(c, ".*").Label("正则搜索").Tooltip("正则搜索").FontSize(11).Width(24).Height(22).Padding(0, 0)
+			if a.searchRegex {
+				re.Background(ui.Hex("#e9e9e7"))
+			}
+			if re.Clicked() {
+				a.toggleSearchRegex()
+			}
+			py := ui.Button(c, "拼").Label("拼音搜索").Tooltip("拼音搜索").FontSize(11).Width(24).Height(22).Padding(0, 0)
+			if a.searchPinyin {
+				py.Background(ui.Hex("#e9e9e7"))
+			}
+			if py.Clicked() {
+				a.toggleSearchPinyin()
+			}
+			add := ui.Button(c, "＋").Label("新建").Tooltip("新建").FontSize(13).Width(24).Height(22).Padding(0, 0)
+			add.PopoverMenuButton(a.newMenu)
+		})
+		if a.searchErr != "" {
+			ui.Text(c, a.searchErr).FontSize(10.5).TextColor(t.Danger).MaxLines(2)
+		}
+		if a.opErr != "" {
+			ui.Text(c, a.opErr).FontSize(10.5).TextColor(t.Danger).MaxLines(2)
+		}
+		if a.searching() {
+			a.searchSidebar(c)
+		} else if len(a.rows) == 0 {
+			ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(6).Children(func() {
+				ui.Text(c, "这个文件夹还没有文档").FontSize(13).TextColor(t.TextMuted)
+				ui.Text(c, "支持 .md、.markdown 和 .xml").FontSize(11).TextColor(t.TextMuted)
+			})
+		} else {
+			rows := a.rows
+			a.list.Selected = &a.selected
+			a.list.Key = func(i int) any { return rows[i].key() }
+			a.list.Label = func(i int) string { return rows[i].title() }
+			list := ui.List(c, &a.list, len(rows), func(i int) {
+				a.treeRow(c, rows[i], i)
+			}).Grow(1)
+			if list.Changed() {
+				a.openSelected()
+			}
+		}
+		a.trashFooter(c)
+	})
+}
+
+func (a *app) trashFooter(c *ui.Context) {
+	t := c.Theme()
+	row := ui.Row(c).Height(30).Padding(6, 6).Gap(6).Radius(6).WidthPercent(100)
+	if a.trashOpen {
+		row.Background(ui.Hex("#e9e9e7"))
+	} else if row.Hovered() {
+		row.Background(t.SurfaceHover)
+	}
+	if row.Clicked() {
+		a.openTrash()
+	}
+	row.Children(func() {
+		ui.Row(c).Width(20).Height(20).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, iconTrash).FontSize(14.5).TextColor(t.TextMuted)
+		})
+		ui.Text(c, "回收站").FontSize(12.5).Grow(1)
+		if len(a.trashItems) > 0 {
+			ui.Text(c, fmt.Sprintf("%d", len(a.trashItems))).FontSize(10.5).TextColor(t.TextMuted)
+		}
+	})
+}
+
+func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
+	t := c.Theme()
+	row := ui.Row(c).
+		Height(30).
+		PaddingLeft(6.0 + float32(r.depth)*14.0).
+		PaddingRight(6).
+		Gap(6).
+		Radius(6).
+		WidthPercent(100)
+	if i == a.selected {
+		row.Background(ui.Hex("#e9e9e7"))
+	} else if row.Hovered() {
+		row.Background(t.SurfaceHover)
+	}
+	if row.RowClicked() {
+		a.selected = i
+		if r.node.dir {
+			a.toggleFolder(r.node.rel)
+		} else {
+			a.open(r.node.file)
+		}
+	}
+	row.Children(func() {
+		box := ui.Row(c).Width(20).Height(20).AlignItems(ui.Center).Gap(1)
+		if r.node.dir {
+			open := a.expanded[r.node.rel] || a.query != ""
+			if r.node.hasChildren() {
+				rotate := float32(0)
+				if open {
+					rotate = 90
+				}
+				box.Children(func() {
+					ui.Icon(c, iconChevron).FontSize(9).TextColor(t.TextMuted).Rotate(rotate)
+					ui.Icon(c, iconFolder).FontSize(14.5).TextColor(t.TextMuted)
+				})
+			} else {
+				box.Children(func() {
+					ui.Icon(c, iconFolder).FontSize(14.5).TextColor(t.TextMuted)
+				})
+			}
+		} else {
+			box.Children(func() {
+				ui.Icon(c, iconDoc).FontSize(14.5).TextColor(t.TextMuted)
+			})
+		}
+		ui.Text(c, r.title()).FontSize(12.5).MaxLines(1).Grow(1)
+		if !r.node.dir && r.node.file.Kind == library.Unsupported {
+			ui.Text(c, "不支持").FontSize(9.5).TextColor(t.TextMuted)
+		}
+		if i == a.selected || row.Hovered() {
+			more := ui.Button(c, "⋯").Label("更多").Tooltip("更多").FontSize(12).Width(22).Height(22).Padding(0, 0)
+			more.PopoverMenuButton(func(m *ui.Menu) { a.fileMenu(m, r.node) })
+		}
+	})
+}
+
+func (a *app) readingPane(c *ui.Context) {
+	if a.outlineOpen && !a.focus && !a.trashOpen && a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
+		ui.Split(c, &a.outlineWidth, func() {
+			a.readingPaneBody(c)
+		}, func() {
+			a.outlinePane(c)
+		}).SplitSecond().SplitGap(0).SplitReset(230).SplitLimits(ui.SplitLimits{
+			FirstMin: 430, SecondMin: 180, SecondMax: 340,
+		}).Fill()
+		return
+	}
+	a.readingPaneBody(c)
+}
+
+func (a *app) readingPaneBody(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c).Fill().Background(t.Surface).Shadow(-1, 0, 12, 0, ui.RGBA(0, 0, 0, 0.06)).Children(func() {
+		if a.trashOpen {
+			a.trashHeader(c)
+			a.trashPane(c)
+			return
+		}
+		if !a.focus {
+			a.documentHeader(c)
+			if a.openPath != "" && len(a.tabs) > 1 {
+				a.tabBar(c)
+			}
+		}
+		if a.openPath == "" {
+			a.emptyPane(c)
+			return
+		}
+		switch a.kind {
+		case library.Markdown:
+			if a.editing {
+				a.markdownEditor(c)
+				return
+			}
+			if a.mdCodeEditing || a.mdSource {
+				a.markdownSourceView(c, a.mdCodeEditing)
+				return
+			}
+			if a.rt != nil && (len(a.shown) > largeMarkdown || a.hasRichImages()) {
+				a.markdownLargeReader(c)
+				return
+			}
+			ui.Scroll(c).Grow(1).Children(func() {
+				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+					ui.Column(c).WidthPercent(100).MaxWidth(800).Padding(42, 52).Children(func() {
+						markdown.View(c, a.shown, &a.md)
+					})
+				})
+			})
+		case library.DocxXML:
+			if a.xmlEditing {
+				if a.xmlStructured && a.xmlRich != nil {
+					a.docxRichEditor(c)
+				} else {
+					a.docxEditorView(c)
+				}
+				return
+			}
+			if a.xmlSource {
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+						ui.Column(c).WidthPercent(100).MaxWidth(900).Padding(28, 42).Gap(14).Children(func() {
+							ui.Row(c).Padding(10, 12).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+								ui.Text(c, "DocxXML 源码视图 · 点“编辑”可修改；复杂块按原样保留").FontSize(12).TextColor(t.TextMuted)
+							})
+							ui.Text(c, a.content).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
+						})
+					})
+				})
+				return
+			}
+			if len(a.shown) > largeMarkdown && a.xmlRich != nil {
+				a.docxRichReader(c)
+				return
+			}
+			ui.Scroll(c).Grow(1).Children(func() {
+				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+					ui.Column(c).WidthPercent(100).MaxWidth(800).Padding(42, 52).Children(func() {
+						if a.err != "" {
+							ui.Row(c).Padding(10, 12).Radius(6).Background(ui.Hex("#fff7ed")).Children(func() {
+								ui.Text(c, a.err).FontSize(12).TextColor(t.Danger)
+							})
+						}
+						markdown.View(c, a.shown, &a.md)
+					})
+				})
+			})
+		default:
+			a.emptyPane(c)
+		}
+	})
+}
+
+func (a *app) docxRichReader(c *ui.Context) {
+	ui.Column(c).Grow(1).Children(func() {
+		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(42, 52).Children(func() {
+				richtext.EditorBase(c, a.xmlRich, richtext.EditorOptions{
+					Theme:    a.rtTheme,
+					Font:     ui.Font{Size: 15.5},
+					ReadOnly: true,
+					Label:    "DocxXML 正文",
+				}).Fill()
+			})
+		})
+	})
+}
+
+func (a *app) docxRichEditor(c *ui.Context) {
+	if a.xmlRich == nil {
+		return
+	}
+	t := c.Theme()
+	ui.Column(c).Grow(1).Children(func() {
+		a.findBar(c)
+		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
+			ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+				ui.Text(c, "结构化编辑：标题、段落、列表、待办、引用、代码；表格、图片等复杂块请切回源码").FontSize(11.5).TextColor(t.TextMuted)
+			})
+		})
+		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(38, 52).Children(func() {
+				ed := richtext.EditorBase(c, a.xmlRich, richtext.EditorOptions{
+					Theme:       a.rtTheme,
+					Font:        ui.Font{Size: 15.5},
+					Placeholder: "开始写作…",
+					Label:       "DocxXML 正文",
+				}).Fill()
+				if a.focusRich {
+					ed.AutoFocus()
+					a.focusRich = false
+				}
+				if ed.Changed() {
+					a.markXMLDirty()
+				}
+			})
+		})
+	})
+}
+
+func (a *app) docxEditorView(c *ui.Context) {
+	if a.xmlEditor == nil {
+		return
+	}
+	ui.Column(c).Grow(1).Children(func() {
+		ui.Row(c).WidthPercent(100).Padding(10, 28, 10, 28).Children(func() {
+			ui.Text(c, "DocxXML 源码编辑 · 保存前校验 XML，无法解析时不会写入文件").FontSize(11.5).TextColor(c.Theme().TextMuted)
+		})
+		ui.Row(c).Grow(1).WidthPercent(100).Padding(0, 20, 0, 20).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(1040).Fill().Children(func() {
+				editor.View(c, a.xmlEditor).Fill()
+			})
+		})
+	})
+	if v := a.xmlEditor.Buffer.Version(); v != a.xmlSeen {
+		a.xmlSeen = v
+		a.markXMLDirty()
+	}
+}
+
+func (a *app) activeRichDoc() *richtext.Document {
+	if a.kind == library.Markdown && a.editing {
+		return a.rt
+	}
+	if a.kind == library.DocxXML && a.xmlEditing && a.xmlStructured {
+		return a.xmlRich
+	}
+	return nil
+}
+
+// applyTableOp edits the Markdown table under the caret: a row or column is
+// inserted or deleted in place. Outside a table it only reports so; DocxXML
+// structured editing has no table model and never reaches this path.
+func (a *app) applyTableOp(op tableOp) {
+	if a.kind != library.Markdown || a.rt == nil {
+		a.status = "光标不在表格中"
+		return
+	}
+	caret, _ := a.rt.Selection()
+	next, caret2, ok := editTable(a.rt.Text(), caret, op)
+	if !ok {
+		a.status = "光标不在表格中"
+		return
+	}
+	a.rt.Edit(func(e *richtext.Edit) {
+		e.Replace(0, e.Text().Len(), next)
+		e.Select(caret2, caret2)
+	})
+	a.markDirty()
+	switch op {
+	case tableRowBelow:
+		a.status = "表格：已插入行"
+	case tableRowDelete:
+		a.status = "表格：已删除行"
+	case tableColumnRight:
+		a.status = "表格：已插入列"
+	case tableColumnDelete:
+		a.status = "表格：已删除列"
+	}
+}
+
+func (a *app) toggleFind() {
+	if a.activeRichDoc() == nil {
+		return
+	}
+	a.findOpen = !a.findOpen
+	a.findErr = ""
+	if a.findOpen {
+		a.findFocus = true
+	}
+}
+
+func findRunes(text, query []rune, start int, forward bool) int {
+	n := len(query)
+	if n == 0 || len(text) < n {
+		return -1
+	}
+	if start > len(text)-n {
+		start = len(text) - n
+	}
+	if start < 0 {
+		start = 0
+	}
+	if forward {
+		for i := start; i+n <= len(text); i++ {
+			if strings.EqualFold(string(text[i:i+n]), string(query)) {
+				return i
+			}
+		}
+		return -1
+	}
+	for i := start; i >= 0; i-- {
+		if i+n <= len(text) && strings.EqualFold(string(text[i:i+n]), string(query)) {
+			return i
+		}
+	}
+	return -1
+}
+
+func (a *app) findNext(forward bool) {
+	doc := a.activeRichDoc()
+	if doc == nil || a.findQuery == "" {
+		return
+	}
+	if a.findRegex {
+		a.findNextRegex(doc, forward)
+		return
+	}
+	text := []rune(doc.Text().String())
+	query := []rune(a.findQuery)
+	anchor, caret := doc.Selection()
+	start := caret
+	if !forward {
+		start = anchor - len(query)
+	}
+	at := findRunes(text, query, start, forward)
+	if at < 0 {
+		if forward {
+			at = findRunes(text, query, 0, true)
+		} else {
+			at = findRunes(text, query, len(text)-len(query), false)
+		}
+	}
+	if at < 0 {
+		a.findErr = "没有匹配"
+		return
+	}
+	a.findErr = ""
+	doc.SetSelection(at, at+len(query))
+}
+
+func (a *app) replaceFind() {
+	doc := a.activeRichDoc()
+	if doc == nil || a.findQuery == "" {
+		return
+	}
+	if a.findRegex {
+		a.replaceFindRegex(doc)
+		return
+	}
+	anchor, caret := doc.Selection()
+	chars := []rune(doc.Text().String())
+	if len(chars[anchor:caret]) != len([]rune(a.findQuery)) || !strings.EqualFold(string(chars[anchor:caret]), a.findQuery) {
+		a.findNext(true)
+		anchor, caret = doc.Selection()
+	}
+	if anchor == caret {
+		return
+	}
+	attr := doc.TypingAttributes()
+	doc.Edit(func(e *richtext.Edit) {
+		e.ReplaceString(anchor, caret, a.findReplace, attr)
+		e.Select(anchor, anchor+len([]rune(a.findReplace)))
+	})
+	a.markDirty()
+	a.findErr = ""
+}
+
+// compileFindRegex parses the find query case-insensitively. A syntax error
+// goes to findErr instead of panicking, matching the plain-text path.
+func (a *app) compileFindRegex() (*regexp.Regexp, bool) {
+	re, err := regexp.Compile("(?i)" + a.findQuery)
+	if err != nil {
+		a.findErr = "正则错误：" + err.Error()
+		return nil, false
+	}
+	a.findErr = ""
+	return re, true
+}
+
+// runeByteOffsets maps a rune index in full to its byte offset, so a regex
+// match (byte ranges) can be selected in the rich text (rune ranges).
+func runeByteOffsets(full string) []int {
+	runes := []rune(full)
+	off := make([]int, len(runes)+1)
+	for i, r := range runes {
+		off[i+1] = off[i] + utf8.RuneLen(r)
+	}
+	return off
+}
+
+func (a *app) findNextRegex(doc *richtext.Document, forward bool) {
+	re, ok := a.compileFindRegex()
+	if !ok {
+		return
+	}
+	full := doc.Text().String()
+	if full == "" {
+		a.findErr = "没有匹配"
+		return
+	}
+	matches := re.FindAllStringIndex(full, -1)
+	if len(matches) == 0 {
+		a.findErr = "没有匹配"
+		return
+	}
+	anchor, caret := doc.Selection()
+	off := runeByteOffsets(full)
+	byteAt := func(r int) int {
+		switch {
+		case r < 0:
+			return 0
+		case r >= len(off):
+			return len(full)
+		default:
+			return off[r]
+		}
+	}
+	pick := -1
+	if forward {
+		caretByte := byteAt(caret)
+		for i, m := range matches {
+			if m[0] >= caretByte {
+				pick = i
+				break
+			}
+		}
+		if pick < 0 {
+			pick = 0
+		}
+	} else {
+		anchorByte := byteAt(anchor)
+		for i := len(matches) - 1; i >= 0; i-- {
+			if matches[i][1] <= anchorByte {
+				pick = i
+				break
+			}
+		}
+		if pick < 0 {
+			pick = len(matches) - 1
+		}
+	}
+	m := matches[pick]
+	lo := utf8.RuneCountInString(full[:m[0]])
+	hi := utf8.RuneCountInString(full[:m[1]])
+	doc.SetSelection(lo, hi)
+}
+
+// replaceFindRegex replaces the match currently selected with the replacement,
+// applied to the selected range only. When the selection is not a match it
+// finds the next one first.
+func (a *app) replaceFindRegex(doc *richtext.Document) {
+	re, ok := a.compileFindRegex()
+	if !ok {
+		return
+	}
+	anchor, caret := doc.Selection()
+	selected := string([]rune(doc.Text().String())[anchor:caret])
+	if selected == "" || !re.MatchString(selected) {
+		a.findNext(true)
+		anchor, caret = doc.Selection()
+		selected = string([]rune(doc.Text().String())[anchor:caret])
+	}
+	if anchor == caret {
+		return
+	}
+	replacement := re.ReplaceAllString(selected, a.findReplace)
+	attr := doc.TypingAttributes()
+	doc.Edit(func(e *richtext.Edit) {
+		e.ReplaceString(anchor, caret, replacement, attr)
+		e.Select(anchor, anchor+len([]rune(replacement)))
+	})
+	a.markDirty()
+	a.findErr = ""
+}
+
+func (a *app) findBar(c *ui.Context) {
+	if !a.findOpen {
+		return
+	}
+	t := c.Theme()
+	ui.Row(c).WidthPercent(100).Padding(10, 52, 0, 52).Gap(6).Children(func() {
+		q := ui.SearchField(c, &a.findQuery).Placeholder("查找").Width(180)
+		if a.findFocus {
+			q.Focus()
+			a.findFocus = false
+		}
+		if q.Changed() {
+			a.findNext(true)
+		}
+		reBtn := ui.Button(c, ".*").Label("正则查找").Tooltip("正则查找").FontSize(11).Width(24).Height(22).Padding(0, 0)
+		if a.findRegex {
+			reBtn.Background(ui.Hex("#e9e9e7"))
+		}
+		if reBtn.Clicked() {
+			a.findRegex = !a.findRegex
+			a.findErr = ""
+		}
+		if ui.Button(c, "上一个").Clicked() {
+			a.findNext(false)
+		}
+		if ui.Button(c, "下一个").Clicked() {
+			a.findNext(true)
+		}
+		ui.SearchField(c, &a.findReplace).Placeholder("替换为").Width(160)
+		if ui.Button(c, "替换").Clicked() {
+			a.replaceFind()
+		}
+		if ui.Button(c, "关闭").Clicked() {
+			a.findOpen = false
+		}
+		if a.findErr != "" {
+			ui.Text(c, a.findErr).FontSize(10.5).TextColor(t.Danger)
+		} else if a.findQuery != "" {
+			ui.Text(c, "输入即查找").FontSize(10.5).TextColor(t.TextMuted)
+		}
+	})
+}
+
+func (a *app) markdownSourceView(c *ui.Context, editing bool) {
+	if a.mdEditor == nil {
+		return
+	}
+	t := c.Theme()
+	a.mdEditor.ReadOnly = !editing
+	ui.Column(c).Grow(1).Children(func() {
+		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
+			ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+				label := "Markdown 源码 · 只读；切到编辑可无损修改"
+				if editing {
+					label = "Markdown 源码编辑 · 直接写回原文，不做富文本规范化"
+				}
+				ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted)
+			})
+		})
+		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(920).Fill().Padding(20, 40).Children(func() {
+				ed := editor.View(c, a.mdEditor).Grow(1).FillWidth()
+				if editing {
+					if a.mdFocus {
+						ed.AutoFocus()
+						a.mdFocus = false
+					}
+					if v := a.mdEditor.Buffer.Version(); v != a.mdSeen {
+						a.mdSeen = v
+						a.markDirty()
+					}
+				}
+			})
+		})
+	})
+}
+
+// largeMarkdown is where a page is long enough that the markdown reader's
+// whole-document layout would stall the first scroll. The rich text view
+// lays out paragraphs around the viewport instead.
+const largeMarkdown = 200 << 10
+
+func (a *app) markdownLargeReader(c *ui.Context) {
+	ui.Column(c).Grow(1).Children(func() {
+		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(42, 52).Children(func() {
+				richtext.EditorBase(c, a.rt, richtext.EditorOptions{
+					Theme:    a.rtTheme,
+					Font:     ui.Font{Size: 15.5},
+					ReadOnly: true,
+					Label:    "Markdown 正文",
+				}).Fill()
+			})
+		})
+	})
+}
+
+func (a *app) markdownEditor(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c).Grow(1).Children(func() {
+		ui.Row(c).WidthPercent(100).Padding(10, 52, 0, 52).Gap(6).Children(func() {
+			if ui.Button(c, "粘贴图片").Clicked() {
+				a.pasteClipboardImage()
+			}
+			if ui.Button(c, "插入表格").Clicked() {
+				a.insertTable()
+			}
+			table := ui.Button(c, "表格…").Label("表格").Tooltip("表格行列").FontSize(12)
+			table.PopoverMenuButton(func(m *ui.Menu) {
+				if m.Item("下插一行").Chosen() {
+					a.applyTableOp(tableRowBelow)
+				}
+				if m.Item("删除当前行").Chosen() {
+					a.applyTableOp(tableRowDelete)
+				}
+				if m.Item("右插一列").Chosen() {
+					a.applyTableOp(tableColumnRight)
+				}
+				if m.Item("删除当前列").Chosen() {
+					a.applyTableOp(tableColumnDelete)
+				}
+			})
+		})
+		a.findBar(c)
+		if a.frontmatter != "" {
+			ui.Row(c).WidthPercent(100).Padding(18, 52, 0, 52).Children(func() {
+				ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
+					ui.Text(c, "顶部 Front matter 会原样保留，编辑区只显示正文").FontSize(11.5).TextColor(t.TextMuted)
+				})
+			})
+		}
+		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(800).Fill().Padding(38, 52).Children(func() {
+				if a.rt == nil {
+					a.rt = richtext.NewDocument(richtext.NewText(""))
+				}
+				ed := richtext.EditorBase(c, a.rt, richtext.EditorOptions{
+					Theme:       a.rtTheme,
+					Font:        ui.Font{Size: 15.5},
+					Placeholder: "开始写作…",
+					Label:       "Markdown 正文",
+					OnCommand: func(name string) bool {
+						if name == "paste" && a.pasteClipboardImage() {
+							return true
+						}
+						return false
+					},
+					OnKey: func(key ui.Key, mods ui.Modifiers) bool {
+						if key == ui.KeyV && mods&ui.Cmd != 0 && a.pasteClipboardImage() {
+							return true
+						}
+						return false
+					},
+				}).Fill()
+				if a.focusRich {
+					ed.AutoFocus()
+					a.focusRich = false
+				}
+				if ed.Changed() {
+					a.markDirty()
+				}
+			})
+		})
+	})
+}
+
+func (a *app) toggleEdit() {
+	switch a.kind {
+	case library.Markdown:
+		if a.editing || a.mdCodeEditing {
+			if !a.saveNow() {
+				return
+			}
+			a.editing = false
+			a.mdCodeEditing = false
+			a.findOpen = false
+			a.shown = a.content
+			if a.mdSource {
+				return
+			}
+			a.buildMarkdown(a.openPath)
+		} else if a.mdSource {
+			if a.mdEditor == nil {
+				return
+			}
+			a.mdEditor.Buffer.Reset(a.content)
+			a.mdSeen = a.mdEditor.Buffer.Version()
+			a.mdEditor.ReadOnly = false
+			a.mdCodeEditing = true
+			a.mdFocus = true
+		} else {
+			if a.rt == nil {
+				return
+			}
+			a.rt.SetSelection(0, 0)
+			a.editing = true
+			a.focusRich = true
+		}
+	case library.DocxXML:
+		if a.xmlEditing {
+			if !a.saveNow() {
+				return
+			}
+			a.xmlEditing = false
+			a.xmlSource = false
+			a.findOpen = false
+			a.refreshXML(a.content)
+		} else {
+			a.buildRichXML(a.content)
+			if a.xmlStructured && a.xmlRich != nil {
+				a.xmlRich.SetSelection(0, 0)
+				a.focusRich = true
+			}
+			a.xmlEditing = true
+			a.xmlSource = false
+		}
+	}
+}
+
+func (a *app) toggleMarkdownSource() {
+	if a.kind != library.Markdown || a.openPath == "" {
+		return
+	}
+	if a.editing || a.mdCodeEditing {
+		if !a.saveNow() {
+			return
+		}
+		a.editing = false
+		a.mdCodeEditing = false
+	}
+	a.mdSource = !a.mdSource
+	if a.mdSource {
+		a.shown = a.content
+		if a.mdEditor != nil {
+			a.mdEditor.Buffer.Reset(a.content)
+			a.mdSeen = a.mdEditor.Buffer.Version()
+			a.mdEditor.ReadOnly = true
+		}
+		return
+	}
+	a.buildMarkdown(a.openPath)
+	a.shown = a.content
+	if a.mdEditor != nil {
+		a.mdEditor.Buffer.Reset(a.content)
+		a.mdSeen = a.mdEditor.Buffer.Version()
+		a.mdEditor.ReadOnly = true
+	}
+}
+
+func (a *app) stateLabel() string {
+	switch a.kind {
+	case library.Markdown:
+		if a.editing || a.mdCodeEditing {
+			if a.saveErr != "" {
+				return "保存失败"
+			}
+			if a.dirty {
+				return "未保存…"
+			}
+			if a.mdCodeEditing {
+				return "源码编辑 · 已保存"
+			}
+			return "编辑中 · 已保存"
+		}
+		if a.saveErr != "" {
+			return "保存失败"
+		}
+		if a.mdSource {
+			return "源码"
+		}
+		return "可编辑"
+	case library.DocxXML:
+		if a.xmlEditing {
+			if a.saveErr != "" {
+				return "保存失败"
+			}
+			if a.dirty {
+				return "未保存…"
+			}
+			if a.xmlStructured {
+				return "结构化编辑 · 已保存"
+			}
+			return "源码编辑 · 已保存"
+		}
+		if a.saveErr != "" {
+			return "保存失败"
+		}
+		if a.xmlSource {
+			return "源码"
+		}
+		if a.xmlStructured {
+			return "结构化阅读"
+		}
+		return "阅读"
+	default:
+		return "只读"
+	}
+}
+
+func (a *app) documentHeader(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).Height(58).Padding(0, 24).Children(func() {
+		if a.openPath != "" {
+			back := ui.Button(c, "←").Label("后退").Tooltip("后退").FontSize(12).Width(24).Height(22).Padding(0, 0).Disabled(!a.hist.CanBack())
+			if back.Clicked() {
+				a.navigateBack()
+			}
+			fwd := ui.Button(c, "→").Label("前进").Tooltip("前进").FontSize(12).Width(24).Height(22).Padding(0, 0).Disabled(!a.hist.CanForward())
+			if fwd.Clicked() {
+				a.navigateForward()
+			}
+		}
+		ui.Column(c).Grow(1).Gap(2).Children(func() {
+			title := a.title
+			if title == "" {
+				title = "Gedit"
+			}
+			ui.Text(c, title).FontSize(16).Bold().MaxLines(1)
+			if a.rel != "" {
+				ui.Text(c, a.rel).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
+			}
+			if a.kind == library.Markdown {
+				if tags := strings.Join(props.Parse(a.content).Tags, " · "); tags != "" {
+					ui.Text(c, tags).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
+				}
+			}
+		})
+		if a.openPath == "" {
+			return
+		}
+		if a.status != "" {
+			ui.Text(c, a.status).FontSize(10.5).TextColor(t.TextMuted)
+		}
+		if a.dirty {
+			if ui.Button(c, "保存").Clicked() {
+				a.saveNow()
+			}
+		}
+		if a.kind == library.Markdown || a.kind == library.DocxXML {
+			label := "大纲"
+			if a.outlineOpen {
+				label = "收起大纲"
+			}
+			if ui.Button(c, label).Clicked() {
+				a.outlineOpen = !a.outlineOpen
+			}
+		}
+		if a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
+			if ui.Button(c, "历史").Clicked() {
+				a.openVersions()
+			}
+			exportLabel := "导出"
+			if a.kind == library.Markdown {
+				exportLabel = "导出 HTML"
+			}
+			if ui.Button(c, exportLabel).Clicked() {
+				a.exportHTML()
+			}
+		}
+		if ui.Button(c, "专注").Clicked() {
+			a.focus = true
+		}
+		if len(a.imagePaths()) > 0 {
+			if ui.Button(c, "图片").Clicked() {
+				a.openViewer()
+			}
+		}
+		switch a.kind {
+		case library.Markdown:
+			label := "编辑"
+			if a.editing || a.mdCodeEditing {
+				label = "完成"
+			}
+			if ui.Button(c, label).Clicked() {
+				a.toggleEdit()
+			}
+			if !a.editing && !a.mdCodeEditing {
+				sourceLabel := "源码"
+				if a.mdSource {
+					sourceLabel = "阅读"
+				}
+				if ui.Button(c, sourceLabel).Clicked() {
+					a.toggleMarkdownSource()
+				}
+			}
+		case library.DocxXML:
+			label := "编辑"
+			if a.xmlEditing {
+				label = "完成"
+			}
+			if ui.Button(c, label).Clicked() {
+				a.toggleEdit()
+			}
+			if !a.xmlEditing {
+				sourceLabel := "源码"
+				if a.xmlSource {
+					sourceLabel = "阅读"
+				}
+				if ui.Button(c, sourceLabel).Clicked() {
+					a.xmlSource = !a.xmlSource
+				}
+			}
+		}
+		color := t.TextMuted
+		if a.saveErr != "" {
+			color = t.Danger
+		}
+		ui.Text(c, a.stateLabel()).FontSize(10.5).TextColor(color).Padding(3, 8).Radius(5).Background(ui.Hex("#f5f5f5"))
+	})
+}
+
+func (a *app) emptyPane(c *ui.Context) {
+	t := c.Theme()
+	ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(10).Children(func() {
+		ui.Text(c, "Gedit").FontSize(28).Bold()
+		ui.Text(c, "Gedit · 本地 Markdown 与 DocxXML 编辑器").FontSize(13).TextColor(t.TextMuted)
+		ui.Text(c, "打开左侧文档，或选择一个文件夹").FontSize(12).TextColor(t.TextMuted)
+	})
+}
+
+func kindShort(k library.Kind) string {
+	switch k {
+	case library.Markdown:
+		return "MD"
+	case library.DocxXML:
+		return "XML"
+	default:
+		return "不支持"
+	}
+}
+
+var (
+	mdImageRe = regexp.MustCompile(`!\[[^\]]*\]\(\s*([^)\s]+)`)
+	xmlPathRe = regexp.MustCompile(`path="([^"]+)"`)
+)
+
+// imagePaths collects the local images the current document references:
+// Markdown ![alt](path) and DocxXML path="..." attributes. Remote and data
+// URLs are left to a later loader, and duplicates are removed.
+func (a *app) imagePaths() []string {
+	if a.openPath == "" {
+		return nil
+	}
+	var re *regexp.Regexp
+	switch a.kind {
+	case library.Markdown:
+		re = mdImageRe
+	case library.DocxXML:
+		re = xmlPathRe
+	default:
+		return nil
+	}
+	matches := re.FindAllStringSubmatch(a.content, -1)
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range matches {
+		raw := strings.TrimSpace(m[1])
+		if raw == "" || strings.Contains(raw, "://") || strings.HasPrefix(raw, "data:") {
+			continue
+		}
+		path, ok := a.localImagePath(a.openPath, raw)
+		if !ok || seen[path] {
+			continue
+		}
+		seen[path] = true
+		out = append(out, path)
+	}
+	return out
+}
+
+// imageSource decodes an image file through the shared cache, the same way
+// the rich editor loads its attachments.
+func (a *app) imageSource(path string) (ui.ImageSource, bool) {
+	if a.imageCache == nil {
+		a.imageCache = map[string]ui.ImageSource{}
+	}
+	if img, ok := a.imageCache[path]; ok {
+		return img, true
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, false
+	}
+	img, err := ui.DecodeImage(data)
+	if err != nil {
+		return nil, false
+	}
+	a.imageCache[path] = img
+	return img, true
+}
+
+func (a *app) openViewer() {
+	paths := a.imagePaths()
+	if len(paths) == 0 {
+		return
+	}
+	a.viewerPaths = paths
+	a.viewerIndex = 0
+	a.viewerOpen = true
+}
+
+// imageViewer overlays a dimmed window with the chosen image centered and a
+// row of clickable thumbnails below it. A click on the dimmed backdrop closes
+// the viewer; Escape closes it too.
+func (a *app) imageViewer(c *ui.Context) {
+	if len(a.viewerPaths) == 0 {
+		return
+	}
+	if a.viewerIndex >= len(a.viewerPaths) {
+		a.viewerIndex = 0
+	}
+	ui.Overlay(c, func() {
+		backdrop := ui.Row(c).Absolute().Left(0).Top(0).WidthPercent(100).HeightPercent(100).
+			Background(ui.RGBA(0, 0, 0, 0.55))
+		if backdrop.Clicked() {
+			a.viewerOpen = false
+		}
+		ui.Row(c).Absolute().Left(0).Top(0).WidthPercent(100).HeightPercent(100).
+			Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Gap(12).Children(func() {
+				if src, ok := a.imageSource(a.viewerPaths[a.viewerIndex]); ok {
+					iw, ih := ui.ImageSize(src)
+					vw, vh := c.Size()
+					scale := float32(1)
+					if iw > 0 && ih > 0 {
+						if s := vw * 0.8 / iw; s < scale {
+							scale = s
+						}
+						if s := vh * 0.8 / ih; s < scale {
+							scale = s
+						}
+					}
+					ui.Image(c, src).Size(iw*scale, ih*scale)
+				}
+				ui.Row(c).Gap(8).Children(func() {
+					for i, p := range a.viewerPaths {
+						src, ok := a.imageSource(p)
+						if !ok {
+							continue
+						}
+						w, h := ui.ImageSize(src)
+						const thumbH = 48
+						th := float32(thumbH)
+						tw := th
+						if w > 0 && h > 0 {
+							tw = th * w / h
+						}
+						box := ui.Row(c).Size(tw, th).Radius(6).Padding(2)
+						if i == a.viewerIndex {
+							box.Background(ui.Hex("#e9e9e7"))
+						} else if box.Hovered() {
+							box.Background(c.Theme().SurfaceHover)
+						}
+						if box.Clicked() {
+							a.viewerIndex = i
+						}
+						box.Children(func() {
+							ui.Image(c, src).Size(tw-4, th-4)
+						})
+					}
+				})
+			})
+		})
+	})
+}

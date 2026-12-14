@@ -1,0 +1,251 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/richtext"
+	"github.com/eason/gedit/internal/library"
+)
+
+// loadRichImages gives the attachments parsed from Markdown an Image, so
+// the rich editor and the large-document reader draw them. Relative URLs
+// resolve against the document; remote URLs stay text for now.
+func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
+	if doc == nil || docPath == "" {
+		return
+	}
+	changed := false
+	text := doc.Text()
+	for _, r := range text.Runs(0, text.Len()) {
+		at := r.Attributes.Attachment
+		if at == nil || at.Image != nil || at.URL == "" {
+			continue
+		}
+		path, ok := a.localImagePath(docPath, at.URL)
+		if !ok {
+			continue
+		}
+		img, ok := a.imageCache[path]
+		if !ok {
+			data, err := os.ReadFile(path)
+			if err != nil {
+				continue
+			}
+			img, err = ui.DecodeImage(data)
+			if err != nil {
+				continue
+			}
+			if a.imageCache == nil {
+				a.imageCache = map[string]ui.ImageSource{}
+			}
+			a.imageCache[path] = img
+		}
+		// Format returns the attachment pointer it was given, so an
+		// attachment's own fields are changed in place.
+		at.Image = img
+		at.Width, at.Height = fitImage(img)
+		if at.Name == "" {
+			at.Name = "图片"
+		}
+		changed = true
+	}
+	if changed {
+		doc.SetText(text)
+		doc.SetSelection(0, 0)
+	}
+}
+
+func (a *app) hasRichImages() bool {
+	if a.rt == nil {
+		return false
+	}
+	text := a.rt.Text()
+	for _, r := range text.Runs(0, text.Len()) {
+		if at := r.Attributes.Attachment; at != nil && at.Image != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// localImagePath resolves an attachment URL to a local file. Absolute
+// paths and file:// URLs work; http(s), data: and app: URLs are left for
+// a later remote-image loader.
+func (a *app) localImagePath(docPath, raw string) (string, bool) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", false
+	}
+	if strings.HasPrefix(s, "file://") {
+		s = strings.TrimPrefix(s, "file://")
+	} else if strings.Contains(s, "://") || strings.HasPrefix(s, "data:") {
+		return "", false
+	}
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		s = s[:i]
+	}
+	s = filepath.FromSlash(s)
+	if filepath.IsAbs(s) {
+		return filepath.Clean(s), true
+	}
+	return filepath.Clean(filepath.Join(filepath.Dir(docPath), s)), true
+}
+
+// pasteClipboardImage inserts an image from the clipboard. It reports
+// whether it took the paste; a text-only clipboard is left to the editor.
+func (a *app) pasteClipboardImage() bool {
+	if a.kind != library.Markdown || !a.editing || a.rt == nil {
+		return false
+	}
+	data := mygo.Clipboard.ReadImage()
+	if len(data) == 0 {
+		return false
+	}
+	if err := a.insertImageData(data, "粘贴的图片"); err != nil {
+		a.status = "插入图片失败：" + err.Error()
+		return false
+	}
+	return true
+}
+
+// insertImageData copies data into the document's .assets folder and adds
+// an attachment as a paragraph of its own at the end. File drops use it
+// too.
+func (a *app) insertImageData(data []byte, name string) error {
+	if a.openPath == "" || a.rt == nil {
+		return fmt.Errorf("没有打开的文档")
+	}
+	img, err := ui.DecodeImage(data)
+	if err != nil {
+		return fmt.Errorf("无法解码图片：%w", err)
+	}
+	dir := filepath.Join(filepath.Dir(a.openPath), ".assets")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	ext := ".png"
+	if base := strings.ToLower(name); strings.Contains(base, ".") {
+		if e := filepath.Ext(base); e != "" && len(e) <= 5 {
+			ext = e
+		}
+	}
+	filename := fmt.Sprintf("image-%s%s", time.Now().Format("20060102-150405.000"), ext)
+	path := filepath.Join(dir, filename)
+	if err := writeBytesFile(path, data); err != nil {
+		return err
+	}
+	rel := ".assets/" + filename
+	w, h := fitImage(img)
+	at := &richtext.Attachment{Image: img, Width: w, Height: h, Name: name, URL: rel}
+	a.appendBlock(func() { a.rt.InsertAttachment(at) })
+	a.markDirty()
+	a.status = "已插入图片"
+	return nil
+}
+
+func (a *app) dropFiles(paths []string) {
+	if a.win != nil {
+		a.win.Update(func() { a.dropFilesUI(paths) })
+		return
+	}
+	a.dropFilesUI(paths)
+}
+
+func (a *app) dropFilesUI(paths []string) {
+	if a.kind != library.Markdown || !a.editing {
+		a.status = "切到 Markdown 编辑后再拖入图片"
+		return
+	}
+	for _, path := range paths {
+		ext := strings.ToLower(filepath.Ext(path))
+		switch ext {
+		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg":
+		default:
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			a.status = "读取图片失败：" + err.Error()
+			continue
+		}
+		if err := a.insertImageData(data, filepath.Base(path)); err != nil {
+			a.status = "插入图片失败：" + err.Error()
+		}
+	}
+}
+
+// insertTable puts a small Markdown table at the caret and marks the
+// document dirty. Tab in the last cell adds a row; that is the table's
+// basic editing model in the rich editor.
+func (a *app) insertTable() {
+	if a.kind != library.Markdown || !a.editing || a.rt == nil {
+		return
+	}
+	const table = "| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n"
+	a.appendBlock(func() { a.rt.Insert(richtext.ParseMarkdown(table)) })
+	a.markDirty()
+	a.status = "已插入 3 列表格"
+}
+
+// appendBlock puts a pasted image or a new table on a paragraph of its
+// own at the end of the note. Inserting it at the caret would split a
+// heading or a table the caret happened to be in.
+func (a *app) appendBlock(insert func()) {
+	text := a.rt.Text()
+	n := text.Len()
+	a.rt.SetSelection(n, n)
+	if n > 0 && !strings.HasSuffix(text.String(), "\n") {
+		a.rt.InsertText("\n")
+	}
+	insert()
+	a.rt.InsertText("\n")
+}
+
+// fitImage keeps a pasted or loaded image inside the page: at most 640
+// wide and 320 high, with its aspect ratio.
+func fitImage(img ui.ImageSource) (float32, float32) {
+	w, h := ui.ImageSize(img)
+	if w <= 0 || h <= 0 {
+		return 0, 0
+	}
+	scale := float32(1)
+	if w > 640 {
+		scale = 640 / w
+	}
+	if h*scale > 320 {
+		scale = 320 / h
+	}
+	return w * scale, h * scale
+}
+
+func writeBytesFile(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer os.Remove(name)
+	if _, err := tmp.Write(data); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
+}
