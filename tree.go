@@ -21,13 +21,20 @@ type treeNode struct {
 	files   []*treeNode
 }
 
-// treeRow is one visible line of the sidebar: a folder, or a document.
+// treeRow is one visible line of the sidebar: a folder, a document, or a
+// section header row. A header row has no node; pinned marks a document row
+// shown in the top pinned group.
 type treeRow struct {
-	node  *treeNode
-	depth int
+	node   *treeNode
+	depth  int
+	header string
+	pinned bool
 }
 
 func (r treeRow) key() string {
+	if r.header != "" {
+		return "h:" + r.header
+	}
 	if r.node.dir {
 		return "d:" + r.node.rel
 	}
@@ -35,6 +42,9 @@ func (r treeRow) key() string {
 }
 
 func (r treeRow) title() string {
+	if r.header != "" {
+		return r.header
+	}
 	if r.node.dir {
 		return r.node.name
 	}
@@ -117,6 +127,21 @@ func (a *app) rebuildRows() {
 			a.fileCount++
 		}
 	}
+	// Pinned notes form their own group at the top, only outside a search:
+	// while filtering, the results stay a flat list. Pinned documents are
+	// hidden from the normal tree to avoid showing them twice.
+	grouped := query == ""
+	pinned := map[string]bool{}
+	if grouped {
+		for _, f := range a.pinnedFiles(query) {
+			pinned[f.Rel] = true
+			n := &treeNode{name: f.Title, rel: f.Rel, path: f.Path, file: f}
+			a.rows = append(a.rows, treeRow{node: n, depth: 0, pinned: true})
+		}
+		if len(pinned) > 0 {
+			a.rows = append([]treeRow{{header: "置顶"}}, a.rows...)
+		}
+	}
 	var walk func(*treeNode, int)
 	walk = func(n *treeNode, depth int) {
 		if n.dir {
@@ -124,6 +149,8 @@ func (a *app) rebuildRows() {
 				return
 			}
 		} else if query != "" && !library.Match(n.file, query) {
+			return
+		} else if grouped && pinned[n.file.Rel] {
 			return
 		}
 		a.rows = append(a.rows, treeRow{node: n, depth: depth})
@@ -152,6 +179,9 @@ func (a *app) rebuildRows() {
 
 func (a *app) firstFileRow() int {
 	for i, r := range a.rows {
+		if r.header != "" {
+			continue
+		}
 		if !r.node.dir {
 			return i
 		}
@@ -161,6 +191,9 @@ func (a *app) firstFileRow() int {
 
 func (a *app) rowForPath(p string) int {
 	for i, r := range a.rows {
+		if r.header != "" {
+			continue
+		}
 		if !r.node.dir && r.node.file.Path == p {
 			return i
 		}

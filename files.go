@@ -406,6 +406,15 @@ func (a *app) fileMenu(m *ui.Menu, n *treeNode) {
 		}
 		m.Separator()
 	}
+	if !n.dir && (n.file.Kind == library.Markdown || n.file.Kind == library.DocxXML) {
+		label := "置顶文档"
+		if a.isDocPinned(n.file.Rel) {
+			label = "取消置顶"
+		}
+		if m.Item(label).Chosen() {
+			a.toggleDocPin(n.file)
+		}
+	}
 	if m.Item("重命名").Chosen() {
 		a.startRename(n)
 	}
