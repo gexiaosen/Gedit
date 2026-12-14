@@ -48,6 +48,20 @@ func TestToMarkdownCommonBlocks(t *testing.T) {
 	}
 }
 
+func TestToMarkdownUnknownBlockKeptVerbatim(t *testing.T) {
+	src := "<p>正文</p>\n<aside data-x=\"1\">未支持 <b>内容</b></aside>\n"
+	view, err := ToMarkdown(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(view.Markdown, "gedit:unsupported: <aside>") {
+		t.Fatalf("missing placeholder:\n%s", view.Markdown)
+	}
+	if !strings.Contains(view.Markdown, "<aside data-x=\"1\">未支持 <b>内容</b></aside>") {
+		t.Fatalf("raw block lost:\n%s", view.Markdown)
+	}
+}
+
 func TestToMarkdownEmpty(t *testing.T) {
 	if _, err := ToMarkdown(""); err == nil {
 		t.Fatal("expected an error for empty XML")

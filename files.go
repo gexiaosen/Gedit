@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/props"
 	"github.com/eason/gedit/internal/safety"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 )
 
 // rescan reads the library again without changing the open page. File
@@ -566,4 +566,5 @@ func (a *app) dialogs(c *ui.Context) {
 		})
 	}
 	a.versionsModal(c)
+	a.propsModal(c)
 }

@@ -7,10 +7,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/safety"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 var bootAt = time.Now()

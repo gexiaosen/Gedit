@@ -142,6 +142,79 @@ func TestTemplatesAndNewFromTemplate(t *testing.T) {
 	}
 }
 
+func TestRenderTemplatePlaceholders(t *testing.T) {
+	now := time.Date(2026, 12, 14, 10, 30, 45, 0, time.UTC)
+	src := "{{title}}|{{date}}|{{time}}|{{datetime}}|{{weekday}}|{{date:2006/01/02}}|{{标题}}|{{日期}}|{{时间}}|{{星期}}|{{unknown}}"
+	got := RenderTemplate(src, "我的笔记", now)
+	want := "我的笔记|2026-12-14|10:30:45|2026-12-14 10:30:45|周一|2026/12/14|我的笔记|2026-12-14|10:30:45|周一|{{unknown}}"
+	if got != want {
+		t.Fatalf("RenderTemplate =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestSetAliasesIconCoverKeepsOrderAndUnknown(t *testing.T) {
+	src := "---\ntitle: 我的文档\ntags: [a]\naliases: [旧别名]\nicon: 🌿\ncover: .assets/old.png\nupdated: 2026-01-01\n---\n正文\n"
+	out := SetAliases(src, []string{"新别名"})
+	out = SetIcon(out, "📝")
+	out = SetCover(out, ".assets/new.png")
+
+	for _, key := range []string{"title:", "tags:", "aliases:", "icon:", "cover:", "updated:"} {
+		if strings.Index(out, key) < 0 {
+			t.Fatalf("key %s lost:\n%s", key, out)
+		}
+	}
+	// Original key order must survive: title < tags < aliases < icon < cover < updated.
+	order := []string{"title:", "tags:", "aliases:", "icon:", "cover:", "updated:"}
+	prev := -1
+	for _, key := range order {
+		i := strings.Index(out, key)
+		if i <= prev {
+			t.Fatalf("key order broken at %s:\n%s", key, out)
+		}
+		prev = i
+	}
+	if !strings.HasSuffix(out, "---\n正文\n") {
+		t.Fatalf("body changed:\n%s", out)
+	}
+	p := Parse(out)
+	if !equal(p.Aliases, []string{"新别名"}) || p.Icon != "📝" || p.Cover != ".assets/new.png" {
+		t.Fatalf("props = %+v", p)
+	}
+
+	// Clearing icon and cover removes only those lines; tags and updated stay.
+	out2 := SetIcon(out, "")
+	out2 = SetCover(out2, "")
+	if strings.Contains(out2, "icon:") || strings.Contains(out2, "cover:") {
+		t.Fatalf("cleared keys survived:\n%s", out2)
+	}
+	if !strings.Contains(out2, "tags:") || !strings.Contains(out2, "updated: 2026-01-01") {
+		t.Fatalf("other keys lost on clear:\n%s", out2)
+	}
+}
+
+func TestSetScalarWithoutFrontMatter(t *testing.T) {
+	src := "# 标题\n正文\n"
+	out := SetIcon(src, "🌿")
+	if !strings.HasPrefix(out, "---\nicon: 🌿\n---\n") || !strings.HasSuffix(out, "# 标题\n正文\n") {
+		t.Fatalf("out = %q", out)
+	}
+	if got := SetIcon(src, ""); got != src {
+		t.Fatalf("clearing touched a document without front matter: %q", got)
+	}
+}
+
+func TestSettersBadFrontMatterUntouched(t *testing.T) {
+	// A front matter block that never closes is body; clearing a list on it
+	// must not rewrite the text.
+	src := "---\ntags: [a]\n正文没有闭合\n"
+	if got := SetTags(src, nil); got != src {
+		t.Fatalf("bad front matter rewritten:\n%q", got)
+	}
+	if got := SetAliases(src, nil); got != src {
+		t.Fatalf("bad front matter rewritten:\n%q", got)
+	}
+}
+
 func equal(a, b []string) bool {
 	if len(a) != len(b) {
 		return false

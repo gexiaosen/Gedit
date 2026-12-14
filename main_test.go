@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
-	"github.com/eason/gedit/internal/library"
 )
 
 func TestViewShowsLibraryAndMarkdown(t *testing.T) {

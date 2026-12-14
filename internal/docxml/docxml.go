@@ -25,8 +25,10 @@ type node struct {
 	Children []*node
 	// Start and End are the byte span of the element in the source, so a
 	// block the structured editor keeps as source can be copied back verbatim.
+	// Raw is that source slice, preserved when the block has no Markdown form.
 	Start int64
 	End   int64
+	Raw   string
 }
 
 // item keeps text and child elements in the order they were in the
@@ -63,7 +65,11 @@ func Parse(src string) (*node, error) {
 			stack = append(stack, n)
 		case xml.EndElement:
 			if len(stack) > 1 {
-				stack[len(stack)-1].End = dec.InputOffset()
+				n := stack[len(stack)-1]
+				n.End = dec.InputOffset()
+				if e, s := n.End, n.Start; e > s && e <= int64(len(src)) {
+					n.Raw = src[s:e]
+				}
 				stack = stack[:len(stack)-1]
 			}
 		case xml.CharData:
@@ -171,8 +177,14 @@ func renderBlocks(nodes []*node, out *strings.Builder) {
 				fmt.Fprintf(out, "[%s](%s)\n\n", escape(title), href)
 			}
 		default:
-			// Unknown blocks keep their readable text rather than vanish.
-			if body := strings.TrimSpace(inline(n)); body != "" {
+			// Unknown blocks get a placeholder comment and keep their source
+			// verbatim, so Markdown export never silently drops a block the
+			// structured editor has no form for.
+			if n.Raw != "" {
+				fmt.Fprintf(out, "<!-- gedit:unsupported: <%s> preserved verbatim -->\n", n.Name)
+				writeRawFence(out, n.Raw)
+				out.WriteString("\n")
+			} else if body := strings.TrimSpace(inline(n)); body != "" {
 				out.WriteString(body)
 				out.WriteString("\n\n")
 			}
@@ -222,6 +234,18 @@ func renderCheckbox(n *node, depth int, out *strings.Builder) {
 			renderCheckbox(c, depth+1, out)
 		}
 	}
+}
+
+// writeRawFence preserves an unsupported block's source in a fenced block,
+// choosing a four-backtick fence when the source itself contains triples.
+func writeRawFence(out *strings.Builder, raw string) {
+	fence := "```"
+	if strings.Contains(raw, "```") {
+		fence = "````"
+	}
+	out.WriteString(fence + "xml\n")
+	out.WriteString(strings.TrimRight(raw, "\n"))
+	out.WriteString("\n" + fence + "\n")
 }
 
 func writeImage(n *node, out *strings.Builder) {

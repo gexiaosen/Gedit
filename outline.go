@@ -4,9 +4,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
-	"github.com/eason/gedit/internal/library"
 )
 
 // outlineItem is one heading in the document. Para is its paragraph index
@@ -258,66 +258,171 @@ func cleanContext(s string) string {
 	return strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(s), "#> "))
 }
 
+// outgoingLink is one [[...]] target the current document references. File
+// is the library document the target resolves to, or nil when no page matches.
+type outgoingLink struct {
+	Target string
+	File   *library.File
+}
+
+// currentSourceText returns the source the outline and link lists read: the
+// source editor buffer while it is being edited, otherwise the saved content.
+func (a *app) currentSourceText() string {
+	if a.mdCodeEditing && a.mdEditor != nil {
+		return a.mdEditor.Buffer.String()
+	}
+	return a.content
+}
+
+// outgoingLinks collects the [[...]] targets the current document references,
+// de-duplicated in source order, each matched against the open library.
+func (a *app) outgoingLinks() []outgoingLink {
+	text := a.currentSourceText()
+	var out []outgoingLink
+	seen := map[string]bool{}
+	for _, m := range wikiLinkRe.FindAllStringSubmatchIndex(text, -1) {
+		if len(m) < 4 {
+			continue
+		}
+		target := cleanWikiTarget(text[m[2]:m[3]])
+		if target == "" || seen[target] {
+			continue
+		}
+		seen[target] = true
+		link := outgoingLink{Target: target}
+		for i := range a.lib.Files {
+			f := a.lib.Files[i]
+			if f.Path == a.openPath || f.Kind == library.Unsupported {
+				continue
+			}
+			if linkMatches(target, f) {
+				link.File = &a.lib.Files[i]
+				break
+			}
+		}
+		out = append(out, link)
+	}
+	return out
+}
+
+func cleanWikiTarget(t string) string {
+	t = strings.TrimSpace(t)
+	if i := strings.IndexByte(t, '|'); i >= 0 {
+		t = t[:i]
+	}
+	if i := strings.IndexByte(t, '#'); i >= 0 {
+		t = t[:i]
+	}
+	return strings.TrimSpace(t)
+}
+
 func (a *app) outlinePane(c *ui.Context) {
 	t := c.Theme()
-	items := a.outlineItems()
 	ui.Column(c).Fill().Background(t.Background).Padding(0, 14, 8, 14).Children(func() {
 		ui.Row(c).Height(58).Children(func() {
 			ui.Text(c, "大纲").FontSize(14).Bold().Grow(1)
 			ui.Text(c, strings.TrimSpace(a.rel)).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
 		})
+		ui.Segmented(c, &a.outlineTab, "大纲", "反向链接", "引用")
 		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
-				if len(items) == 0 {
-					ui.Text(c, "暂无标题").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
-				}
-				for _, it := range items {
-					it := it
-					row := ui.Row(c).WidthPercent(100).Padding(4, 6).Radius(5).Gap(6)
-					row.PaddingLeft(4 + float32(it.Level-1)*10)
-					if row.Hovered() {
-						row.Background(t.SurfaceHover)
-					}
-					if row.Clicked() {
-						a.jumpToOutline(it)
-					}
-					row.Children(func() {
-						switch {
-						case it.Level == 1:
-							ui.Text(c, it.Text).FontSize(12.5).Bold().MaxLines(2)
-						case it.Level == 2:
-							ui.Text(c, it.Text).FontSize(12).MaxLines(2)
-						case it.Level == 3:
-							ui.Text(c, it.Text).FontSize(11.5).TextColor(t.TextMuted).MaxLines(2)
-						default:
-							ui.Text(c, it.Text).FontSize(11).TextColor(t.TextMuted).MaxLines(2)
-						}
-					})
-				}
-				if len(a.backlinks) > 0 {
-					ui.Row(c).Height(1).Background(t.Border).Margin(8, 0)
-					ui.Text(c, "反向链接").FontSize(10.5).Bold().TextColor(t.TextMuted).Padding(6, 4)
-					for _, b := range a.backlinks {
-						b := b
-						row := ui.Row(c).WidthPercent(100).Padding(5, 6).Radius(5).Gap(6)
-						if row.Hovered() {
-							row.Background(t.SurfaceHover)
-						}
-						if row.Clicked() {
-							a.open(b.File)
-						}
-						row.Children(func() {
-							ui.Column(c).Gap(1).Children(func() {
-								ui.Text(c, b.File.Title).FontSize(12).MaxLines(1)
-								ui.Text(c, cleanContext(b.Context)).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
-							})
-						})
-					}
-				}
-				if len(items) == 0 && len(a.backlinks) == 0 {
-					ui.Text(c, "这篇文档暂时没有反向链接").FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
+			switch a.outlineTab {
+			case 1:
+				a.backlinkList(c)
+			case 2:
+				a.outgoingList(c)
+			default:
+				a.outlineList(c)
+			}
+		})
+	})
+}
+
+func (a *app) outlineList(c *ui.Context) {
+	t := c.Theme()
+	items := a.outlineItems()
+	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
+		if len(items) == 0 {
+			ui.Text(c, "暂无标题").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+		}
+		for _, it := range items {
+			it := it
+			row := ui.Row(c).WidthPercent(100).Padding(4, 6).Radius(5).Gap(6)
+			row.PaddingLeft(4 + float32(it.Level-1)*10)
+			if row.Hovered() {
+				row.Background(t.SurfaceHover)
+			}
+			if row.Clicked() {
+				a.jumpToOutline(it)
+			}
+			row.Children(func() {
+				switch {
+				case it.Level == 1:
+					ui.Text(c, it.Text).FontSize(12.5).Bold().MaxLines(2)
+				case it.Level == 2:
+					ui.Text(c, it.Text).FontSize(12).MaxLines(2)
+				case it.Level == 3:
+					ui.Text(c, it.Text).FontSize(11.5).TextColor(t.TextMuted).MaxLines(2)
+				default:
+					ui.Text(c, it.Text).FontSize(11).TextColor(t.TextMuted).MaxLines(2)
 				}
 			})
-		})
+		}
+	})
+}
+
+func (a *app) backlinkList(c *ui.Context) {
+	t := c.Theme()
+	if len(a.backlinks) == 0 {
+		ui.Text(c, "这篇文档暂时没有反向链接").FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
+		return
+	}
+	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
+		for _, b := range a.backlinks {
+			b := b
+			row := ui.Row(c).WidthPercent(100).Padding(5, 6).Radius(5).Gap(6)
+			if row.Hovered() {
+				row.Background(t.SurfaceHover)
+			}
+			if row.Clicked() {
+				a.open(b.File)
+			}
+			row.Children(func() {
+				ui.Column(c).Gap(1).Children(func() {
+					ui.Text(c, b.File.Title).FontSize(12).MaxLines(1)
+					ui.Text(c, cleanContext(b.Context)).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
+				})
+			})
+		}
+	})
+}
+
+func (a *app) outgoingList(c *ui.Context) {
+	t := c.Theme()
+	links := a.outgoingLinks()
+	if len(links) == 0 {
+		ui.Text(c, "本文档暂无 [[引用]]").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+		return
+	}
+	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
+		for _, l := range links {
+			l := l
+			row := ui.Row(c).WidthPercent(100).Padding(5, 6).Radius(5).Gap(6)
+			if row.Hovered() {
+				row.Background(t.SurfaceHover)
+			}
+			if l.File != nil && row.Clicked() {
+				a.open(*l.File)
+			}
+			row.Children(func() {
+				ui.Column(c).Gap(1).Children(func() {
+					ui.Text(c, l.Target).FontSize(12).MaxLines(1)
+					sub := "未链接到库内文档"
+					if l.File != nil {
+						sub = l.File.Title
+					}
+					ui.Text(c, sub).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
+				})
+			})
+		}
 	})
 }
