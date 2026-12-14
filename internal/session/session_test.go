@@ -316,3 +316,11 @@ func TestHistoryCapsAtFifty(t *testing.T) {
 		t.Error("CanBack() = true at oldest retained entry, want false")
 	}
 }
+
+func TestValidateDropsMissingRecent(t *testing.T) {
+	st := State{Recent: []string{"/l/a.md", "/l/gone.md", "/l/a.md", ""}}
+	st = st.Validate(func(p string) bool { return p == "/l/a.md" })
+	if len(st.Recent) != 1 || st.Recent[0] != "/l/a.md" {
+		t.Fatalf("recent = %v, want only /l/a.md", st.Recent)
+	}
+}

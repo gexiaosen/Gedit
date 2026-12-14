@@ -24,6 +24,10 @@ type Tab struct {
 type State struct {
 	Tabs   []Tab  `json:"tabs"`
 	Active string `json:"active"`
+	// Recent lists the documents opened most recently, newest first, by
+	// absolute path. It feeds the palette's first screen; a path that no
+	// longer exists is dropped on load rather than blocking the rest.
+	Recent []string `json:"recent,omitempty"`
 }
 
 // Ordered returns the tabs for display: pinned tabs first, then unpinned
@@ -66,7 +70,16 @@ func (st State) Validate(exists func(string) bool) State {
 			active = kept[0].Path
 		}
 	}
-	return State{Tabs: kept, Active: active}
+	recent := make([]string, 0, len(st.Recent))
+	seen := map[string]bool{}
+	for _, p := range st.Recent {
+		if p == "" || seen[p] || !exists(p) {
+			continue
+		}
+		seen[p] = true
+		recent = append(recent, p)
+	}
+	return State{Tabs: kept, Active: active, Recent: recent}
 }
 
 // sessionPath resolves the session file under the library root, creating

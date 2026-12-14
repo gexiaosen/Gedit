@@ -167,6 +167,13 @@ type app struct {
 	// restore) so the last one can be undone without touching document text.
 	undo *safety.Undo
 
+	// Quick open, the command palette and the shortcut sheet share one
+	// palette widget; recent holds the last documents opened, as paths
+	// relative to the library root, newest first.
+	palette       paletteState
+	shortcutsOpen bool
+	recent        []string
+
 	sidebar float32
 	theme   *ui.Theme
 	md      markdown.Options
@@ -246,6 +253,11 @@ func (a *app) sessionState() session.State {
 	for _, p := range a.tabs {
 		st.Tabs = append(st.Tabs, session.Tab{Path: p, Pinned: a.pinned[p]})
 	}
+	for _, rel := range a.recent {
+		if f, ok := a.fileByRel(rel); ok {
+			st.Recent = append(st.Recent, f.Path)
+		}
+	}
 	return st
 }
 
@@ -270,6 +282,12 @@ func (a *app) restoreSession() {
 	st = st.Validate(func(path string) bool { _, ok := a.fileAt(path); return ok })
 	a.tabs = nil
 	a.pinned = map[string]bool{}
+	a.recent = nil
+	for _, p := range st.Recent {
+		if f, ok := a.fileAt(p); ok {
+			a.recent = append(a.recent, f.Rel)
+		}
+	}
 	for _, t := range st.Tabs {
 		a.tabs = append(a.tabs, t.Path)
 		if t.Pinned {
@@ -362,6 +380,7 @@ func (a *app) open(f library.File) {
 	}
 	a.openPath = f.Path
 	a.addTab(f.Path)
+	a.noteRecent(f.Rel)
 	if !a.nav {
 		a.hist.Visit(f.Path)
 	}
@@ -1157,6 +1176,7 @@ func (a *app) view(c *ui.Context) {
 		a.versionPreviewOverlay(c)
 	}
 	a.dialogs(c)
+	a.paletteOverlay(c)
 }
 
 // canUndoFileOp reports whether ⌘Z should undo the last file operation. It
