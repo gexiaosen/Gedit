@@ -377,7 +377,7 @@ func (a *app) commentPanel(c *ui.Context) {
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).WidthPercent(100).Gap(8).Children(func() {
 				if len(threads) == 0 {
-					ui.Text(c, "暂无评论").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+					ui.Text(c, "还没有评论").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
 				}
 				for _, th := range threads {
 					a.commentThreadCard(c, th)
@@ -406,7 +406,8 @@ func (a *app) commentPanel(c *ui.Context) {
 func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 	t := c.Theme()
 	missing := !a.quotePresent(th)
-	ui.Column(c).Padding(10, 10).Radius(8).Background(t.Surface).Gap(6).Children(func() {
+	ui.Column(c).Padding(10, 10).Radius(8).Background(semSurface(t)).
+		Border(1, semBorder(t)).Gap(6).Children(func() {
 		quote := "全文评论"
 		if !th.Whole && th.Quote != "" {
 			quote = truncateRunes(th.Quote, 40)
@@ -428,8 +429,8 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 			r := &th.Replies[i]
 			ui.Column(c).Gap(2).Children(func() {
 				ui.Row(c).Gap(6).Children(func() {
-					ui.Text(c, r.Author).FontSize(11).Bold()
-					ui.Text(c, commentTime(r.At)).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, r.Author).FontSize(11).TextColor(semTextMuted(t))
+					ui.Text(c, commentTime(r.At)).FontSize(10).TextColor(semTextMuted(t))
 				})
 				ui.Text(c, r.Text).FontSize(12).MaxLines(6)
 			})

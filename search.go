@@ -197,7 +197,7 @@ func (a *app) searchRow(c *ui.Context, h searchHit, i int) {
 	t := c.Theme()
 	row := ui.Row(c).Height(44).Padding(6, 6).Gap(8).Radius(6).WidthPercent(100)
 	if i == a.searchSelected {
-		row.Background(ui.Hex("#e9e9e7"))
+		row.Background(rowSelected(t))
 	} else if row.Hovered() {
 		row.Background(t.SurfaceHover)
 	}

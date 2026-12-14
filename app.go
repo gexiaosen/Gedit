@@ -233,7 +233,11 @@ type app struct {
 	propsCover   string
 	propsErr     string
 	infoOpen     bool
-	outlineTab   int
+	// importMenuOpen and exportMenuOpen are the bound open state of the two
+	// menu buttons; nil-free so the QA hooks can open them for headless shots.
+	importMenuOpen bool
+	exportMenuOpen bool
+	outlineTab     int
 
 	// Comments: review threads for the current document. DocxXML threads live
 	// in the page's <comments> block; Markdown threads live in a sidecar JSON
@@ -1207,7 +1211,7 @@ func (a *app) versionsModal(c *ui.Context) {
 		ui.Column(c).Width(480).Gap(10).Children(func() {
 			ui.Text(c, "历史版本").FontSize(15).Bold()
 			if len(a.versionItems) == 0 {
-				ui.Text(c, "暂无历史快照").FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, "还没有历史快照").FontSize(12).TextColor(c.Theme().TextMuted)
 			} else {
 				ui.Scroll(c).Height(320).Children(func() {
 					for _, v := range a.versionItems {
@@ -1273,7 +1277,7 @@ func quietTheme() *ui.Theme {
 	t.SurfacePressed = ui.Hex("#e5e5e5")
 	t.Border = ui.Hex("#e5e5e5")
 	t.Text = ui.Hex("#0a0a0a")
-	t.TextMuted = ui.Hex("#737373")
+	t.TextMuted = ui.Hex("#5f5f5f")
 	t.Accent = ui.Hex("#171717")
 	t.AccentHover = ui.Hex("#262626")
 	t.AccentPressed = ui.Hex("#404040")
@@ -1400,7 +1404,7 @@ func (a *app) topbar(c *ui.Context) {
 			ui.Text(c, a.err).FontSize(11.5).TextColor(t.Danger).MaxLines(2).MaxWidth(280)
 		}
 		a.importMenu(c)
-		if ui.Button(c, "打开文件夹").Clicked() {
+		if ui.Button(c, "打开文件夹…").Clicked() {
 			a.pickFolder()
 		}
 		if ui.Button(c, "刷新").Clicked() {
@@ -1730,8 +1734,8 @@ func (a *app) readingPaneBody(c *ui.Context) {
 				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
 					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(42, 52).Children(func() {
 						if a.err != "" {
-							ui.Row(c).Padding(10, 12).Radius(6).Background(ui.Hex("#fff7ed")).Children(func() {
-								ui.Text(c, a.err).FontSize(12).TextColor(t.Danger)
+							ui.Row(c).Padding(10, 12).Radius(6).Background(semDangerTint(t)).Children(func() {
+								ui.Text(c, a.err).FontSize(12).TextColor(semDanger(t))
 							})
 						}
 						markdown.View(c, a.shown, &a.md)

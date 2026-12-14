@@ -120,6 +120,48 @@ func main() {
 	if os.Getenv("GEDIT_TABLE_EDIT") == "1" && a.kind == library.DataTable && a.dt != nil && len(a.dt.Rows) > 0 {
 		a.dtEditRow, a.dtEditCol = 0, 0
 	}
+	// Visual-review hooks: open the same panels and menus a pointer or
+	// keyboard shortcut would, without touching an edit or persistence path.
+	if os.Getenv("GEDIT_PROPS") == "1" {
+		a.openPropsPanel()
+	}
+	if os.Getenv("GEDIT_INFO") == "1" {
+		a.infoOpen = true
+	}
+	if v := os.Getenv("GEDIT_PALETTE"); v == "commands" {
+		a.openPalette(paletteCommands)
+	} else if v != "" {
+		a.openPalette(paletteQuick)
+	}
+	if os.Getenv("GEDIT_SNAPSHOT") == "1" && a.rel != "" {
+		st := safety.Store{Root: a.root}
+		_, _ = st.Snapshot(a.rel, []byte("初稿正文，用于历史版本预览。"), 20)
+		_, _ = st.Snapshot(a.rel, []byte("修订正文，用于历史版本预览。"), 20)
+	}
+	if os.Getenv("GEDIT_VERSIONS") == "1" {
+		a.openVersions()
+	}
+	if v := os.Getenv("GEDIT_OUTLINE_TAB"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			a.outlineTab = n
+		}
+	}
+	if os.Getenv("GEDIT_IMPORT_MENU") == "1" {
+		a.importMenuOpen = true
+	}
+	if os.Getenv("GEDIT_EXPORT_MENU") == "1" {
+		a.exportMenuOpen = true
+	}
+	if os.Getenv("GEDIT_DT_SOURCE") == "1" {
+		a.dtSource = true
+	}
+	if os.Getenv("GEDIT_IMAGE") == "1" {
+		a.openViewer()
+	}
+	if q := os.Getenv("GEDIT_QUERY"); q != "" {
+		a.query = q
+		a.queryChanged()
+	}
 	// Test hooks: reach the multi-library, pinning and drag-move states for
 	// headless verification without automating native dialogs or pointer drags.
 	if p := os.Getenv("GEDIT_QA_LIBRARY"); p != "" {

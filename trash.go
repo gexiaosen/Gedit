@@ -229,7 +229,7 @@ func (a *app) trashPane(c *ui.Context) {
 				}
 				if len(a.trashItems) == 0 {
 					ui.Column(c).Grow(1).Padding(60, 0).Justify(ui.Center).AlignItems(ui.Center).Gap(6).Children(func() {
-						ui.Text(c, "回收站是空的").FontSize(14).TextColor(t.TextMuted)
+						ui.Text(c, "回收站还没有内容").FontSize(14).TextColor(t.TextMuted)
 					})
 					return
 				}
