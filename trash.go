@@ -196,8 +196,18 @@ func (a *app) trashHeader(c *ui.Context) {
 	ui.Row(c).Height(58).Padding(0, 24).Children(func() {
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
 			ui.Text(c, "回收站").FontSize(16).Bold()
-			ui.Text(c, fmt.Sprintf("%d 项 · 删除的文档和文件夹会保留在回收站", len(a.trashItems))).FontSize(11).TextColor(t.TextMuted)
+			note := fmt.Sprintf("%d 项 · 删除的文档和文件夹会保留在回收站", len(a.trashItems))
+			if a.prefs.TrashRetentionDays > 0 {
+				note = fmt.Sprintf("%d 项 · 超过 %d 天的条目会在下次启动时清理", len(a.trashItems), a.prefs.TrashRetentionDays)
+			}
+			ui.Text(c, note).FontSize(11).TextColor(t.TextMuted)
 		})
+		keep := "永久保留"
+		if a.prefs.TrashRetentionDays > 0 {
+			keep = fmt.Sprintf("保留 %d 天", a.prefs.TrashRetentionDays)
+		}
+		ret := ui.Button(c, keep).Label("回收站保留时间")
+		ret.PopoverMenuButton(a.trashRetentionMenu)
 		if len(a.trashItems) > 0 {
 			if ui.Button(c, "清空回收站").Clicked() {
 				a.askPurgeAll()

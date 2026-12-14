@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func writeFile(t *testing.T, root, rel, content string) string {
@@ -151,5 +152,35 @@ func TestLoadSynthesizesLegacyItem(t *testing.T) {
 	}
 	if entries[0].Name != "Meeting.md" || entries[0].TrashName != legacy {
 		t.Errorf("legacy entry = %+v", entries[0])
+	}
+}
+
+func TestPurgeExpiredRemovesOldItems(t *testing.T) {
+	root := t.TempDir()
+	f := filepath.Join(root, "old.md")
+	if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e, err := MoveToTrash(root, f, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Age the entry by rewriting its index record.
+	e.DeletedAt = time.Now().AddDate(0, 0, -10)
+	if err := Add(root, e); err != nil {
+		t.Fatal(err)
+	}
+	gone, err := PurgeExpired(root, time.Now().AddDate(0, 0, -7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(gone) != 1 {
+		t.Fatalf("purged %d, want 1", len(gone))
+	}
+	if items := Load(root); len(items) != 0 {
+		t.Fatalf("trash still has %d items", len(items))
+	}
+	if _, err := os.Lstat(filepath.Join(root, ".trash", e.TrashName)); !os.IsNotExist(err) {
+		t.Fatalf("item still on disk: %v", err)
 	}
 }

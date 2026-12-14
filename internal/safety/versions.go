@@ -27,6 +27,9 @@ type Version struct {
 	Path string    // snapshot file, absolute on disk
 	At   time.Time // when the snapshot was taken
 	Size int64     // bytes the snapshot occupies on disk
+	// Name is the user's label for this snapshot, kept in a sibling file
+	// named after the snapshot, so the snapshot itself stays immutable.
+	Name string
 }
 
 // Store keeps document snapshots under the .gedit/versions directory of a
@@ -152,11 +155,15 @@ func (s Store) Versions(rel string) ([]Version, error) {
 		if !ok {
 			continue
 		}
-		out = append(out, Version{
+		v := Version{
 			Path: filepath.Join(dir, e.Name()),
 			At:   time.Unix(0, nanos),
 			Size: info.Size(),
-		})
+		}
+		if b, err := os.ReadFile(namePath(v.Path)); err == nil {
+			v.Name = strings.TrimSpace(string(b))
+		}
+		out = append(out, v)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
 	return out, nil
@@ -190,9 +197,33 @@ func pruneSnapshots(dir string, retain int) error {
 		return ni > nj
 	})
 	for i := retain; i < len(snaps); i++ {
-		_ = os.Remove(filepath.Join(dir, snaps[i]))
+		p := filepath.Join(dir, snaps[i])
+		_ = os.Remove(p)
+		_ = os.Remove(namePath(p))
 	}
 	return nil
+}
+
+// namePath is the label file that sits beside a snapshot.
+func namePath(snap string) string {
+	return strings.TrimSuffix(snap, ".snap") + ".name"
+}
+
+// SetName labels a snapshot. An empty name removes the label. The label is
+// at most 80 runes and never touches the snapshot bytes.
+func (s Store) SetName(v Version, name string) error {
+	name = strings.TrimSpace(name)
+	if len([]rune(name)) > 80 {
+		name = string([]rune(name)[:80])
+	}
+	if name == "" {
+		err := os.Remove(namePath(v.Path))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	return WriteFileAtomic(namePath(v.Path), []byte(name))
 }
 
 func parseSnapshotNanos(name string) (int64, bool) {

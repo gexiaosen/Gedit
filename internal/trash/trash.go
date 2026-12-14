@@ -284,3 +284,31 @@ func uniqueDir(dir, base string) string {
 		}
 	}
 }
+
+// PurgeExpired removes every trashed item deleted before cutoff and drops its
+// index entry. It returns the items it removed. A missing item on disk is
+// dropped from the index too, so the pane never lists a ghost.
+func PurgeExpired(root string, cutoff time.Time) ([]Entry, error) {
+	entries := Load(root)
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	var gone []Entry
+	keep := make([]Entry, 0, len(entries))
+	for _, e := range entries {
+		if !e.DeletedAt.Before(cutoff) {
+			keep = append(keep, e)
+			continue
+		}
+		p := filepath.Join(root, ".trash", e.TrashName)
+		if err := os.RemoveAll(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			keep = append(keep, e)
+			continue
+		}
+		gone = append(gone, e)
+	}
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	return gone, Save(root, keep)
+}
