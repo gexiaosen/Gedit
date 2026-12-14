@@ -46,12 +46,15 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 	writeSettings(t, root, raw)
 	got := Load(root)
 	want := Settings{
-		Theme:          DefaultTheme,
-		FontSize:       DefaultFontSize,
-		LineHeight:     DefaultLineHeight,
-		PageWidth:      PageWidthUnlimited,
-		Typewriter:     true,
-		ParagraphFocus: false,
+		Theme:                 DefaultTheme,
+		FontSize:              DefaultFontSize,
+		LineHeight:            DefaultLineHeight,
+		PageWidth:             PageWidthUnlimited,
+		Typewriter:            true,
+		ParagraphFocus:        false,
+		VersionRetention:      DefaultVersionRetention,
+		VersionMinIntervalSec: 0,
+		TrashRetentionDays:    DefaultTrashDays,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)
@@ -125,5 +128,28 @@ func TestSaveIsIdempotent(t *testing.T) {
 	}
 	if filepath.Base(filepath.Dir(Path(root))) != ".gedit" {
 		t.Errorf("settings should live in .gedit: %s", Path(root))
+	}
+}
+
+func TestRetentionFieldsRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	s := Default()
+	s.VersionRetention = 30
+	s.VersionMinIntervalSec = 300
+	s.TrashRetentionDays = 7
+	if err := s.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	got := Load(root)
+	if got.VersionRetention != 30 || got.VersionMinIntervalSec != 300 || got.TrashRetentionDays != 7 {
+		t.Fatalf("round trip = %+v", got)
+	}
+	s.TrashRetentionDays = 99
+	if n := s.Normalize().TrashRetentionDays; n != DefaultTrashDays {
+		t.Fatalf("clamp trash days = %d", n)
+	}
+	s.VersionRetention = 1
+	if n := s.Normalize().VersionRetention; n != DefaultVersionRetention {
+		t.Fatalf("clamp retention = %d", n)
 	}
 }

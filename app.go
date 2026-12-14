@@ -175,6 +175,12 @@ type app struct {
 	shortcutsOpen bool
 	recent        []string
 
+	// Snapshot labels and the trash retention window live in the same
+	// settings file as the appearance preferences.
+	versionNameOpen   bool
+	versionNameTarget safety.Version
+	versionName       string
+
 	sidebar float32
 	theme   *ui.Theme
 	md      markdown.Options
@@ -221,6 +227,7 @@ func newApp(root string) *app {
 	a.reload("")
 	a.restoreSession()
 	a.sessionLoaded = true
+	a.purgeExpiredTrash()
 	a.refreshTrash()
 	return a
 }
@@ -766,7 +773,10 @@ func (a *app) snapshotBeforeWrite(path, text string) {
 	if string(old) == text {
 		return
 	}
-	if _, err := (safety.Store{Root: a.root}).Snapshot(rel, old, 20); err != nil {
+	if a.snapshotTooSoon(rel) {
+		return
+	}
+	if _, err := (safety.Store{Root: a.root}).Snapshot(rel, old, a.snapshotRetention()); err != nil {
 		log.Printf("snapshot %s: %v", rel, err)
 	}
 }
@@ -1038,11 +1048,23 @@ func (a *app) versionsModal(c *ui.Context) {
 						v := v
 						ui.Row(c).WidthPercent(100).Padding(8, 8).Gap(10).Radius(6).Children(func() {
 							ui.Column(c).Grow(1).Gap(1).Children(func() {
-								ui.Text(c, v.At.Local().Format("2006-01-02 15:04:05")).FontSize(12.5)
+								label := v.At.Local().Format("2006-01-02 15:04:05")
+								if v.Name != "" {
+									label = v.Name + " · " + label
+								}
+								ui.Text(c, label).FontSize(12.5).MaxLines(1)
 								ui.Text(c, sizeText(v.Size)).FontSize(10.5).TextColor(c.Theme().TextMuted)
 							})
 							if ui.Button(c, "查看").Clicked() {
 								a.previewVersion(v)
+							}
+							if ui.Button(c, "命名").Clicked() {
+								a.versionNameTarget = v
+								a.versionName = v.Name
+								a.versionNameOpen = true
+							}
+							if ui.Button(c, "另存").Clicked() {
+								a.saveVersionAs(v)
 							}
 							if ui.Button(c, "恢复").Clicked() {
 								a.confirmRestoreVersion(v)

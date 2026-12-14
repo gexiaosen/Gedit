@@ -21,6 +21,12 @@ const (
 	MinLineHeight      = 1.4
 	MaxLineHeight      = 1.9
 	PageWidthUnlimited = 0
+
+	DefaultVersionRetention = 20
+	MinVersionRetention     = 5
+	MaxVersionRetention     = 30
+	DefaultTrashDays        = 0 // keep forever until the user chooses a window
+	MaxTrashDays            = 30
 )
 
 // validPageWidths are the body widths in DIPs the page-width setting allows;
@@ -36,17 +42,28 @@ type Settings struct {
 	PageWidth      int     `json:"pageWidth"`
 	Typewriter     bool    `json:"typewriter"`
 	ParagraphFocus bool    `json:"paragraphFocus"`
+	// VersionRetention is how many snapshots one document keeps.
+	VersionRetention int `json:"versionRetention"`
+	// VersionMinIntervalSec is the least time between two snapshots of the
+	// same document; 0 snapshots on every save whose content changed.
+	VersionMinIntervalSec int `json:"versionMinIntervalSec"`
+	// TrashRetentionDays purges deleted items after that many days; 0 keeps
+	// them until the user empties the trash.
+	TrashRetentionDays int `json:"trashRetentionDays"`
 }
 
 // Default returns the factory settings.
 func Default() Settings {
 	return Settings{
-		Theme:          DefaultTheme,
-		FontSize:       DefaultFontSize,
-		LineHeight:     DefaultLineHeight,
-		PageWidth:      PageWidthUnlimited,
-		Typewriter:     false,
-		ParagraphFocus: false,
+		Theme:                 DefaultTheme,
+		FontSize:              DefaultFontSize,
+		LineHeight:            DefaultLineHeight,
+		PageWidth:             PageWidthUnlimited,
+		Typewriter:            false,
+		ParagraphFocus:        false,
+		VersionRetention:      DefaultVersionRetention,
+		VersionMinIntervalSec: 0,
+		TrashRetentionDays:    DefaultTrashDays,
 	}
 }
 
@@ -59,12 +76,15 @@ func Path(root string) string { return filepath.Join(Dir(root), "settings.json")
 // rawSettings uses pointers so a missing field can be told apart from an
 // explicit zero value; each missing field keeps the default.
 type rawSettings struct {
-	Theme          *string  `json:"theme"`
-	FontSize       *float64 `json:"fontSize"`
-	LineHeight     *float64 `json:"lineHeight"`
-	PageWidth      *int     `json:"pageWidth"`
-	Typewriter     *bool    `json:"typewriter"`
-	ParagraphFocus *bool    `json:"paragraphFocus"`
+	Theme                 *string  `json:"theme"`
+	FontSize              *float64 `json:"fontSize"`
+	LineHeight            *float64 `json:"lineHeight"`
+	PageWidth             *int     `json:"pageWidth"`
+	Typewriter            *bool    `json:"typewriter"`
+	ParagraphFocus        *bool    `json:"paragraphFocus"`
+	VersionRetention      *int     `json:"versionRetention"`
+	VersionMinIntervalSec *int     `json:"versionMinIntervalSec"`
+	TrashRetentionDays    *int     `json:"trashRetentionDays"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -98,6 +118,15 @@ func Load(root string) Settings {
 	if raw.ParagraphFocus != nil {
 		out.ParagraphFocus = *raw.ParagraphFocus
 	}
+	if raw.VersionRetention != nil {
+		out.VersionRetention = normalizeRetention(*raw.VersionRetention)
+	}
+	if raw.VersionMinIntervalSec != nil {
+		out.VersionMinIntervalSec = normalizeInterval(*raw.VersionMinIntervalSec)
+	}
+	if raw.TrashRetentionDays != nil {
+		out.TrashRetentionDays = normalizeTrashDays(*raw.TrashRetentionDays)
+	}
 	return out
 }
 
@@ -120,12 +149,15 @@ func (s Settings) Save(root string) error {
 // Normalize returns a copy with every field clamped to a valid value.
 func (s Settings) Normalize() Settings {
 	return Settings{
-		Theme:          normalizeTheme(s.Theme),
-		FontSize:       normalizeFontSize(s.FontSize),
-		LineHeight:     normalizeLineHeight(s.LineHeight),
-		PageWidth:      normalizePageWidth(s.PageWidth),
-		Typewriter:     s.Typewriter,
-		ParagraphFocus: s.ParagraphFocus,
+		Theme:                 normalizeTheme(s.Theme),
+		FontSize:              normalizeFontSize(s.FontSize),
+		LineHeight:            normalizeLineHeight(s.LineHeight),
+		PageWidth:             normalizePageWidth(s.PageWidth),
+		Typewriter:            s.Typewriter,
+		ParagraphFocus:        s.ParagraphFocus,
+		VersionRetention:      normalizeRetention(s.VersionRetention),
+		VersionMinIntervalSec: normalizeInterval(s.VersionMinIntervalSec),
+		TrashRetentionDays:    normalizeTrashDays(s.TrashRetentionDays),
 	}
 }
 
@@ -185,4 +217,28 @@ func writeAtomic(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(name, path)
+}
+
+// normalizeRetention clamps the snapshot count to the supported window.
+func normalizeRetention(v int) int {
+	if v < MinVersionRetention || v > MaxVersionRetention {
+		return DefaultVersionRetention
+	}
+	return v
+}
+
+// normalizeInterval clamps the least gap between snapshots to an hour.
+func normalizeInterval(v int) int {
+	if v < 0 || v > 3600 {
+		return 0
+	}
+	return v
+}
+
+// normalizeTrashDays clamps the trash retention to the supported window.
+func normalizeTrashDays(v int) int {
+	if v < 0 || v > MaxTrashDays {
+		return DefaultTrashDays
+	}
+	return v
 }

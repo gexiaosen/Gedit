@@ -128,3 +128,29 @@ func TestSnapshotNoWritingTempLeftBehind(t *testing.T) {
 		}
 	}
 }
+
+func TestVersionNameRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	s := Store{Root: dir}
+	if _, err := s.Snapshot("a.md", []byte("one"), 20); err != nil {
+		t.Fatal(err)
+	}
+	items, err := s.Versions("a.md")
+	if err != nil || len(items) != 1 {
+		t.Fatalf("versions = %v, %v", items, err)
+	}
+	if err := s.SetName(items[0], "定稿"); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = s.Versions("a.md")
+	if items[0].Name != "定稿" {
+		t.Fatalf("name = %q", items[0].Name)
+	}
+	if err := s.SetName(items[0], ""); err != nil {
+		t.Fatal(err)
+	}
+	items, _ = s.Versions("a.md")
+	if items[0].Name != "" {
+		t.Fatalf("name after clear = %q", items[0].Name)
+	}
+}
