@@ -201,7 +201,7 @@ func (a *app) outgoingLinks() []outgoingLink {
 	var out []outgoingLink
 	seen := map[string]bool{}
 	if a.kind == library.DocxXML {
-		for _, dl := range docxml.DocLinks(text) {
+		for _, dl := range docxml.DocLinks(text, a.rel) {
 			key := dl.Title
 			if key == "" {
 				key = dl.Target

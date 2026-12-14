@@ -72,11 +72,11 @@ func TestDocLinksParsed(t *testing.T) {
 		`<doc-link href="c.md">C 页</doc-link>` +
 		`<cite type="user" href="u">用户</cite>` +
 		`<a href="https://example.com">普通链接</a>`
-	got := DocLinks(src)
+	got := DocLinks(src, "")
 	want := []DocLink{
-		{Target: "a/b.xml", Title: "B 页", ByID: false},
-		{Target: "id-123", Title: "ID 页", ByID: true},
-		{Target: "c.md", Title: "C 页", ByID: false},
+		{Target: "a/b.xml", Title: "B 页", Rel: "a/b.xml", ByID: false},
+		{Target: "id-123", Title: "ID 页", Rel: "", ByID: true},
+		{Target: "c.md", Title: "C 页", Rel: "c.md", ByID: false},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("DocLinks = %+v, want %+v", got, want)
