@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/eason/gedit/internal/importer"
 	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
@@ -199,7 +200,7 @@ func (a *app) runCommand(id string) {
 	case "open":
 		a.pickFolder()
 	case "import":
-		a.importFolder()
+		a.importSource(importer.SourceGeneric)
 	case "refresh":
 		a.reload(a.query)
 	case "save":

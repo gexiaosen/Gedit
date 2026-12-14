@@ -15,7 +15,6 @@ import (
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/prefs"
-	"github.com/eason/gedit/internal/props"
 	"github.com/eason/gedit/internal/safety"
 	"github.com/eason/gedit/internal/session"
 	"github.com/egoist/mygo"
@@ -202,6 +201,17 @@ type app struct {
 	srcTypeLine     int
 	srcTypeVersion  uint64
 	appearanceOpen  bool
+	// Document properties, the information popover and the active outline
+	// pane tab. The property panel edits the Markdown front matter line by
+	// line through the props setters; other front matter keys keep their order.
+	propsOpen    bool
+	propsTags    string
+	propsAliases string
+	propsIcon    string
+	propsCover   string
+	propsErr     string
+	infoOpen     bool
+	outlineTab   int
 }
 
 func newApp(root string) *app {
@@ -436,6 +446,10 @@ func (a *app) open(f library.File) {
 	a.frontmatter = ""
 	a.shown = ""
 	a.backlinks = nil
+	a.propsOpen = false
+	a.propsErr = ""
+	a.infoOpen = false
+	a.outlineTab = 0
 
 	a.revealPath(f.Rel)
 	a.rebuildRows()
@@ -1189,7 +1203,7 @@ func (a *app) canUndoFileOp() bool {
 }
 
 func (a *app) anyModalOpen() bool {
-	return a.renameOpen || a.deleteOpen || a.purgeOpen || a.versionsOpen || a.versionAsk
+	return a.renameOpen || a.deleteOpen || a.purgeOpen || a.versionsOpen || a.versionAsk || a.propsOpen
 }
 
 // focusHeader is the slim header focus mode keeps: the title and the exit
@@ -1220,9 +1234,7 @@ func (a *app) topbar(c *ui.Context) {
 		if a.err != "" {
 			ui.Text(c, a.err).FontSize(11.5).TextColor(t.Danger).MaxLines(2).MaxWidth(280)
 		}
-		if ui.Button(c, "导入").Clicked() {
-			a.importFolder()
-		}
+		a.importMenu(c)
 		if ui.Button(c, "打开文件夹").Clicked() {
 			a.pickFolder()
 		}
@@ -1259,32 +1271,6 @@ func (a *app) pickFolder() {
 	}
 	a.root = root
 	a.reload("")
-}
-
-// importFolder copies a folder of Markdown and DocxXML files into the
-// library, reporting how many were copied and how many were skipped.
-func (a *app) importFolder() {
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Title:       "导入 Markdown 文件夹",
-		Directory:   true,
-		DefaultPath: a.root,
-	})
-	if err != nil {
-		a.opErr = "导入失败：" + err.Error()
-		return
-	}
-	if len(paths) == 0 {
-		return
-	}
-	rep, err := export.ImportMarkdown(paths[0], a.root)
-	if err != nil {
-		a.opErr = "导入失败：" + err.Error()
-		return
-	}
-	if !a.rescan() {
-		return
-	}
-	a.status = fmt.Sprintf("导入 %d 篇，跳过 %d 项", len(rep.Files), len(rep.Skipped))
 }
 
 // exportHTML writes the current document to a standalone HTML file chosen in
@@ -1489,6 +1475,7 @@ func (a *app) readingPaneBody(c *ui.Context) {
 		}
 		switch a.kind {
 		case library.Markdown:
+			a.renderCover(c)
 			if a.editing {
 				a.markdownEditor(c)
 				return
@@ -2183,19 +2170,7 @@ func (a *app) documentHeader(c *ui.Context) {
 			}
 		}
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
-			title := a.title
-			if title == "" {
-				title = "Gedit"
-			}
-			ui.Text(c, title).FontSize(16).Bold().MaxLines(1)
-			if a.rel != "" {
-				ui.Text(c, a.rel).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
-			}
-			if a.kind == library.Markdown {
-				if tags := strings.Join(props.Parse(a.content).Tags, " · "); tags != "" {
-					ui.Text(c, tags).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
-				}
-			}
+			a.headerTitleAndTags(c)
 		})
 		if a.openPath == "" {
 			return
@@ -2223,19 +2198,8 @@ func (a *app) documentHeader(c *ui.Context) {
 			if ui.Button(c, "历史").Clicked() {
 				a.openVersions()
 			}
-			exportBtn := ui.Button(c, "导出")
-			exportBtn.PopoverMenuButton(func(m *ui.Menu) {
-				if m.Item("导出 HTML…").Chosen() {
-					a.exportHTML()
-				}
-				if m.Item("导出 PDF…").Chosen() {
-					a.exportPDF()
-				}
-				m.Separator()
-				if m.Item("打印…").Chosen() {
-					a.printDocument()
-				}
-			})
+			a.exportMenu(c)
+			a.infoButton(c)
 		}
 		if ui.Button(c, "专注").Clicked() {
 			a.focus = true

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -55,42 +56,118 @@ func Parse(src string) Props {
 // rest of the front matter and the body stay as they are. An empty list
 // removes the key; when nothing is left the front matter goes too.
 func SetTags(src string, tags []string) string {
+	return setList(src, "tags", "tag", tags)
+}
+
+// SetAliases returns src with its aliases replaced, preserving every other
+// front matter key and its original order.
+func SetAliases(src string, aliases []string) string {
+	return setList(src, "aliases", "alias", aliases)
+}
+
+// SetIcon returns src with its icon (an emoji or short glyph) replaced. An
+// empty value removes the key.
+func SetIcon(src, icon string) string {
+	return setScalar(src, "icon", icon)
+}
+
+// SetCover returns src with its cover image path replaced. An empty value
+// removes the key.
+func SetCover(src, cover string) string {
+	return setScalar(src, "cover", cover)
+}
+
+// setList replaces the front matter block list stored under canonical (and
+// its legacy spelling). Existing lines are kept in their original order;
+// only the target key's lines are touched, so unknown keys and YAML order
+// survive a write-back.
+func setList(src, canonical, legacy string, items []string) string {
 	front, body, ok := splitFront(src)
 	if !ok {
-		if len(tags) == 0 {
+		if len(items) == 0 {
 			return src
 		}
-		return "---\ntags: " + inlineList(tags) + "\n---\n" + src
+		return "---\n" + canonical + ": " + inlineList(items) + "\n---\n" + src
 	}
 	lines := strings.Split(front, "\n")
 	var kept []string
 	for i := 0; i < len(lines); i++ {
-		key, value, isKey := keyLine(lines[i])
+		key, _, isKey := keyLine(lines[i])
 		if !isKey {
 			kept = append(kept, lines[i])
 			continue
 		}
-		if key == "tags" || key == "tag" {
+		if key == canonical || key == legacy {
 			// Skip the block list the key may own.
 			for i+1 < len(lines) && blockItem(lines[i+1]) {
 				i++
 			}
-			if len(tags) > 0 {
-				kept = append(kept, "tags: "+inlineList(tags))
+			if len(items) > 0 {
+				kept = append(kept, canonical+": "+inlineList(items))
 			}
 			continue
 		}
-		_ = value
 		kept = append(kept, lines[i])
 	}
-	if len(tags) > 0 && !hasKey(kept, "tags", "tag") {
-		kept = append(kept, "tags: "+inlineList(tags))
+	if len(items) > 0 && !hasKey(kept, canonical, legacy) {
+		kept = append(kept, canonical+": "+inlineList(items))
 	}
 	kept = trimBlank(kept)
 	if len(kept) == 0 {
 		return body
 	}
 	return "---\n" + strings.Join(kept, "\n") + "\n---\n" + body
+}
+
+// setScalar replaces one scalar front matter key, keeping the other lines
+// byte-for-byte in place. An empty value removes the key.
+func setScalar(src, key, value string) string {
+	value = strings.TrimSpace(value)
+	front, body, ok := splitFront(src)
+	if !ok {
+		if value == "" {
+			return src
+		}
+		return "---\n" + key + ": " + quoteScalar(value) + "\n---\n" + src
+	}
+	lines := strings.Split(front, "\n")
+	var kept []string
+	found := false
+	for i := 0; i < len(lines); i++ {
+		k, _, isKey := keyLine(lines[i])
+		if !isKey {
+			kept = append(kept, lines[i])
+			continue
+		}
+		if k == key {
+			found = true
+			if value != "" {
+				kept = append(kept, key+": "+quoteScalar(value))
+			}
+			continue
+		}
+		kept = append(kept, lines[i])
+	}
+	if value != "" && !found {
+		kept = append(kept, key+": "+quoteScalar(value))
+	}
+	kept = trimBlank(kept)
+	if len(kept) == 0 {
+		return body
+	}
+	return "---\n" + strings.Join(kept, "\n") + "\n---\n" + body
+}
+
+// quoteScalar wraps a scalar in double quotes when its plain spelling could
+// be read as a YAML list, mapping value or comment.
+func quoteScalar(v string) string {
+	if v == "" {
+		return "\"\""
+	}
+	if strings.ContainsAny(v, ":#\"[]{}") || strings.Contains(v, " ") {
+		return "\"" + strings.ReplaceAll(v, "\"", "\\\"") + "\""
+	}
+	return v
 }
 
 // Templates lists the template documents of a library, by display name,
@@ -119,8 +196,8 @@ func Templates(root string) ([]string, error) {
 }
 
 // NewFromTemplate returns the body of a new document built from the named
-// template, with {{title}} and {{date}} filled in. A missing template gives
-// a plain heading so creating a document never fails.
+// template, with its placeholders filled in. A missing template gives a
+// plain heading so creating a document never fails.
 func NewFromTemplate(root, name, title string, now time.Time) (string, error) {
 	if title == "" {
 		title = "未命名"
@@ -136,12 +213,57 @@ func NewFromTemplate(root, name, title string, now time.Time) (string, error) {
 			src = string(data)
 		}
 	}
-	out := strings.ReplaceAll(src, "{{title}}", title)
-	out = strings.ReplaceAll(out, "{{date}}", now.Format("2006-01-02"))
+	out := RenderTemplate(src, title, now)
 	if !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}
 	return out, nil
+}
+
+// placeholderRe matches {{key}} and {{key:layout}} placeholders.
+var placeholderRe = regexp.MustCompile(`\{\{\s*([^}]+?)\s*\}\}`)
+
+// RenderTemplate fills the placeholders in a template: {{title}}, {{date}},
+// {{time}}, {{datetime}}, {{weekday}}, {{date:2006-01-02}} and the Chinese
+// aliases {{标题}}, {{日期}}, {{时间}}, {{星期}}. An unknown placeholder is
+// left verbatim, so a template can carry tokens Gedit does not know yet.
+func RenderTemplate(src, title string, now time.Time) string {
+	return placeholderRe.ReplaceAllStringFunc(src, func(match string) string {
+		inner := strings.TrimSuffix(strings.TrimPrefix(match, "{{"), "}}")
+		val, ok := placeholderValue(strings.TrimSpace(inner), title, now)
+		if !ok {
+			return match
+		}
+		return val
+	})
+}
+
+func placeholderValue(key, title string, now time.Time) (string, bool) {
+	layout := ""
+	if i := strings.Index(key, ":"); i >= 0 {
+		layout = strings.TrimSpace(key[i+1:])
+		key = strings.TrimSpace(key[:i])
+	}
+	switch key {
+	case "title", "标题":
+		return title, true
+	case "date", "日期":
+		if layout != "" {
+			return now.Format(layout), true
+		}
+		return now.Format("2006-01-02"), true
+	case "time", "时间":
+		return now.Format("15:04:05"), true
+	case "datetime":
+		return now.Format("2006-01-02 15:04:05"), true
+	case "weekday", "星期":
+		return chineseWeekday(now), true
+	}
+	return "", false
+}
+
+func chineseWeekday(now time.Time) string {
+	return []string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}[int(now.Weekday())]
 }
 
 // splitFront cuts the front matter block of src from its body. The block

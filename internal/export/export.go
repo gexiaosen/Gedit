@@ -111,6 +111,92 @@ func ExportHTML(root, rel, out string) error {
 	return os.WriteFile(out, []byte(html), 0o644)
 }
 
+// ExportMarkdown converts one document to Markdown and writes it to out. A
+// .md file keeps its front matter verbatim and normalizes only the body's
+// line endings and blank lines; a .xml file goes through docxml.ToMarkdown.
+// The parent directory of out is created if needed.
+func ExportMarkdown(root, rel, out string) error {
+	data, err := os.ReadFile(filepath.Join(root, rel))
+	if err != nil {
+		return err
+	}
+	var md string
+	switch strings.ToLower(filepath.Ext(rel)) {
+	case ".md", ".markdown":
+		md = NormalizeMarkdown(string(data))
+	case ".xml":
+		view, err := docxml.ToMarkdown(string(data))
+		if err != nil {
+			return err
+		}
+		var b strings.Builder
+		if view.Title != "" {
+			b.WriteString("# " + view.Title + "\n\n")
+		}
+		b.WriteString(strings.TrimSpace(view.Markdown))
+		md = b.String()
+		if !strings.HasSuffix(md, "\n") {
+			md += "\n"
+		}
+	default:
+		return fmt.Errorf("export: unsupported extension %q", filepath.Ext(rel))
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(out, []byte(md), 0o644)
+}
+
+// NormalizeMarkdown keeps the front matter block verbatim and tidies the
+// body: LF line endings, no trailing spaces, at most one blank line between
+// blocks, one final newline. A document without front matter is normalized
+// the same way.
+func NormalizeMarkdown(src string) string {
+	front, body, ok := splitFrontRaw(src)
+	body = strings.ReplaceAll(body, "\r\n", "\n")
+	lines := strings.Split(body, "\n")
+	var kept []string
+	blanks := 0
+	for _, l := range lines {
+		l = strings.TrimRight(l, " \t")
+		if strings.TrimSpace(l) == "" {
+			blanks++
+			if blanks <= 1 {
+				kept = append(kept, "")
+			}
+			continue
+		}
+		blanks = 0
+		kept = append(kept, l)
+	}
+	for len(kept) > 0 && kept[0] == "" {
+		kept = kept[1:]
+	}
+	body = strings.Join(kept, "\n")
+	if body != "" && !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	if !ok {
+		return body
+	}
+	return "---\n" + front + "\n---\n" + body
+}
+
+// splitFrontRaw cuts the leading front matter block from src, returning the
+// block's raw lines (without the --- fences) and the body.
+func splitFrontRaw(src string) (front, body string, ok bool) {
+	s := strings.ReplaceAll(src, "\r\n", "\n")
+	if !strings.HasPrefix(s, "---\n") {
+		return "", s, false
+	}
+	rest := s[len("---\n"):]
+	i := strings.Index(rest, "\n---")
+	if i < 0 {
+		return "", s, false
+	}
+	return rest[:i], rest[i+len("\n---"):], true
+}
+
 // ImportReport describes what ImportMarkdown copied and what it left behind.
 // Files are destination-relative final paths; Skipped are source-relative
 // paths that were not copied.
@@ -249,36 +335,4 @@ func headingTitle(md string) string {
 		return t
 	}
 	return ""
-}
-
-// ExportMarkdown writes a normalized Markdown copy of one document to out.
-// A .md file keeps its body with CRLF normalized to LF; a .xml file goes
-// through docxml.ToMarkdown first. The parent directory of out is created if
-// needed, and the destination is never a sibling rename of the source file.
-func ExportMarkdown(root, rel, out string) error {
-	src := filepath.Join(root, rel)
-	data, err := os.ReadFile(src)
-	if err != nil {
-		return err
-	}
-	var md string
-	switch strings.ToLower(filepath.Ext(rel)) {
-	case ".md", ".markdown":
-		md = strings.ReplaceAll(string(data), "\r\n", "\n")
-	case ".xml":
-		view, err := docxml.ToMarkdown(string(data))
-		if err != nil {
-			return err
-		}
-		md = view.Markdown
-	default:
-		return fmt.Errorf("export: unsupported extension %q", filepath.Ext(rel))
-	}
-	if !strings.HasSuffix(md, "\n") {
-		md += "\n"
-	}
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(out, []byte(md), 0o644)
 }

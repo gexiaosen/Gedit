@@ -110,6 +110,98 @@ func TestMarkdownToHTMLEscape(t *testing.T) {
 	}
 }
 
+func TestExportMarkdownKeepsFrontMatterAndNormalizesBody(t *testing.T) {
+	root := t.TempDir()
+	src := "---\ntitle: 我的文档\ntags: [a]\ndraft: true\n---\n# 标题\n\n\n正文  \n\n\n第二段\n"
+	rel := "note.md"
+	if err := os.WriteFile(filepath.Join(root, rel), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out", "note.md")
+	if err := ExportMarkdown(root, rel, out); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(got)
+	for _, want := range []string{"title: 我的文档", "tags: [a]", "draft: true", "# 标题"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("missing %q in:\n%s", want, s)
+		}
+	}
+	if strings.Contains(s, "正文  ") {
+		t.Fatalf("trailing space kept:\n%s", s)
+	}
+	if strings.Contains(s, "\n\n\n") {
+		t.Fatalf("blank lines not collapsed:\n%s", s)
+	}
+	if again := NormalizeMarkdown(s); again != s {
+		t.Fatalf("normalize not idempotent:\n%q\n%q", s, again)
+	}
+}
+
+func TestExportMarkdownXMLPreservesUnknownBlock(t *testing.T) {
+	root := t.TempDir()
+	src := "<title>页</title>\n<p>正文</p>\n<aside>未支持的内容</aside>\n"
+	rel := "page.xml"
+	if err := os.WriteFile(filepath.Join(root, rel), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out", "page.md")
+	if err := ExportMarkdown(root, rel, out); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(out)
+	s := string(got)
+	for _, want := range []string{"# 页", "正文", "gedit:unsupported", "<aside>未支持的内容</aside>"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("missing %q in:\n%s", want, s)
+		}
+	}
+}
+
+func TestNormalizeMarkdownNoFrontMatter(t *testing.T) {
+	got := NormalizeMarkdown("  \n# A\n\n\nB  \n")
+	if want := "# A\n\nB\n"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestExportMarkdownRoundTripKeepsFrontMatterAndLinks(t *testing.T) {
+	root := t.TempDir()
+	src := "---\ntitle: 我的文档\ntags: [工作, 日记]\naliases: [别名]\nicon: 🌿\ncover: .assets/cover.png\nupdated: 2026-01-01\n---\n# 标题\n\n正文引用 [[另一篇]] 与 [[缺失页面#章节]]。\n"
+	rel := "note.md"
+	if err := os.WriteFile(filepath.Join(root, rel), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "note.md")
+	if err := ExportMarkdown(root, rel, out); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(got)
+	for _, want := range []string{
+		"title: 我的文档", "tags: [工作, 日记]", "aliases: [别名]",
+		"icon: 🌿", "cover: .assets/cover.png", "updated: 2026-01-01",
+		"[[另一篇]]", "[[缺失页面#章节]]", "# 标题",
+	} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("missing %q after round trip:\n%s", want, s)
+		}
+	}
+	// Normalization must be idempotent, so importing the exported file again
+	// cannot drop or reorder the front matter.
+	again := NormalizeMarkdown(s)
+	if again != s {
+		t.Fatalf("re-export changed the document:\n--- first ---\n%s\n--- again ---\n%s", s, again)
+	}
+}
+
 func TestImportMarkdown(t *testing.T) {
 	src := t.TempDir()
 	dst := t.TempDir()
