@@ -7,10 +7,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eason/gedit/internal/docxml"
+	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
-	"github.com/eason/gedit/internal/library"
 )
 
 // loadRichImages gives the attachments parsed from Markdown an Image, so
@@ -25,6 +26,17 @@ func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
 	for _, r := range text.Runs(0, text.Len()) {
 		at := r.Attributes.Attachment
 		if at == nil || at.Image != nil || at.URL == "" {
+			continue
+		}
+		if meta := docxml.AttachmentMeta(at); meta != nil && meta.Kind == "source" {
+			label := at.Name
+			if abs, ok := a.localImagePath(docPath, at.URL); ok {
+				if st, err := os.Stat(abs); err == nil {
+					label = fmt.Sprintf("%s · %s", at.Name, sizeText(st.Size()))
+				}
+			}
+			sourceChip(at, label)
+			changed = true
 			continue
 		}
 		path, ok := a.localImagePath(docPath, at.URL)
@@ -158,6 +170,12 @@ func (a *app) dropFiles(paths []string) {
 }
 
 func (a *app) dropFilesUI(paths []string) {
+	if a.kind == library.DocxXML && a.xmlEditing && a.xmlStructured {
+		for _, path := range paths {
+			a.insertDocxAttachment(path)
+		}
+		return
+	}
 	if a.kind != library.Markdown || !a.editing {
 		a.status = "切到 Markdown 编辑后再拖入图片"
 		return

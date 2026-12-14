@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/search"
+	"github.com/egoist/mygo/ui"
 )
 
 // searchDoc caches the searchable text of a file until its size or

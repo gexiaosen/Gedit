@@ -11,17 +11,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
-	"github.com/egoist/mygo/ui/markdown"
-	"github.com/egoist/mygo/ui/richtext"
 	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/props"
 	"github.com/eason/gedit/internal/safety"
 	"github.com/eason/gedit/internal/session"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/richtext"
 )
 
 // app is the state of the window: the library, the chosen file, and the
@@ -128,6 +128,7 @@ type app struct {
 	xmlTitleXML   string
 	xmlPropsXML   string
 	xmlPreLangs   []string
+	xmlExtras     []docxml.Extra
 	focusRich     bool
 
 	imageCache map[string]ui.ImageSource
@@ -390,6 +391,7 @@ func (a *app) open(f library.File) {
 	a.xmlTitleXML = ""
 	a.xmlPropsXML = ""
 	a.xmlPreLangs = nil
+	a.xmlExtras = nil
 	a.dirty = false
 	a.saveErr = ""
 	a.savedAt = time.Time{}
@@ -609,12 +611,13 @@ func (a *app) buildRichXML(src string) bool {
 	a.xmlTitleXML = rich.TitleXML
 	a.xmlPropsXML = rich.PropertiesXML
 	a.xmlPreLangs = rich.PreLangs
+	a.xmlExtras = rich.Extras
 	return true
 }
 
 func (a *app) xmlCurrentText() (string, error) {
 	if a.xmlEditing && a.xmlStructured && a.xmlRich != nil {
-		text, err := docxml.FromRichText(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs)
+		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, nil, a.xmlExtras)
 		if err != nil {
 			return "", err
 		}
@@ -1577,6 +1580,7 @@ func (a *app) docxRichEditor(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).Children(func() {
 		a.findBar(c)
+		a.richBlockBar(c)
 		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
 			ui.Row(c).Padding(8, 10).Radius(6).Background(ui.Hex("#f7f7f7")).Children(func() {
 				ui.Text(c, "结构化编辑：标题、段落、列表、待办、引用、代码；表格、图片等复杂块请切回源码").FontSize(11.5).TextColor(t.TextMuted)

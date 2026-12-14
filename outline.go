@@ -4,9 +4,9 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
-	"github.com/eason/gedit/internal/library"
 )
 
 // outlineItem is one heading in the document. Para is its paragraph index

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/eason/gedit/internal/safety"
+	"github.com/egoist/mygo/ui"
 )
 
 // trashMeta is the side information for an item in .trash: what it was

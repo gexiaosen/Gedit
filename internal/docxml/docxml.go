@@ -18,11 +18,12 @@ type View struct {
 }
 
 type node struct {
-	Name     string
-	Attrs    map[string]string
-	Text     string
-	Items    []item
-	Children []*node
+	Name      string
+	Attrs     map[string]string
+	AttrOrder []string
+	Text      string
+	Items     []item
+	Children  []*node
 	// Start and End are the byte span of the element in the source, so a
 	// block the structured editor keeps as source can be copied back verbatim.
 	Start int64
@@ -56,6 +57,7 @@ func Parse(src string) (*node, error) {
 			n := &node{Name: t.Name.Local, Attrs: map[string]string{}, Start: off}
 			for _, a := range t.Attr {
 				n.Attrs[a.Name.Local] = a.Value
+				n.AttrOrder = append(n.AttrOrder, a.Name.Local)
 			}
 			parent := stack[len(stack)-1]
 			parent.Children = append(parent.Children, n)
@@ -154,6 +156,16 @@ func renderBlocks(nodes []*node, out *strings.Builder) {
 			}
 		case "img":
 			writeImage(n, out)
+		case "source":
+			name := n.Attrs["name"]
+			if name == "" {
+				name = n.Attrs["path"]
+			}
+			if name != "" {
+				fmt.Fprintf(out, "📎 %s\n\n", escape(name))
+			}
+		case "figure":
+			renderBlocks(n.Children, out)
 		case "table":
 			renderTable(n, out)
 		case "grid", "column", "document", "doc", "fragment":
@@ -427,7 +439,7 @@ func inlineNode(n *node, b *strings.Builder) {
 func isBlock(name string) bool {
 	switch name {
 	case "p", "ul", "ol", "li", "checkbox", "blockquote", "pre", "hr", "callout",
-		"img", "table", "grid", "column", "whiteboard", "datatable", "sheet", "bookmark",
+		"img", "source", "figure", "table", "grid", "column", "whiteboard", "datatable", "sheet", "bookmark",
 		"h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "comments", "properties", "title":
 		return true
 	default:
