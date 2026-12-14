@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/eason/gedit/internal/library"
@@ -89,6 +90,27 @@ func main() {
 			a.xmlSource = false
 			a.focusRich = a.xmlStructured
 		}
+	}
+	if os.Getenv("GEDIT_COMMENTS") == "1" {
+		a.commentOpen = true
+	}
+	if v := os.Getenv("GEDIT_COMMENT_FILTER"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			a.commentFilter = n
+		}
+	}
+	if text := os.Getenv("GEDIT_ADD_COMMENT"); text != "" {
+		a.commentWhole = true
+		a.commentNewText = text
+		a.submitNewComment()
+	}
+	if text := os.Getenv("GEDIT_ADD_REPLY"); text != "" && len(a.commentThreads) > 0 {
+		id := a.commentThreads[0].ID
+		*a.replyDraft(id) = text
+		a.submitReply(id)
+	}
+	if os.Getenv("GEDIT_SOLVE") == "1" && len(a.commentThreads) > 0 {
+		a.toggleSolve(a.commentThreads[0])
 	}
 	mygo.App.WhenReady(func() {
 		a.win = mygo.NewWindow(mygo.WindowOptions{
