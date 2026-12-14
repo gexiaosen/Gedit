@@ -128,8 +128,8 @@ func TestCatUnknownAndUnsupported(t *testing.T) {
 	root := seededLibrary(t)
 
 	code, out, err := runCLI(t, root, "cat", "missing.md")
-	if code != 2 {
-		t.Fatalf("cat 未知路径退出码 = %d, 期望 2", code)
+	if code != 1 {
+		t.Fatalf("cat 未知路径退出码 = %d, 期望 1", code)
 	}
 	if out != "" {
 		t.Errorf("未知路径结果不应到 stdout: %q", out)
@@ -139,8 +139,8 @@ func TestCatUnknownAndUnsupported(t *testing.T) {
 	}
 
 	code, _, err = runCLI(t, root, "cat", "sketch.excalidraw")
-	if code != 2 {
-		t.Fatalf("cat 不支持类型退出码 = %d, 期望 2, stderr: %s", code, err)
+	if code != 1 {
+		t.Fatalf("cat 不支持类型退出码 = %d, 期望 1, stderr: %s", code, err)
 	}
 }
 
@@ -162,10 +162,10 @@ func TestNew(t *testing.T) {
 		t.Errorf("新文档内容 = %q, 期望 %q", string(b), "# demo\n")
 	}
 
-	// 已存在 → 退出 2。
+	// 已存在 → 退出 1。
 	code, _, err = runCLI(t, root, "new", "notes/demo.md")
-	if code != 2 {
-		t.Fatalf("重复 new 退出码 = %d, 期望 2, stderr: %s", code, err)
+	if code != 1 {
+		t.Fatalf("重复 new 退出码 = %d, 期望 1, stderr: %s", code, err)
 	}
 
 	// --title 覆盖默认标题。
@@ -178,10 +178,10 @@ func TestNew(t *testing.T) {
 		t.Errorf("--title 内容 = %q", string(b))
 	}
 
-	// 路径穿越 → 用法错误退出 1。
+	// 路径穿越 → 用法错误退出 2。
 	code, _, err = runCLI(t, root, "new", "../escape.md")
-	if code != 1 {
-		t.Fatalf("穿越路径退出码 = %d, 期望 1, stderr: %s", code, err)
+	if code != 2 {
+		t.Fatalf("穿越路径退出码 = %d, 期望 2, stderr: %s", code, err)
 	}
 }
 
@@ -245,10 +245,10 @@ func TestSearchRegex(t *testing.T) {
 }
 
 func TestHelpAndUsage(t *testing.T) {
-	// 根命令无参数 → 帮助并退出 1。
+	// 根命令无参数 → 帮助并退出 2。
 	code, out, err := runCLI(t, t.TempDir())
-	if code != 1 {
-		t.Fatalf("无参数退出码 = %d, 期望 1", code)
+	if code != 2 {
+		t.Fatalf("无参数退出码 = %d, 期望 2", code)
 	}
 	if !strings.Contains(err, "用法") {
 		t.Errorf("帮助应输出到 stderr:\n%s", err)
@@ -259,12 +259,12 @@ func TestHelpAndUsage(t *testing.T) {
 		t.Fatalf("-h 退出码 = %d, 输出 = %q", code, out)
 	}
 
-	// 未知命令 / 未知选项 → 退出 1。
-	if code, _, _ = runCLI(t, t.TempDir(), "bogus"); code != 1 {
-		t.Errorf("未知命令退出码 = %d, 期望 1", code)
+	// 未知命令 / 未知选项 → 退出 2。
+	if code, _, _ = runCLI(t, t.TempDir(), "bogus"); code != 2 {
+		t.Errorf("未知命令退出码 = %d, 期望 2", code)
 	}
-	if code, _, _ = runCLI(t, t.TempDir(), "ls", "--bogus"); code != 1 {
-		t.Errorf("未知选项退出码 = %d, 期望 1", code)
+	if code, _, _ = runCLI(t, t.TempDir(), "ls", "--bogus"); code != 2 {
+		t.Errorf("未知选项退出码 = %d, 期望 2", code)
 	}
 	if code, _, _ = runCLI(t, t.TempDir(), "search", "x", "--pinyin"); code != 0 {
 		t.Errorf("--pinyin 退出码 = %d, 期望 0", code)

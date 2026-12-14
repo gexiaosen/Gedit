@@ -491,3 +491,22 @@ func PlainTitle(n *node) string {
 		return r
 	}, s)
 }
+
+// PlainText returns the concatenated character data of src with whitespace
+// collapsed, dropping element tags and attributes. It is the readable text
+// used for matching and backlink context, not a block-level rendering.
+func PlainText(src string) string {
+	dec := xml.NewDecoder(strings.NewReader(src))
+	var b strings.Builder
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			break
+		}
+		if cd, ok := tok.(xml.CharData); ok {
+			b.Write(cd)
+			b.WriteByte(' ')
+		}
+	}
+	return strings.Join(strings.Fields(strings.ReplaceAll(b.String(), "\r", " ")), " ")
+}

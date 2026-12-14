@@ -8,11 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/props"
 	"github.com/eason/gedit/internal/safety"
+	trashpkg "github.com/eason/gedit/internal/trash"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 )
 
 // rescan reads the library again without changing the open page. File
@@ -356,33 +357,14 @@ func (a *app) applyDelete() {
 }
 
 // sendToTrash moves path into the library's .trash, records its original
-// location in the index, and returns the trash path and any index save
-// error. The item is never permanently deleted here.
+// location, and returns the trash path and any error. The item is never
+// permanently deleted here; the index rules live in internal/trash.
 func (a *app) sendToTrash(path string, dir bool) (string, error, error) {
-	trash := filepath.Join(a.root, ".trash")
-	if err := os.MkdirAll(trash, 0o755); err != nil {
+	e, err := trashpkg.MoveToTrash(a.root, path, dir)
+	if err != nil {
 		return "", nil, err
 	}
-	name := time.Now().Format("20060102-150405-") + filepath.Base(path)
-	dest := filepath.Join(trash, name)
-	for i := 2; ; i++ {
-		if _, err := os.Lstat(dest); errors.Is(err, os.ErrNotExist) {
-			break
-		}
-		dest = filepath.Join(trash, fmt.Sprintf("%s-%d", name, i))
-	}
-	if err := os.Rename(path, dest); err != nil {
-		return "", nil, err
-	}
-	meta := trashMeta{
-		TrashName: filepath.Base(dest),
-		Name:      filepath.Base(path),
-		Original:  relToRoot(a.root, path),
-		Dir:       dir,
-		DeletedAt: time.Now(),
-	}
-	metaErr := saveTrashMeta(a.root, meta)
-	return dest, metaErr, nil
+	return filepath.Join(a.root, ".trash", e.TrashName), nil, nil
 }
 
 func (a *app) clearOpen() {

@@ -11,17 +11,17 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
-	"github.com/egoist/mygo/ui/markdown"
-	"github.com/egoist/mygo/ui/richtext"
 	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/export"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/props"
 	"github.com/eason/gedit/internal/safety"
 	"github.com/eason/gedit/internal/session"
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/richtext"
 )
 
 // app is the state of the window: the library, the chosen file, and the
@@ -1033,33 +1033,7 @@ func (a *app) versionsModal(c *ui.Context) {
 // writeFileAtomic writes beside the file and renames it into place, so a
 // crash leaves either the old page or the new one, never half of either.
 func writeFileAtomic(path, text string) error {
-	info, err := os.Stat(path)
-	mode := os.FileMode(0o644)
-	if err == nil {
-		mode = info.Mode().Perm()
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer os.Remove(name)
-	if _, err := tmp.WriteString(text); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
+	return safety.WriteFileAtomic(path, []byte(text))
 }
 
 func sizeText(n int64) string {

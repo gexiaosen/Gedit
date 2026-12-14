@@ -1,16 +1,15 @@
 package main
 
 import (
-	"encoding/xml"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/eason/gedit/internal/docxml"
 	"github.com/eason/gedit/internal/library"
 	"github.com/eason/gedit/internal/search"
+	"github.com/egoist/mygo/ui"
 )
 
 // searchDoc caches the searchable text of a file until its size or
@@ -55,7 +54,7 @@ func (a *app) searchText(f library.File) string {
 		body, _ := splitFrontmatter(text)
 		text = body
 	} else if f.Kind == library.DocxXML {
-		text = xmlPlainText(text)
+		text = docxml.PlainText(text)
 	}
 	if a.searchDocs == nil {
 		a.searchDocs = map[string]searchDoc{}
@@ -73,61 +72,6 @@ func (a *app) searchIndex(f library.File) *search.Index {
 		return d.Index
 	}
 	return search.NewIndex(text)
-}
-
-func xmlPlainText(src string) string {
-	dec := xml.NewDecoder(strings.NewReader(src))
-	var b strings.Builder
-	for {
-		tok, err := dec.Token()
-		if err != nil {
-			break
-		}
-		if cd, ok := tok.(xml.CharData); ok {
-			b.Write(cd)
-			b.WriteByte(' ')
-		}
-	}
-	return collapseSpace(b.String())
-}
-
-func collapseSpace(s string) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\r", " ")), " ")
-}
-
-// snippet finds the first token in text and returns a short readable
-// excerpt around it, cut on rune boundaries.
-func snippet(text, token string) string {
-	text = collapseSpace(text)
-	if text == "" {
-		return ""
-	}
-	runes := []rune(text)
-	lower := strings.ToLower(string(runes))
-	byteAt := strings.Index(lower, strings.ToLower(token))
-	if byteAt < 0 {
-		if len(runes) > 96 {
-			return string(runes[:96]) + "…"
-		}
-		return text
-	}
-	at := utf8.RuneCountInString(lower[:byteAt])
-	start := at - 36
-	if start < 0 {
-		start = 0
-	}
-	end := at + 64
-	if end > len(runes) {
-		end = len(runes)
-	}
-	out := string(runes[start:end])
-	if start > 0 {
-		out = "…" + out
-	}
-	if end < len(runes) {
-		out += "…"
-	}
-	return out
 }
 
 func (a *app) searchLibrary(query string) []searchHit {

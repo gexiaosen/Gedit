@@ -239,3 +239,35 @@ func headingTitle(md string) string {
 	}
 	return ""
 }
+
+// ExportMarkdown writes a normalized Markdown copy of one document to out.
+// A .md file keeps its body with CRLF normalized to LF; a .xml file goes
+// through docxml.ToMarkdown first. The parent directory of out is created if
+// needed, and the destination is never a sibling rename of the source file.
+func ExportMarkdown(root, rel, out string) error {
+	src := filepath.Join(root, rel)
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	var md string
+	switch strings.ToLower(filepath.Ext(rel)) {
+	case ".md", ".markdown":
+		md = strings.ReplaceAll(string(data), "\r\n", "\n")
+	case ".xml":
+		view, err := docxml.ToMarkdown(string(data))
+		if err != nil {
+			return err
+		}
+		md = view.Markdown
+	default:
+		return fmt.Errorf("export: unsupported extension %q", filepath.Ext(rel))
+	}
+	if !strings.HasSuffix(md, "\n") {
+		md += "\n"
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(out, []byte(md), 0o644)
+}

@@ -1,12 +1,13 @@
 package main
 
 import (
-	"regexp"
 	"strings"
 
+	"github.com/eason/gedit/internal/library"
+	linkspkg "github.com/eason/gedit/internal/links"
+	outlinepkg "github.com/eason/gedit/internal/outline"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
-	"github.com/eason/gedit/internal/library"
 )
 
 // outlineItem is one heading in the document. Para is its paragraph index
@@ -24,68 +25,18 @@ type backlink struct {
 	Context string
 }
 
-func headingText(s string) string {
-	s = strings.TrimSpace(s)
-	s = strings.TrimRight(s, "#")
-	s = strings.TrimSpace(s)
-	r := strings.NewReplacer("**", "", "__", "", "`", "", "*", "", "_", "", "~~", "")
-	return r.Replace(s)
-}
-
 func markdownOutlineText(src string) []outlineItem {
-	body, front := splitFrontmatter(src)
-	base := 0
-	if front != "" {
-		base = strings.Count(front, "\n")
-	}
 	var out []outlineItem
-	inFence := false
-	for line, raw := range strings.Split(body, "\n") {
-		trimmed := strings.TrimSpace(raw)
-		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
-			inFence = !inFence
-			continue
-		}
-		if inFence {
-			continue
-		}
-		if len(raw)-len(strings.TrimLeft(raw, " ")) >= 4 {
-			continue
-		}
-		n := 0
-		for n < len(trimmed) && trimmed[n] == '#' {
-			n++
-		}
-		if n == 0 || n > 6 || n == len(trimmed) {
-			continue
-		}
-		if trimmed[n] != ' ' && trimmed[n] != '\t' {
-			continue
-		}
-		text := headingText(trimmed[n:])
-		if text == "" {
-			continue
-		}
-		out = append(out, outlineItem{Level: n, Text: text, Line: line + base, Para: -1})
+	for _, it := range outlinepkg.Markdown(src) {
+		out = append(out, outlineItem{Level: it.Level, Text: it.Text, Line: it.Line, Para: -1})
 	}
 	return out
 }
 
-var xmlHeadingRe = regexp.MustCompile(`<h([1-6])[^>]*>(.*?)</h[1-6]>`)
-
 func xmlOutlineText(src string) []outlineItem {
 	var out []outlineItem
-	for _, m := range xmlHeadingRe.FindAllStringSubmatchIndex(src, -1) {
-		if len(m) < 6 {
-			continue
-		}
-		level := int(src[m[2]] - '0')
-		text := headingText(xmlPlainText(src[m[4]:m[5]]))
-		if text == "" {
-			continue
-		}
-		line := strings.Count(src[:m[0]], "\n")
-		out = append(out, outlineItem{Level: level, Text: text, Line: line})
+	for _, it := range outlinepkg.DocxXML(src) {
+		out = append(out, outlineItem{Level: it.Level, Text: it.Text, Line: it.Line})
 	}
 	return out
 }
@@ -95,7 +46,7 @@ func paragraphText(p richtext.Paragraph) string {
 	for _, r := range p.Runs {
 		b.WriteString(r.Text)
 	}
-	return headingText(b.String())
+	return outlinepkg.HeadingText(b.String())
 }
 
 func richOutline(doc *richtext.Document, lines []outlineItem) []outlineItem {
@@ -171,7 +122,6 @@ func (a *app) jumpToOutline(it outlineItem) {
 			a.shown = a.content
 			if a.mdEditor != nil {
 				a.mdEditor.Buffer.Reset(a.content)
-				a.mdSeen = a.mdEditor.Buffer.Version()
 				a.mdEditor.ReadOnly = true
 			}
 		}
@@ -200,58 +150,16 @@ func (a *app) jumpToOutline(it outlineItem) {
 	}
 }
 
-var wikiLinkRe = regexp.MustCompile(`\[\[([^\[\]]{1,180})\]\]`)
-
-func linkMatches(target string, cur library.File) bool {
-	t := strings.TrimSpace(target)
-	if i := strings.IndexByte(t, '|'); i >= 0 {
-		t = t[:i]
-	}
-	if i := strings.IndexByte(t, '#'); i >= 0 {
-		t = t[:i]
-	}
-	t = strings.TrimSpace(t)
-	if t == "" {
-		return false
-	}
-	t = strings.ToLower(t)
-	t = strings.TrimSuffix(t, ".md")
-	t = strings.TrimSuffix(t, ".markdown")
-	title := strings.ToLower(cur.Title)
-	rel := strings.ToLower(strings.TrimSuffix(cur.Rel, cur.Ext))
-	name := strings.ToLower(strings.TrimSuffix(cur.Name, cur.Ext))
-	return t == title || t == rel || t == name
-}
-
 func (a *app) findBacklinks(cur library.File) []backlink {
-	var out []backlink
-	for _, f := range a.lib.Files {
-		if f.Path == cur.Path || f.Kind == library.Unsupported {
-			continue
-		}
-		text := a.searchText(f)
-		for _, m := range wikiLinkRe.FindAllStringSubmatchIndex(text, -1) {
-			if len(m) < 4 || !linkMatches(text[m[2]:m[3]], cur) {
-				continue
-			}
-			raw := text[m[0]:m[1]]
-			out = append(out, backlink{File: f, Context: snippet(text, raw)})
-			break
-		}
+	got := linkspkg.Incoming(cur, a.lib.Files, a.searchText)
+	out := make([]backlink, 0, len(got))
+	for _, b := range got {
+		out = append(out, backlink{File: b.File, Context: b.Context})
 	}
-	sortBacklinks(out)
 	if len(out) > 20 {
 		out = out[:20]
 	}
 	return out
-}
-
-func sortBacklinks(b []backlink) {
-	for i := 1; i < len(b); i++ {
-		for j := i; j > 0 && strings.ToLower(b[j].File.Rel) < strings.ToLower(b[j-1].File.Rel); j-- {
-			b[j], b[j-1] = b[j-1], b[j]
-		}
-	}
 }
 
 func cleanContext(s string) string {

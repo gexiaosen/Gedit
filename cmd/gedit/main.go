@@ -1,7 +1,9 @@
-// Gedit CLI v1: a command-line front end for a Gedit document library.
+// Gedit CLI v2: a scriptable command-line front end for a Gedit document
+// library. It only reads and writes through the internal packages; it does
+// not import the MyGo UI packages.
 //
-// It only reads internal/library and internal/docxml; it does not import
-// the MyGo UI packages and does not depend on internal/search.
+// Every command supports --json for machine-readable output, and the whole
+// CLI honors --library/-L (or GEDIT_LIBRARY) to choose the library root.
 package main
 
 import (
@@ -17,65 +19,88 @@ func main() {
 }
 
 // run parses argv, dispatches to one command and returns the process exit
-// code: 0 success, 1 usage error or unsupported option, 2 document not
-// found or already exists.
+// code: 0 success, 1 business failure, 2 usage error.
 func run(argv []string, stdout, stderr io.Writer) int {
-	lib, args, code := extractLibrary(argv, stderr)
+	lib, asJSON, rest, code := extractGlobals(argv, stderr)
 	if code != 0 {
 		return code
 	}
 	if lib == "" {
 		lib = defaultLibrary()
 	}
+	c := &cli{root: lib, json: asJSON, stdout: stdout, stderr: stderr}
 
-	if len(args) == 0 {
+	if len(rest) == 0 {
 		printHelp(stderr)
-		return 1
+		return exitUsage
 	}
 
-	cmd, rest := args[0], args[1:]
+	cmd, args := rest[0], rest[1:]
 	switch cmd {
 	case "-h", "--help", "help":
 		printHelp(stdout)
-		return 0
+		return exitOK
 	case "ls":
-		return cmdLs(lib, rest, stdout, stderr)
+		return c.cmdLs(args)
 	case "cat":
-		return cmdCat(lib, rest, stdout, stderr)
+		return c.cmdCat(args)
 	case "new":
-		return cmdNew(lib, rest, stdout, stderr)
+		return c.cmdNew(args)
 	case "search":
-		return cmdSearch(lib, rest, stdout, stderr)
+		return c.cmdSearch(args)
+	case "outline":
+		return c.cmdOutline(args)
+	case "backlinks":
+		return c.cmdBacklinks(args)
+	case "tags":
+		return c.cmdTags(args)
+	case "props":
+		return c.cmdProps(args)
+	case "mv":
+		return c.cmdMv(args)
+	case "rm":
+		return c.cmdRm(args)
+	case "trash":
+		return c.cmdTrash(args)
+	case "export":
+		return c.cmdExport(args)
+	case "version":
+		return c.cmdVersion(args)
+	case "open":
+		return c.cmdOpen(args)
 	default:
 		fmt.Fprintf(stderr, "未知命令: %s\n\n", cmd)
 		printHelp(stderr)
-		return 1
+		return exitUsage
 	}
 }
 
-// extractLibrary pulls the global --library flag out of argv. The flag
-// may appear before or after the subcommand. GEDIT_LIBRARY is the
-// environment fallback.
-func extractLibrary(argv []string, stderr io.Writer) (string, []string, int) {
-	lib := os.Getenv("GEDIT_LIBRARY")
-	var rest []string
+// extractGlobals pulls the global flags out of argv. The flags may appear
+// before or after the subcommand, like common CLIs. --library/-L names the
+// library directory; GEDIT_LIBRARY is the environment fallback; --json
+// switches every command to machine-readable output.
+func extractGlobals(argv []string, stderr io.Writer) (lib string, asJSON bool, rest []string, code int) {
+	lib = os.Getenv("GEDIT_LIBRARY")
+	code = exitOK
 	for i := 0; i < len(argv); i++ {
 		a := argv[i]
 		switch {
-		case a == "--library":
+		case a == "--library" || a == "-L":
 			if i+1 >= len(argv) {
 				fmt.Fprintln(stderr, "错误: --library 缺少目录参数")
-				return "", nil, 1
+				return "", false, nil, exitUsage
 			}
 			lib = argv[i+1]
 			i++
 		case strings.HasPrefix(a, "--library="):
 			lib = strings.TrimPrefix(a, "--library=")
+		case a == "--json":
+			asJSON = true
 		default:
 			rest = append(rest, a)
 		}
 	}
-	return lib, rest, 0
+	return lib, asJSON, rest, code
 }
 
 // defaultLibrary picks ~/Documents/Gedit when it exists, then a Quiet
@@ -97,27 +122,43 @@ func defaultLibrary() string {
 }
 
 func printHelp(w io.Writer) {
-	fmt.Fprint(w, `gedit — Gedit 文档库命令行工具 v1
+	fmt.Fprint(w, `gedit — Gedit 文档库命令行工具 v2
 
 用法:
-  gedit [--library <目录>] <命令> [参数]
+  gedit [--library <目录>] [--json] <命令> [参数]
 
 命令:
-  ls [--all] [路径]      列出库内文档（按相对路径升序）；--all 显示不支持类型
-  cat <相对路径>         输出文档内容：.md 原样，.xml 转为 Markdown
-  new <相对路径> [--title T]
-                         创建新 Markdown 文档，已存在时报错退出 2
-  search <关键词> [--regex]
-                         按标题 / 路径 / 正文搜索（忽略大小写）
+  ls [--all] [路径]            列出库内文档（按相对路径升序）；--all 显示不支持类型
+  cat <相对路径>               输出文档内容：.md 原样，.xml 转为 Markdown
+  new <相对路径> [--title T]   创建新 Markdown 文档，已存在时报错
+  search <关键词> [--regex] [--pinyin]
+                               按标题 / 路径 / 正文搜索（忽略大小写）
+  outline <相对路径>           按标题层级输出大纲（缩进 + 行号）
+  backlinks <相对路径>         列出库内引用该文档的来源文档
+  tags [--list] [相对路径]     读取文档标签；--list 汇总全库标签及计数
+  props <相对路径>             读取文档 front matter（标签 / 别名 / 图标 / 封面 / 日期）
+  mv <来源> <目标>             重命名或移动文档，保留扩展名；目标存在则报错
+  rm <相对路径> [--permanent]  移到库内回收站；--permanent 彻底删除
+  trash list                   列出回收站项目（与 GUI 回收站同一份数据）
+  trash restore <id|路径>      从回收站恢复一个项目
+  trash purge [--all] [id]     彻底删除回收站项目；--all 清空回收站
+  export <相对路径> --format html|md --out <文件>
+                               导出独立 HTML，或规范化 Markdown 副本
+  version list <相对路径>      列出文档的版本快照（0 为最新）
+  version restore <相对路径> --index N
+                               用第 N 份快照恢复文档内容
+  open <相对路径>              打印文档绝对路径并提示用 GUI 打开（不启动图形界面）
 
-公共参数:
-  --library <目录>       文档库目录（或环境变量 GEDIT_LIBRARY）；
-                         默认 ~/Documents/Gedit，不存在时用当前目录
-  -h, --help            打印帮助
+全局参数:
+  --library <目录>, -L <目录>  文档库目录（或环境变量 GEDIT_LIBRARY）；
+                               默认 ~/Documents/Gedit，不存在时用当前目录
+  --json                       机器可读输出：成功结果写 stdout 为 JSON，
+                               错误写 stderr 为 {"error": ...}
+  -h, --help                   打印帮助
 
 退出码:
-  0 成功；1 用法错误或未支持选项；2 文档未找到或已存在。
-  结果输出到 stdout，错误输出到 stderr。
+  0 成功；1 业务失败（找不到文件 / 校验或写入失败）；2 用法错误。
+  正常输出写 stdout，错误信息写 stderr。
 
 用 "gedit <命令> -h" 查看子命令帮助。
 `)

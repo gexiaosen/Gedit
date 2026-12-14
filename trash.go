@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,21 +8,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/eason/gedit/internal/safety"
+	trashpkg "github.com/eason/gedit/internal/trash"
+	"github.com/egoist/mygo/ui"
 )
 
-// trashMeta is the side information for an item in .trash: what it was
-// called, where it came from, and whether it was a folder. It lives in
-// .trash/index.json beside the items, not inside the library's document
-// tree, so it cannot be mistaken for a page.
-type trashMeta struct {
-	TrashName string    `json:"trash_name"`
-	Name      string    `json:"name"`
-	Original  string    `json:"original"`
-	Dir       bool      `json:"dir"`
-	DeletedAt time.Time `json:"deleted_at"`
-}
+// trashMeta is the side information for an item in .trash. The storage shape
+// and index rules live in internal/trash; this alias keeps the GUI code on the
+// same type.
+type trashMeta = trashpkg.Entry
 
 type trashEntry struct {
 	Path     string
@@ -35,63 +28,37 @@ type trashEntry struct {
 }
 
 func trashIndexPath(root string) string {
-	return filepath.Join(root, ".trash", "index.json")
+	return trashpkg.IndexPath(root)
 }
 
 func loadTrashIndex(root string) map[string]trashMeta {
 	out := map[string]trashMeta{}
-	data, err := os.ReadFile(trashIndexPath(root))
-	if err != nil {
-		return out
-	}
-	var metas []trashMeta
-	if json.Unmarshal(data, &metas) != nil {
-		return out
-	}
-	for _, m := range metas {
-		if m.TrashName != "" {
-			out[m.TrashName] = m
-		}
+	for _, e := range trashpkg.Load(root) {
+		out[e.TrashName] = e
 	}
 	return out
 }
 
 func saveTrashIndex(root string, metas map[string]trashMeta) error {
-	if len(metas) == 0 {
-		_ = os.Remove(trashIndexPath(root))
-		return nil
-	}
-	list := make([]trashMeta, 0, len(metas))
+	entries := make([]trashMeta, 0, len(metas))
 	for _, m := range metas {
-		list = append(list, m)
+		entries = append(entries, m)
 	}
-	sort.Slice(list, func(i, j int) bool { return list[i].TrashName < list[j].TrashName })
-	data, err := json.MarshalIndent(list, "", "  ")
-	if err != nil {
-		return err
-	}
-	return writeFileAtomic(trashIndexPath(root), string(data)+"\n")
+	return trashpkg.Save(root, entries)
 }
 
 func saveTrashMeta(root string, m trashMeta) error {
-	metas := loadTrashIndex(root)
-	metas[m.TrashName] = m
-	return saveTrashIndex(root, metas)
+	return trashpkg.Add(root, m)
 }
 
 func dropTrashMeta(root, trashName string) {
-	metas := loadTrashIndex(root)
-	delete(metas, trashName)
-	_ = saveTrashIndex(root, metas)
+	_ = trashpkg.Remove(root, trashName)
 }
 
 // legacyTrashName strips the timestamp prefix a8 wrote before the index:
 // 20261214-141817-Meeting.md becomes Meeting.md.
 func legacyTrashName(base string) string {
-	if len(base) > 16 && base[8] == '-' && base[15] == '-' {
-		return base[16:]
-	}
-	return base
+	return trashpkg.LegacyName(base)
 }
 
 func (a *app) refreshTrash() {
@@ -150,29 +117,18 @@ func (a *app) trashLabel(e trashEntry) string {
 // final library path. It is shared by the trash pane and the undo stack, so an
 // undone delete lands exactly where restoreTrash would put it.
 func (a *app) restoreEntry(e trashEntry) (string, error) {
-	orig := filepath.Clean(filepath.FromSlash(e.Original))
-	if e.Original == "" || orig == "." || filepath.IsAbs(orig) || orig == ".." || strings.HasPrefix(orig, ".."+string(filepath.Separator)) {
-		orig = e.Name
+	ent := trashpkg.Entry{
+		TrashName: e.Trash,
+		Name:      e.Name,
+		Original:  e.Original,
+		Dir:       e.Dir,
+		DeletedAt: e.Deleted,
 	}
-	target := filepath.Join(a.root, orig)
-	if e.Dir {
-		if _, err := os.Lstat(target); err == nil {
-			target = uniqueDir(filepath.Dir(target), filepath.Base(target))
-		}
-	} else {
-		if _, err := os.Lstat(target); err == nil {
-			base := strings.TrimSuffix(filepath.Base(target), filepath.Ext(target))
-			target = uniqueFile(filepath.Dir(target), base, filepath.Ext(target))
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+	rel, err := trashpkg.Restore(a.root, ent)
+	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(e.Path, target); err != nil {
-		return "", err
-	}
-	dropTrashMeta(a.root, e.Trash)
-	return target, nil
+	return filepath.Join(a.root, filepath.FromSlash(rel)), nil
 }
 
 func (a *app) restoreTrash(e trashEntry) {
@@ -211,28 +167,15 @@ func (a *app) askPurgeAll() {
 
 func (a *app) applyPurge() {
 	if a.purgeAll {
-		dir := filepath.Join(a.root, ".trash")
-		entries, err := os.ReadDir(dir)
-		if err != nil {
+		if err := trashpkg.PurgeAll(a.root); err != nil {
 			a.purgeErr = "清空失败：" + err.Error()
 			return
 		}
-		for _, d := range entries {
-			if d.Name() == "index.json" {
-				continue
-			}
-			if err := os.RemoveAll(filepath.Join(dir, d.Name())); err != nil {
-				a.purgeErr = "清空失败：" + err.Error()
-				return
-			}
-		}
-		_ = os.Remove(trashIndexPath(a.root))
 	} else {
-		if err := os.RemoveAll(a.purgePath); err != nil {
+		if err := trashpkg.Purge(a.root, a.purgeTrash); err != nil {
 			a.purgeErr = "删除失败：" + err.Error()
 			return
 		}
-		dropTrashMeta(a.root, a.purgeTrash)
 	}
 	a.purgeOpen = false
 	a.purgeErr = ""

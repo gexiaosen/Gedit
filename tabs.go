@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/eason/gedit/internal/library"
+	"github.com/egoist/mygo/ui"
 )
 
 // addTab records a document as an open tab. The active tab is openPath;
