@@ -31,7 +31,7 @@ func TestAllBlocksByteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw)
+	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestAllBlocksByteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.Raw)
+	out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.Raw, rich2.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestFuzzRandomBlocksIdempotent(t *testing.T) {
 	for round := 0; round < 200; round++ {
 		var b strings.Builder
 		for k := 0; k < 1+rnd.Intn(8); k++ {
-			switch rnd.Intn(8) {
+			switch rnd.Intn(12) {
 			case 0:
 				b.WriteString(fuzzHeading(rnd))
 			case 1:
@@ -83,6 +83,14 @@ func TestFuzzRandomBlocksIdempotent(t *testing.T) {
 				b.WriteString(fuzzPre(rnd, langs))
 			case 7:
 				b.WriteString(fuzzRaw(rnd, words))
+			case 8:
+				b.WriteString(fuzzCallout(rnd, words))
+			case 9:
+				b.WriteString(fuzzImage(rnd))
+			case 10:
+				b.WriteString(fuzzSource(rnd))
+			case 11:
+				b.WriteString(fuzzColorSpan(rnd, words))
 			}
 		}
 		src := b.String()
@@ -91,7 +99,7 @@ func TestFuzzRandomBlocksIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("round %d: ToRichPage(%q): %v", round, src, err)
 		}
-		out1, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw)
+		out1, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras)
 		if err != nil {
 			t.Fatalf("round %d: write back: %v\n%s", round, err, src)
 		}
@@ -99,7 +107,7 @@ func TestFuzzRandomBlocksIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("round %d: second read back: %v\n%s", round, err, out1)
 		}
-		out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.Raw)
+		out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.Raw, rich2.Extras)
 		if err != nil {
 			t.Fatalf("round %d: second write back: %v\n%s", round, err, out1)
 		}
@@ -200,12 +208,62 @@ func fuzzRaw(rnd *rand.Rand, words []string) string {
 	case 0:
 		return "<hr/>"
 	case 1:
-		return `<img path=".assets/a.png" caption="图"/>`
+		return `<img path=".assets/a.png" height="200"/>`
 	case 2:
 		return "<aside>未建模块 " + xmlEscape(pickFrom(rnd, words)) + "</aside>"
 	default:
-		return `<callout emoji="💡"><p>` + xmlEscape(pickFrom(rnd, words)) + "</p></callout>"
+		return `<callout scheme="todo" emoji="📌"><p>` + xmlEscape(pickFrom(rnd, words)) + "</p></callout>"
 	}
+}
+
+func fuzzCallout(rnd *rand.Rand, words []string) string {
+	emoji := pickFrom(rnd, []string{"💡", "⚠️", "❗", "ℹ️"})
+	bg := pickFrom(rnd, []string{"light-orange", "light-red", "light-yellow", "light-blue"})
+	var b strings.Builder
+	fmt.Fprintf(&b, `<callout emoji="%s" background-color="%s" border-color="%s"><p>`, emoji, bg, strings.TrimPrefix(bg, "light-"))
+	if rnd.Intn(2) == 0 {
+		b.WriteString("<em>" + xmlEscape(pickFrom(rnd, words)) + "</em>")
+	} else {
+		b.WriteString(xmlEscape(pickFrom(rnd, words)))
+	}
+	b.WriteString("</p></callout>")
+	return b.String()
+}
+
+func fuzzImage(rnd *rand.Rand) string {
+	var attrs []string
+	attrs = append(attrs, `path=".assets/a.png"`)
+	if rnd.Intn(2) == 0 {
+		attrs = append(attrs, `caption="图 `+pickFrom(rnd, []string{"一", "二"})+`"`)
+	}
+	if rnd.Intn(2) == 0 {
+		attrs = append(attrs, `align="`+pickFrom(rnd, []string{"left", "center", "right"})+`"`)
+	}
+	if rnd.Intn(2) == 0 {
+		attrs = append(attrs, `width="`+pickFrom(rnd, []string{"240", "50%", "320"})+`"`)
+	}
+	return "<img " + strings.Join(attrs, " ") + "/>"
+}
+
+func fuzzSource(rnd *rand.Rand) string {
+	name := pickFrom(rnd, []string{"报告.pdf", "数据.xlsx", "说明.txt"})
+	src := fmt.Sprintf(`<source path=".assets/%s" name="%s"/>`, name, name)
+	if rnd.Intn(2) == 0 {
+		src = "<figure>" + src + "</figure>"
+	}
+	return src
+}
+
+func fuzzColorSpan(rnd *rand.Rand, words []string) string {
+	tc := pickFrom(rnd, []string{"red", "blue", "green", "purple"})
+	bc := pickFrom(rnd, []string{"light-yellow", "light-blue", "light-green"})
+	var b strings.Builder
+	b.WriteString("<p>")
+	open := `<span text-color="` + tc + `" background-color="` + bc + `">`
+	b.WriteString(open)
+	b.WriteString(xmlEscape(pickFrom(rnd, words)))
+	b.WriteString("</span></p>")
+	return b.String()
 }
 
 func pickWord(rnd *rand.Rand) string {

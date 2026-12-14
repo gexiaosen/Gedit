@@ -19,6 +19,7 @@ type Rich struct {
 	PropertiesXML string
 	PreLangs      []string
 	Raw           []RawBlock
+	Extras        []Extra
 }
 
 // RawBlock is a top-level block kept as source XML, outside the rich text.
@@ -66,16 +67,55 @@ func ToRichPage(src string) (Rich, error) {
 	var paras []richtext.Paragraph
 	var preLangs []string
 	var raw []RawBlock
+	var extras []Extra
+	keepRaw := func(n *node) {
+		raw = append(raw, RawBlock{Name: n.Name, XML: src[n.Start:n.End], After: len(paras)})
+	}
 	for _, n := range blocks {
 		switch n.Name {
 		case "title", "properties":
 			continue
+		case "callout":
+			if !supportedCallout(n) {
+				keepRaw(n)
+				continue
+			}
+			start := len(paras)
+			body := 0
+			for _, p := range childrenNamed(n, "p") {
+				paras = append(paras, richtext.Paragraph{
+					Style: richtext.ParagraphStyle{Align: alignOf(p)},
+					Runs:  inlineRunsOf(p),
+				})
+				body++
+			}
+			attrs, order := attrsOf(n)
+			extras = append(extras, Extra{Kind: "callout", After: start, Body: body, Attrs: attrs, Order: order})
+			continue
+		case "img":
+			if !supportedImg(n) {
+				keepRaw(n)
+				continue
+			}
+			paras = append(paras, blockAttachmentParagraph(n, "img", false))
+			continue
+		case "source":
+			if !supportedSource(n) {
+				keepRaw(n)
+				continue
+			}
+			paras = append(paras, blockAttachmentParagraph(n, "source", false))
+			continue
+		case "figure":
+			if src := supportedFigure(n); src != nil {
+				paras = append(paras, blockAttachmentParagraph(src, "source", true))
+			} else {
+				keepRaw(n)
+			}
+			continue
 		}
 		if !supportedBlock(n) {
-			if isRichBlock(n.Name) {
-				return Rich{}, fmt.Errorf("包含暂不支持结构化编辑的块：<%s>", n.Name)
-			}
-			raw = append(raw, RawBlock{Name: n.Name, XML: src[n.Start:n.End], After: len(paras)})
+			keepRaw(n)
 			continue
 		}
 		switch n.Name {
@@ -123,6 +163,7 @@ func ToRichPage(src string) (Rich, error) {
 		PropertiesXML: rawElement(src, "properties"),
 		PreLangs:      preLangs,
 		Raw:           raw,
+		Extras:        extras,
 	}, nil
 }
 
@@ -130,12 +171,13 @@ func ToRichPage(src string) (Rich, error) {
 // is parsed once before it is returned, so a bug in the writer cannot
 // quietly replace a page with broken XML.
 func FromRichText(text richtext.Text, titleXML, propertiesXML string, preLangs []string) (string, error) {
-	return FromRichTextRaw(text, titleXML, propertiesXML, preLangs, nil)
+	return FromRichTextRaw(text, titleXML, propertiesXML, preLangs, nil, nil)
 }
 
 // FromRichTextRaw is FromRichText plus the unsupported blocks recorded in
-// Rich.Raw, written back at their original place, byte for byte.
-func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLangs []string, raw []RawBlock) (string, error) {
+// Rich.Raw and the structured extras recorded in Rich.Extras, written back at
+// their original place: raw blocks byte for byte, extras from their model.
+func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLangs []string, raw []RawBlock, extras []Extra) (string, error) {
 	var b strings.Builder
 	if titleXML != "" {
 		b.WriteString(strings.TrimSpace(titleXML))
@@ -149,7 +191,7 @@ func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLang
 	for _, p := range text.Paragraphs() {
 		paras = append(paras, p)
 	}
-	rawAt := 0
+	rawAt, extraAt := 0, 0
 	flushRaw := func(i int) {
 		for rawAt < len(raw) && raw[rawAt].After <= i {
 			b.WriteString(strings.TrimSpace(raw[rawAt].XML))
@@ -159,7 +201,28 @@ func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLang
 	}
 	for i := 0; i < len(paras); {
 		flushRaw(i)
+		if extraAt < len(extras) && extras[extraAt].After <= i {
+			ex := extras[extraAt]
+			extraAt++
+			end := min(i+ex.Body, len(paras))
+			b.WriteString("<callout" + attrString(ex.Attrs, ex.Order) + ">")
+			for j := i; j < end; j++ {
+				b.WriteString("<p>")
+				b.WriteString(inlineXML(paras[j].Runs))
+				b.WriteString("</p>")
+			}
+			b.WriteString("</callout>\n")
+			i = end
+			continue
+		}
 		p := paras[i]
+		if at := attachmentOf(p); at != nil {
+			if meta, _ := at.Data.(*BlockMeta); meta != nil {
+				writeBlockMeta(&b, meta)
+				i++
+				continue
+			}
+		}
 		switch {
 		case p.Style.Heading > 0:
 			level := min(p.Style.Heading, 6)
@@ -212,6 +275,10 @@ func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLang
 		}
 	}
 	flushRaw(len(paras))
+	for ; extraAt < len(extras); extraAt++ {
+		ex := extras[extraAt]
+		b.WriteString("<callout" + attrString(ex.Attrs, ex.Order) + "></callout>\n")
+	}
 	out := strings.TrimRight(b.String(), "\n") + "\n"
 	if _, err := Parse(out); err != nil {
 		return "", fmt.Errorf("生成的 DocxXML 不合法：%w", err)
@@ -401,7 +468,15 @@ func inlineNodeSupported(n *node) bool {
 	case "a":
 		return onlyAttrs(n, "href") && inlineSupported(n)
 	case "span":
-		return len(n.Attrs) == 0 && inlineSupported(n)
+		if !onlyAttrs(n, "text-color", "background-color") {
+			return false
+		}
+		for _, k := range []string{"text-color", "background-color"} {
+			if v := n.Attrs[k]; v != "" && !ColorNameValid(v) {
+				return false
+			}
+		}
+		return inlineSupported(n)
 	default:
 		return false
 	}
@@ -492,6 +567,14 @@ func appendInlineNode(n *node, a richtext.Attributes, runs *[]richtext.Run) {
 		*runs = append(*runs, richtext.Run{Text: "\u2028", Attributes: a})
 		return
 	case "span":
+		if tc := n.Attrs["text-color"]; tc != "" {
+			a.Color = ColorOf(tc)
+			a.Tag = colorTagSet(a.Tag, "tc", tc)
+		}
+		if bc := n.Attrs["background-color"]; bc != "" {
+			a.Background = ColorOf(bc)
+			a.Tag = colorTagSet(a.Tag, "bc", bc)
+		}
 	default:
 		return
 	}
@@ -549,6 +632,17 @@ func inlineXML(runs []richtext.Run) string {
 
 func wrapRun(s string, a richtext.Attributes) string {
 	open, close := "", ""
+	if tc, bc := decodeColorTag(a.Tag); tc != "" || bc != "" {
+		open += `<span`
+		if tc != "" {
+			open += ` text-color="` + attrEscape(tc) + `"`
+		}
+		if bc != "" {
+			open += ` background-color="` + attrEscape(bc) + `"`
+		}
+		open += ">"
+		close = "</span>" + close
+	}
 	if a.Link != "" {
 		open += `<a href="` + attrEscape(a.Link) + `">`
 		close = "</a>" + close
