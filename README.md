@@ -16,6 +16,8 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 | 拼写检查 | 内置约 2 万高频词（gzip 55 KB），跳过代码、URL、双链、驼峰、缩写与中文；波浪线标注 + 建议菜单 + 用户词典 |
 | Vim 键位 | 源码编辑器 `hjkl w b e 0 $ gg G i I a A o O x dd yy p P u Ctrl-r v y d / ? n N :w :q :noh`，Normal 模式绕过输入法；状态栏显示 `-- NORMAL --` / `-- INSERT --` / `-- VISUAL --` |
 | MCP 与 Agent 面板 | stdio MCP 客户端（`Content-Length` 帧、4 MiB 上限、30 s 超时、握手与 tools/resources/prompts）；内置 Agent 动作 read-doc / search-library / replace-text / new-doc / insert-block / organize-tags，dry-run 预览差异，应用走快照 + 原子写，写操作记账到 `agent-log.jsonl` |
+| 组件库 | `internal/ui/components` 21 个基础控件（按钮/输入/弹层/反馈/导航）带变体矩阵与共享主题 token，`⌘⇧G` 打开应用内画廊逐项预览 |
+| 数据表 v3 | 10 万行虚拟化（载入 67 ms、排序 42 ms、二次排序 12.5 ms、跳行取窗口 5 µs、常驻堆 14 MiB）；XLSX 读写（标准库 zip+xml，含日期与布尔）；Obsidian `.base` 只读视图；文件夹数据源生成只读表；CLI `table page` / `export-csv` / `export-xlsx` / `import-xlsx` |
 | CLI | 新增 `mcp list|call`、`agent run`、`migrate --dry-run|--apply` |
 | 工程 | GitHub Actions：ubuntu + macos-14 (arm64) + macos-13 (x86_64)，gofmt/vet/build/test/race/冒烟；tag 触发 linux deb/rpm/tar.gz 与 darwin 未签名包；5 个 fuzz 目标；`scripts/bench.sh` |
 
@@ -70,6 +72,8 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 - `I4-30` 拼写与 Vim（0.2.1）：内置高频词库、波浪线、建议与用户词典；源码编辑器 Vim 常用移动/插入/修改/撤销/搜索/`:w :q` 命令，Normal 模式绕过输入法，说明见 `docs/EDITING.md`
 - `I4-31` MCP 与 Agent（0.2.1）：本地 stdio MCP 客户端与内置 Agent 动作，dry-run 预览、快照落盘、操作记账；CLI `mcp list|call`、`agent run`
 - `I4-32` 工程与发布（0.2.1）：CI 覆盖 ubuntu 与 macOS 双架构，tag 出 linux deb/rpm/tar.gz 与 darwin 未签名包；fuzz 目标 5 个；`gedit migrate` 从旧布局迁移
+- `I4-33` 数据表 v3（0.2.1）：扁平表虚拟化窗口（10 万行载入 67 ms、跳行取窗口 5 µs、常驻堆 14 MiB），列值排序缓存；XLSX 导入导出用标准库 zip+xml 实现，日期按 numFmt 识别；Obsidian `.base` 只读视图；文件夹数据源生成只读表
+- `I4-34` 组件库（0.2.1）：`internal/ui/components` 提供按钮、输入、弹层、反馈、导航五组共 21 个控件与共享 token，`⌘⇧G` 画廊页展示各状态，清单见 `docs/COMPONENTS.md`
 - `.excalidraw` 显示为“不支持”，不渲染、不写入
 
 ## 运行
