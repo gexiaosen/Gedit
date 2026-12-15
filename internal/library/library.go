@@ -41,6 +41,9 @@ type File struct {
 	// Aliases are the front matter aliases of the document, used when
 	// matching [[wiki links]] against the page alongside its title.
 	Aliases []string
+	// Tags are the front matter tags of the document, shown in search rows
+	// and matched by the tag filter.
+	Tags []string
 }
 
 // Folder is one real directory under the library root, in the order the
@@ -138,6 +141,7 @@ func Scan(root string) (Result, error) {
 			case Markdown:
 				pr := props.Parse(src)
 				f.Aliases = pr.Aliases
+				f.Tags = pr.Tags
 				f.Title = firstNonEmptyTitle(pr.Title, markdownH1(src), stem)
 			case DocxXML:
 				f.Title = firstNonEmptyTitle(xmlDocTitle(src), stem)

@@ -25,6 +25,8 @@ var prefOrder = []string{
 	"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText",
 	"autoPair", "codeWrapIndent", "bodyZoom",
 	"customTheme", "folderLayout", "folderSort", "folderSortDesc", "autostart",
+	"outlineVisible", "outlineSide",
+	"panelWidth", "panelReading", "panelBacklinks", "panelOutline", "panelInfoRow",
 }
 
 var prefRegistry = map[string]prefAccessor{
@@ -61,6 +63,13 @@ var prefRegistry = map[string]prefAccessor{
 	"folderSort":            {kind: "string", get: func(p prefs.Settings) any { return p.FolderSort }, set: func(p *prefs.Settings, v string) error { p.FolderSort = v; return nil }},
 	"folderSortDesc":        {kind: "bool", get: func(p prefs.Settings) any { return p.FolderSortDesc }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.FolderSortDesc, v) }},
 	"autostart":             {kind: "bool", get: func(p prefs.Settings) any { return p.Autostart }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.Autostart, v) }},
+	"outlineVisible":        {kind: "bool", get: func(p prefs.Settings) any { return p.OutlineVisible }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.OutlineVisible, v) }},
+	"outlineSide":           {kind: "string", get: func(p prefs.Settings) any { return p.OutlineSide }, set: func(p *prefs.Settings, v string) error { p.OutlineSide = v; return nil }},
+	"panelWidth":            {kind: "bool", get: func(p prefs.Settings) any { return p.PanelWidth }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelWidth, v) }},
+	"panelReading":          {kind: "bool", get: func(p prefs.Settings) any { return p.PanelReading }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelReading, v) }},
+	"panelBacklinks":        {kind: "bool", get: func(p prefs.Settings) any { return p.PanelBacklinks }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelBacklinks, v) }},
+	"panelOutline":          {kind: "bool", get: func(p prefs.Settings) any { return p.PanelOutline }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelOutline, v) }},
+	"panelInfoRow":          {kind: "bool", get: func(p prefs.Settings) any { return p.PanelInfoRow }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelInfoRow, v) }},
 }
 
 func (c *cli) cmdPrefs(argv []string) int {

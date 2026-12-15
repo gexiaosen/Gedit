@@ -99,7 +99,7 @@ func (a *app) searchLibrary(query string) []searchHit {
 	}
 	a.searchErr = ""
 	hits := make([]searchHit, 0, 16)
-	for _, f := range a.lib.Files {
+	for _, f := range a.filteredSearchFiles() {
 		if f.Kind == library.Unsupported {
 			continue
 		}
@@ -204,9 +204,10 @@ func (a *app) searchSidebar(c *ui.Context) {
 		})
 		return
 	}
+	a.searchFilterBar(c)
 	hits := a.searchHits
 	a.searchList.Selected = &a.searchSelected
-	a.searchList.RowHeight = 44
+	a.searchList.RowHeight = 58
 	a.searchList.Key = func(i int) any { return hits[i].File.Path }
 	a.searchList.Label = func(i int) string { return hits[i].File.Title }
 	list := ui.List(c, &a.searchList, len(hits), func(i int) {
@@ -219,7 +220,7 @@ func (a *app) searchSidebar(c *ui.Context) {
 
 func (a *app) searchRow(c *ui.Context, h searchHit, i int) {
 	t := c.Theme()
-	row := ui.Row(c).Height(44).Padding(6, 6).Gap(8).Radius(6).WidthPercent(100)
+	row := ui.Row(c).Height(58).Padding(6, 6).Gap(8).Radius(6).WidthPercent(100)
 	if i == a.searchSelected {
 		row.Background(rowSelected(t))
 	} else if row.Hovered() {
@@ -248,6 +249,7 @@ func (a *app) searchRow(c *ui.Context, h searchHit, i int) {
 					ui.Text(c, i18n.T("sr.more", map[string]any{"Count": h.More})).FontSize(10).TextColor(t.TextMuted)
 				}
 			})
+			ui.Text(c, a.searchMetaLine(h.File)).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
 		})
 	})
 }

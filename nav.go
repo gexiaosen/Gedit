@@ -142,16 +142,22 @@ func (a *app) hasChildDoc(path string) bool {
 	return path == a.openPath && len(a.childFiles()) > 0
 }
 
-// childPages renders the "子页面" block at the end of the reading pane. An
-// empty list draws nothing; a missing setting likewise hides the block.
+// childPages renders the "子页面" block at the end of the reading pane. The
+// block keeps the new-child action even when there are no children yet; the
+// prefs switch hides both the block and the sidebar expansion.
 func (a *app) childPages(c *ui.Context) {
-	children := a.childFiles()
-	if len(children) == 0 {
+	if !a.prefs.ChildPages || a.openPath == "" {
 		return
 	}
+	children := a.childFiles()
 	t := c.Theme()
 	ui.Column(c).WidthPercent(100).Gap(6).Padding(18, 0, 0, 0).Children(func() {
-		ui.Text(c, i18n.T("nav.childPagesTitle")).FontSize(12.5).Bold().TextColor(t.TextMuted).Padding(6, 0)
+		ui.Row(c).WidthPercent(100).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, i18n.T("nav.childPagesTitle")).FontSize(12.5).Bold().TextColor(t.TextMuted).Padding(6, 0).Grow(1)
+			if add := ui.Button(c, i18n.T("nav.newChild")).Label(i18n.T("nav.newChild")).FontSize(11).Height(22).Padding(6, 0); add.Clicked() {
+				a.newChildDoc()
+			}
+		})
 		for _, f := range children {
 			f := f
 			row := ui.Row(c).WidthPercent(100).Padding(6, 8).Radius(6).Gap(8)

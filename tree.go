@@ -2,12 +2,18 @@ package main
 
 import (
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/libraryroots"
 )
+
+func sameRootPath(a, b string) bool {
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}
 
 // treeNode is one real folder or one supported file in the library. The
 // sidebar draws the folders and files exactly where they sit on disk.
@@ -15,6 +21,7 @@ type treeNode struct {
 	name    string
 	rel     string
 	path    string
+	root    string
 	dir     bool
 	open    bool
 	file    library.File
@@ -26,18 +33,23 @@ type treeNode struct {
 // section header row. A header row has no node; pinned marks a document row
 // shown in the top pinned group.
 type treeRow struct {
-	node   *treeNode
-	depth  int
-	header string
-	pinned bool
+	node     *treeNode
+	depth    int
+	header   string
+	pinned   bool
+	rootPath string
 }
 
 func (r treeRow) key() string {
+	root := r.rootPath
+	if r.node != nil && root == "" {
+		root = r.node.root
+	}
 	if r.header != "" {
-		return "h:" + r.header
+		return "h:" + root + ":" + r.header
 	}
 	if r.node.dir {
-		return "d:" + r.node.rel
+		return "d:" + root + ":" + r.node.rel
 	}
 	return "f:" + r.node.file.Path
 }
@@ -60,11 +72,11 @@ func parentRel(rel string) string {
 	return p
 }
 
-func buildTree(res library.Result) []*treeNode {
-	root := &treeNode{dir: true}
+func buildTree(res library.Result, rootPath string) []*treeNode {
+	root := &treeNode{dir: true, root: rootPath}
 	byRel := map[string]*treeNode{"": root}
 	for _, f := range res.Folders {
-		n := &treeNode{name: f.Name, rel: f.Rel, path: f.Path, dir: true}
+		n := &treeNode{name: f.Name, rel: f.Rel, path: f.Path, root: rootPath, dir: true}
 		byRel[f.Rel] = n
 		p := byRel[parentRel(f.Rel)]
 		if p == nil {
@@ -73,7 +85,7 @@ func buildTree(res library.Result) []*treeNode {
 		p.folders = append(p.folders, n)
 	}
 	for _, f := range res.Files {
-		n := &treeNode{name: f.Title, rel: f.Rel, path: f.Path, file: f}
+		n := &treeNode{name: f.Title, rel: f.Rel, path: f.Path, root: rootPath, file: f}
 		p := byRel[parentRel(f.Rel)]
 		if p == nil {
 			p = root
@@ -136,8 +148,8 @@ func (a *app) rebuildRows() {
 	if grouped {
 		for _, f := range a.pinnedFiles(query) {
 			pinned[f.Rel] = true
-			n := &treeNode{name: f.Title, rel: f.Rel, path: f.Path, file: f}
-			a.rows = append(a.rows, treeRow{node: n, depth: 0, pinned: true})
+			n := &treeNode{name: f.Title, rel: f.Rel, path: f.Path, root: a.root, file: f}
+			a.rows = append(a.rows, treeRow{node: n, depth: 0, pinned: true, rootPath: a.root})
 		}
 		if len(pinned) > 0 {
 			a.rows = append([]treeRow{{header: i18n.T("tree.pinHeader")}}, a.rows...)
@@ -165,7 +177,7 @@ func (a *app) rebuildRows() {
 		} else if hiddenChildren[n.file.Path] {
 			return
 		}
-		a.rows = append(a.rows, treeRow{node: n, depth: depth})
+		a.rows = append(a.rows, treeRow{node: n, depth: depth, rootPath: n.root})
 		if !n.dir {
 			// Lazy child-page rows: only the current document can have child
 			// pages, and only after the user expands its chevron. The child
@@ -173,8 +185,8 @@ func (a *app) rebuildRows() {
 			// extra files from disk.
 			if query == "" && a.hasChildDoc(n.file.Path) && a.docExpanded[n.file.Path] {
 				for _, cf := range a.childFiles() {
-					cn := &treeNode{name: cf.Title, rel: cf.Rel, path: cf.Path, file: cf}
-					a.rows = append(a.rows, treeRow{node: cn, depth: depth + 1})
+					cn := &treeNode{name: cf.Title, rel: cf.Rel, path: cf.Path, root: n.root, file: cf}
+					a.rows = append(a.rows, treeRow{node: cn, depth: depth + 1, rootPath: n.root})
 				}
 			}
 			return
@@ -191,8 +203,25 @@ func (a *app) rebuildRows() {
 			walk(c, depth+1)
 		}
 	}
-	for _, n := range a.tree {
-		walk(n, 0)
+	for _, r := range a.rootsList.Roots {
+		if !sameRootPath(r.Path, a.root) && !r.Mounted {
+			continue
+		}
+		var tree []*treeNode
+		if sameRootPath(r.Path, a.root) {
+			tree = a.tree
+		} else if rs := a.scanMountedRoot(r.Path); rs != nil {
+			tree = rs.tree
+		}
+		if len(tree) == 0 {
+			continue
+		}
+		if grouped {
+			a.rows = append(a.rows, treeRow{header: libraryroots.Display(r), rootPath: r.Path})
+		}
+		for _, n := range tree {
+			walk(n, 1)
+		}
 	}
 	if a.selected >= len(a.rows) {
 		a.selected = a.firstFileRow()
@@ -213,7 +242,7 @@ func (a *app) firstFileRow() int {
 
 func (a *app) rowForPath(p string) int {
 	for i, r := range a.rows {
-		if r.header != "" {
+		if r.header != "" || r.node == nil {
 			continue
 		}
 		if !r.node.dir && r.node.file.Path == p {
@@ -225,6 +254,9 @@ func (a *app) rowForPath(p string) int {
 
 func (a *app) rowForFolder(rel string) int {
 	for i, r := range a.rows {
+		if r.header != "" || r.node == nil {
+			continue
+		}
 		if r.node.dir && r.node.rel == rel {
 			return i
 		}

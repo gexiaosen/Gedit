@@ -261,7 +261,11 @@ func (a *app) outlinePane(c *ui.Context) {
 		ui.Scroll(c).Grow(1).Children(func() {
 			switch a.outlineTab {
 			case 1:
-				a.backlinkList(c)
+				if a.panelShown(panelBacklinks) {
+					a.backlinkList(c)
+				} else {
+					a.outlineList(c)
+				}
 			case 2:
 				a.outgoingList(c)
 			default:

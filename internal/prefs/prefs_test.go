@@ -66,6 +66,13 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		AutoPair:              DefaultAutoPair,
 		CodeWrapIndent:        DefaultCodeIndent,
 		BodyZoom:              DefaultZoom,
+		OutlineVisible:        true,
+		OutlineSide:           "right",
+		PanelWidth:            true,
+		PanelReading:          true,
+		PanelBacklinks:        true,
+		PanelOutline:          true,
+		PanelInfoRow:          true,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)
@@ -100,6 +107,14 @@ func TestSaveNormalizesOutOfRange(t *testing.T) {
 	// a missing JSON key keeps the default true, an explicit false persists.
 	want.HighlightFollowTheme = false
 	want.ChildPages = false
+	// Explicit zero panel/outline booleans persist through normalization,
+	// matching ChildPages and HighlightFollowTheme above.
+	want.OutlineVisible = false
+	want.PanelWidth = false
+	want.PanelReading = false
+	want.PanelBacklinks = false
+	want.PanelOutline = false
+	want.PanelInfoRow = false
 	if got != want {
 		t.Errorf("normalized: got %+v, want %+v", got, want)
 	}

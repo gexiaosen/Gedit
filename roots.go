@@ -23,6 +23,7 @@ import (
 // library, so per-library state never leaks across roots.
 func (a *app) bootLibrary() {
 	a.prefs = prefs.Load(a.root)
+	a.applyPanePrefs()
 	a.themeCacheName = ""
 	a.themeCache = nil
 	a.themeLoadErr = ""
@@ -166,14 +167,54 @@ func (a *app) librarySelector(c *ui.Context) {
 		a.rootsOpen = !a.rootsOpen
 	}
 	ui.Popover(c, sel, &a.rootsOpen, func() {
-		ui.Column(c).Width(250).Padding(6).Gap(2).Children(func() {
-			for _, r := range a.rootsList.Roots {
+		ui.Column(c).Width(270).Padding(6).Gap(2).Children(func() {
+			for i, r := range a.rootsList.Roots {
 				label := libraryroots.Display(r)
-				if strings.EqualFold(filepath.Clean(r.Path), filepath.Clean(a.root)) {
+				active := sameRootPath(r.Path, a.root)
+				if active {
 					label = "• " + label
 				}
-				if ui.Button(c, label).Clicked() {
-					a.switchLibrary(r.Path)
+				rootRow := ui.Row(c).Gap(4).AlignItems(ui.Center).Drag(rootOrder{i})
+				if v, ok := ui.Drop[rootOrder](rootRow); ok && v.index != i {
+					a.moveRoot(v.index, i)
+				}
+				rootRow.Children(func() {
+					lbl := ui.Button(c, label).Grow(1)
+					if lbl.Clicked() && !active {
+						a.pendingOpenRel = ""
+						a.switchLibrary(r.Path)
+					}
+					if i > 0 {
+						if up := ui.Button(c, "↑").Label(i18n.T("roots.up")).FontSize(11).Width(22).Height(22).Padding(0, 0); up.Clicked() {
+							a.moveRoot(i, i-1)
+						}
+					}
+					if i < len(a.rootsList.Roots)-1 {
+						if down := ui.Button(c, "↓").Label(i18n.T("roots.down")).FontSize(11).Width(22).Height(22).Padding(0, 0); down.Clicked() {
+							a.moveRoot(i, i+1)
+						}
+					}
+					if ren := ui.Button(c, "✎").Label(i18n.T("roots.rename")).FontSize(11).Width(22).Height(22).Padding(0, 0); ren.Clicked() {
+						a.renameRootPath = r.Path
+						a.renameRootDraft = libraryroots.Display(r)
+					}
+					if !active {
+						if del := ui.Button(c, "✕").Label(i18n.T("roots.remove")).FontSize(11).Width(22).Height(22).Padding(0, 0); del.Clicked() {
+							a.unmountRoot(r.Path)
+						}
+					}
+				})
+				if a.renameRootPath == r.Path {
+					ui.Row(c).Gap(4).Children(func() {
+						input := ui.TextInput(c, &a.renameRootDraft).Label(i18n.T("roots.renamePlaceholder")).Grow(1)
+						if input.Changed() {
+						}
+						if ok := ui.Button(c, i18n.T("roots.renameOk")).Height(22); ok.Clicked() {
+							a.renameRoot(r.Path, strings.TrimSpace(a.renameRootDraft))
+							a.renameRootPath = ""
+							a.renameRootDraft = ""
+						}
+					})
 				}
 			}
 			if ui.Button(c, i18n.T("app.menuOpenFolder")).Clicked() {
@@ -187,7 +228,7 @@ func (a *app) librarySelector(c *ui.Context) {
 				}
 				if ui.Button(c, label).Clicked() {
 					a.rootsList = libraryroots.TogglePinned(a.rootsList, a.root)
-					_ = libraryroots.Save(libraryroots.DefaultPath(), a.rootsList)
+					a.persistRoots()
 				}
 			}
 		})

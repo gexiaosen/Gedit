@@ -41,6 +41,15 @@ type Anchor struct {
 	RangeEnd   int    `json:"rangeEnd,omitempty"`
 	Quote      string `json:"quote,omitempty"`
 	QuoteHash  string `json:"quoteHash,omitempty"`
+	// Range comments may span several blocks. StartBlock/StartOffset and
+	// EndBlock/EndOffset delimit the selection across blocks; when EndBlock
+	// equals BlockIndex the anchor is single-block and the legacy RangeStart/
+	// RangeEnd fields apply. The zero value keeps old single-block anchors
+	// valid.
+	StartBlock  int `json:"startBlock,omitempty"`
+	EndBlock    int `json:"endBlock,omitempty"`
+	StartOffset int `json:"startOffset,omitempty"`
+	EndOffset   int `json:"endOffset,omitempty"`
 }
 
 // Block is one renderable text unit supplied by the app layer. The comment
@@ -75,6 +84,10 @@ type Resolved struct {
 	End    int
 	Quote  string
 	Found  bool
+	// EndBlock and EndOffset relocate the tail of a multi-block range; a
+	// single-block match leaves both at zero.
+	EndBlock  int
+	EndOffset int
 }
 
 // Reply is one message in a thread. The first reply is the comment itself;
@@ -162,6 +175,7 @@ var knownThreadAttrs = map[string]bool{
 	"solved-by": true, "solved-at": true,
 	"block-index": true, "block-tag": true, "range-start": true,
 	"range-end": true, "quote-hash": true, "orphaned": true,
+	"start-block": true, "end-block": true, "start-offset": true, "end-offset": true,
 }
 
 // knownReplyAttrs names the <reply> attributes the model stores.
@@ -268,18 +282,54 @@ func (t *Thread) Resolve(blocks []Block) Resolved {
 	if quote == "" {
 		return Resolved{Status: ResolveOrphan, Found: false}
 	}
-	if t.Anchor != nil && t.Anchor.BlockIndex >= 0 && t.Anchor.BlockIndex < len(blocks) {
-		b := blocks[t.Anchor.BlockIndex]
-		if s, e, ok := bounds(b.Text, t.Anchor.RangeStart, t.Anchor.RangeEnd); ok {
-			if HashQuote(normalize(sliceRunes(b.Text, s, e))) == t.Anchor.QuoteHash {
-				return Resolved{Status: ResolveHit, Block: t.Anchor.BlockIndex, Start: s, End: e, Quote: quote, Found: true}
+	if t.Anchor != nil {
+		sb, eb := t.Anchor.StartBlock, t.Anchor.EndBlock
+		so, eo := t.Anchor.StartOffset, t.Anchor.EndOffset
+		// Legacy single-block anchors only carry BlockIndex/RangeStart/
+		// RangeEnd; map them onto the range fields on the fly.
+		if sb == 0 && eb == 0 {
+			sb, eb, so, eo = t.Anchor.BlockIndex, t.Anchor.BlockIndex, t.Anchor.RangeStart, t.Anchor.RangeEnd
+		}
+		if sb >= 0 && sb < len(blocks) && eb >= sb && eb < len(blocks) {
+			if span, ok := rangeSpan(blocks, sb, so, eb, eo); ok {
+				if HashQuote(normalize(span)) == t.Anchor.QuoteHash {
+					return Resolved{Status: ResolveHit, Block: sb, Start: so, End: eo, EndBlock: eb, EndOffset: eo, Quote: quote, Found: true}
+				}
 			}
 		}
 	}
 	if j, s, e, ok := findInBlocks(blocks, quote, t.Quote); ok {
-		return Resolved{Status: ResolveRelocated, Block: j, Start: s, End: e, Quote: quote, Found: true}
+		return Resolved{Status: ResolveRelocated, Block: j, Start: s, End: e, EndBlock: j, EndOffset: e, Quote: quote, Found: true}
 	}
 	return Resolved{Status: ResolveOrphan, Found: false}
+}
+
+// rangeSpan extracts the text from block sb offset so through block eb offset
+// eo: the suffix of the first block, every middle block whole, and the
+// prefix of the last. Offsets outside a block's rune count make the span
+// invalid so a drifted anchor never matches against the wrong text.
+func rangeSpan(blocks []Block, sb, so, eb, eo int) (string, bool) {
+	if sb < 0 || eb >= len(blocks) {
+		return "", false
+	}
+	first := []rune(blocks[sb].Text)
+	last := []rune(blocks[eb].Text)
+	if so < 0 || so > len(first) || eo < 0 || eo > len(last) {
+		return "", false
+	}
+	if sb == eb && so >= eo {
+		return "", false
+	}
+	if sb == eb {
+		return string(first[so:eo]), true
+	}
+	var b strings.Builder
+	b.WriteString(string(first[so:]))
+	for i := sb + 1; i < eb; i++ {
+		b.WriteString(blocks[i].Text)
+	}
+	b.WriteString(string(last[:eo]))
+	return b.String(), true
 }
 
 // ApplyResolved writes the resolved match back onto the thread in memory: a
@@ -293,13 +343,25 @@ func (t *Thread) ApplyResolved(blocks []Block, res Resolved) {
 		if res.Block >= 0 && res.Block < len(blocks) {
 			tag = blocks[res.Block].Tag
 		}
+		endBlock := res.EndBlock
+		if endBlock == 0 {
+			endBlock = res.Block
+		}
+		endOffset := res.EndOffset
+		if endOffset == 0 {
+			endOffset = res.End
+		}
 		t.Anchor = &Anchor{
-			BlockIndex: res.Block,
-			BlockTag:   tag,
-			RangeStart: res.Start,
-			RangeEnd:   res.End,
-			Quote:      t.Quote,
-			QuoteHash:  HashQuote(res.Quote),
+			BlockIndex:  res.Block,
+			BlockTag:    tag,
+			RangeStart:  res.Start,
+			RangeEnd:    res.End,
+			Quote:       t.Quote,
+			QuoteHash:   HashQuote(res.Quote),
+			StartBlock:  res.Block,
+			EndBlock:    endBlock,
+			StartOffset: res.Start,
+			EndOffset:   endOffset,
 		}
 		t.Orphaned = false
 	case ResolveOrphan:

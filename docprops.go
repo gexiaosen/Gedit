@@ -82,6 +82,12 @@ func (a *app) propsModal(c *ui.Context) {
 			propsField(c, i18n.T("dp.fieldAliases"), &a.propsAliases)
 			propsField(c, i18n.T("dp.fieldIcon"), &a.propsIcon)
 			propsField(c, i18n.T("dp.fieldCover"), &a.propsCover)
+			ui.Text(c, i18n.T("p10.title")).FontSize(12).Bold().PaddingTop(4)
+			panelSwitch(c, i18n.T("p10.width"), &a.prefs.PanelWidth, a.savePanePrefs)
+			panelSwitch(c, i18n.T("p10.reading"), &a.prefs.PanelReading, a.savePanePrefs)
+			panelSwitch(c, i18n.T("p10.backlinks"), &a.prefs.PanelBacklinks, a.savePanePrefs)
+			panelSwitch(c, i18n.T("p10.outline"), &a.prefs.PanelOutline, a.savePanePrefs)
+			panelSwitch(c, i18n.T("p10.infoRow"), &a.prefs.PanelInfoRow, a.savePanePrefs)
 			if a.propsErr != "" {
 				ui.Text(c, a.propsErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
 			}
@@ -94,6 +100,19 @@ func (a *app) propsModal(c *ui.Context) {
 				}
 			})
 		})
+	})
+}
+
+// panelSwitch draws one P10 property-panel visibility switch. The bound bool
+// is the persisted prefs field; Changed saves through the same atomic write as
+// the other appearance panels.
+func panelSwitch(c *ui.Context, label string, shown *bool, save func()) {
+	ui.Row(c).Gap(12).Children(func() {
+		ui.Text(c, label).Grow(1)
+		sw := ui.Switch(c, shown).Label(label)
+		if sw.Changed() {
+			save()
+		}
 	})
 }
 
@@ -133,7 +152,7 @@ func (a *app) headerTitleAndTags(c *ui.Context) {
 		}
 		ui.Text(c, title).FontSize(16).Bold().MaxLines(1)
 	})
-	if a.rel != "" {
+	if a.rel != "" && a.panelShown(panelInfoRow) {
 		ui.Text(c, a.rel).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
 	}
 	if a.kind == library.Markdown {

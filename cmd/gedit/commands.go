@@ -327,13 +327,16 @@ type searchLineRow struct {
 }
 
 type searchRow struct {
-	Rel     string          `json:"rel"`
-	Snippet string          `json:"snippet"`
-	Title   string          `json:"title,omitempty"`
-	Name    string          `json:"name,omitempty"`
-	Total   int             `json:"total,omitempty"`
-	Lines   []searchLineRow `json:"lines,omitempty"`
-	More    int             `json:"more,omitempty"`
+	Rel        string          `json:"rel"`
+	Snippet    string          `json:"snippet"`
+	Title      string          `json:"title,omitempty"`
+	Name       string          `json:"name,omitempty"`
+	Tags       []string        `json:"tags,omitempty"`
+	Folder     string          `json:"folder"`
+	ModifiedAt string          `json:"modifiedAt"`
+	Total      int             `json:"total,omitempty"`
+	Lines      []searchLineRow `json:"lines,omitempty"`
+	More       int             `json:"more,omitempty"`
 }
 
 func (c *cli) cmdSearch(argv []string) int {
@@ -345,7 +348,10 @@ func (c *cli) cmdSearch(argv []string) int {
 	useRegex := fs.Bool("regex", false, "按正则表达式搜索")
 	pinyin := fs.Bool("pinyin", false, "拼音搜索（暂未支持）")
 	lines := fs.Bool("lines", false, "输出逐行命中元信息（行号、片段、偏移、总数）")
-	if err := fs.Parse(reorderArgs(argv, []string{"regex", "pinyin", "lines"}, nil)); err != nil {
+	tags := fs.String("tag", "", "按标签筛选，多个标签用逗号分隔（需同时命中）")
+	folder := fs.String("folder", "", "按所在文件夹筛选（相对库根）")
+	since := fs.String("since", "", "按改动时间筛选: today / 7 / 30 / any")
+	if err := fs.Parse(reorderArgs(argv, []string{"regex", "pinyin", "lines"}, []string{"tag", "folder", "since"})); err != nil {
 		return c.failUsage("解析 search 参数: %v", err)
 	}
 	args := fs.Args()
@@ -361,9 +367,10 @@ func (c *cli) cmdSearch(argv []string) int {
 	if err != nil {
 		return c.failBusiness("%v", err)
 	}
+	docFilter := library.NewDocFilter(strings.Split(*tags, ","), *folder, *since, time.Now())
 
 	rows := []searchRow{}
-	for _, f := range res.Files {
+	for _, f := range library.ApplyDocFilter(res.Files, docFilter) {
 		if f.Kind == library.Unsupported {
 			continue
 		}
@@ -381,7 +388,16 @@ func (c *cli) cmdSearch(argv []string) int {
 		if line == "" {
 			line = summary(body, f.Title)
 		}
-		row := searchRow{Rel: f.Rel, Snippet: line, Title: f.Title, Name: f.Name, Total: len(titleHits) + len(bodyHits)}
+		row := searchRow{
+			Rel:        f.Rel,
+			Snippet:    line,
+			Title:      f.Title,
+			Name:       f.Name,
+			Tags:       f.Tags,
+			Folder:     searchFolderOf(f.Rel),
+			ModifiedAt: f.ModTime.Format(time.RFC3339),
+			Total:      len(titleHits) + len(bodyHits),
+		}
 		if *lines {
 			lineHits := search.GroupByLine(body, bodyHits)
 			row.More = 0
@@ -418,6 +434,16 @@ func (c *cli) cmdSearch(argv []string) int {
 	}
 	c.emit(map[string]any{"items": rows})
 	return exitOK
+}
+
+// searchFolderOf returns the parent folder of rel relative to the library
+// root; a top-level document maps to the empty string.
+func searchFolderOf(rel string) string {
+	dir := filepath.Dir(rel)
+	if dir == "." {
+		return ""
+	}
+	return dir
 }
 
 // ---- recent ----

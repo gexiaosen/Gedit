@@ -336,6 +336,29 @@ type app struct {
 	lock      *safety.Lock
 	dropRel   string
 
+	// E05 search filters: comma-separated tag list, parent folder and time
+	// window. They apply beside the query text, in the GUI filter bar and the
+	// CLI `gedit search --tag/--folder/--since`.
+	searchTagText string
+	searchFolder  string
+	searchSince   string
+
+	// F02 caches a lazily scanned mounted root; the active root keeps its scan
+	// in a.lib/a.tree and is never stored here.
+	rootScans map[string]*rootScan
+
+	// F05 drag-and-drop feedback: hoverRel is the folder the pointer has sat
+	// on; hoverSince starts the 500 ms auto-expand timer; dropReject marks an
+	// illegal target (self, descendant, read-only) with the reject style.
+	hoverRel   string
+	hoverSince time.Time
+	dropReject bool
+
+	// F02 root rename popover state: renameRootPath is the root currently
+	// renamed; renameRootDraft mirrors the input while it is being edited.
+	renameRootPath  string
+	renameRootDraft string
+
 	// Spellcheck and Vim transient state is wired in spell_vim.go: the spell
 	// checker cache and suggestion menu, and the Vim mode machine.
 	spellRoot        string
@@ -434,7 +457,7 @@ func newApp(root string) *app {
 	}
 	// The current root is recorded in the recent-libraries list in memory;
 	// the list is persisted again when another library is opened or chosen.
-	a.rootsList = libraryroots.Add(libraryroots.Load(libraryroots.DefaultPath()), root, "")
+	a.rootsList = libraryroots.Mount(libraryroots.Load(libraryroots.DefaultPath()), root, "")
 	store := recent.Load(recent.DefaultPath())
 	a.recentStore = &store
 	a.bootLibrary()
@@ -464,7 +487,7 @@ func (a *app) reload(query string) {
 	a.err = ""
 	a.trashOpen = false
 	a.lib = res
-	a.tree = buildTree(res)
+	a.tree = buildTree(res, a.root)
 	a.query = query
 	a.filter()
 	a.selected = a.firstFileRow()
@@ -621,10 +644,10 @@ func (a *app) openSelected() {
 	if r.node.dir {
 		return
 	}
-	if r.node.file.Path == a.openPath {
+	if r.node.file.Path == a.openPath && sameRootPath(r.rootPath, a.root) {
 		return
 	}
-	a.open(r.node.file)
+	a.openRow(r)
 }
 
 func (a *app) open(f library.File) {
@@ -1961,6 +1984,11 @@ func (a *app) sidebarView(c *ui.Context) {
 			if py.Clicked() {
 				a.toggleSearchPinyin()
 			}
+			if a.canUndoMove() {
+				if ub := ui.Button(c, i18n.T("drag.undoMove")).Label(i18n.T("drag.undoMove")).FontSize(11).Height(22).Padding(6, 0); ub.Clicked() {
+					a.undoLastFileOp()
+				}
+			}
 			add := ui.Button(c, "＋").Label(i18n.T("app.newDoc")).Tooltip(i18n.T("app.newDoc")).FontSize(13).Width(24).Height(22).Padding(0, 0)
 			add.PopoverMenuButton(a.newMenu)
 		})
@@ -2040,6 +2068,8 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 	switch {
 	case i == a.selected:
 		row.Background(rowSelected(t))
+	case r.node.dir && r.node.rel == a.dropRel && a.dropReject:
+		row.Background(t.Danger)
 	case r.node.dir && r.node.rel == a.dropRel:
 		row.Background(t.SurfaceHover)
 	case row.Hovered():
@@ -2053,7 +2083,7 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		} else if a.hasChildDoc(r.node.file.Path) {
 			a.toggleDocChildren(r.node.file.Path)
 		} else {
-			a.open(r.node.file)
+			a.openRow(r)
 		}
 	}
 	if r.node.dir {
@@ -2125,14 +2155,18 @@ func (a *app) readingPane(c *ui.Context) {
 		}).Fill()
 		return
 	}
-	if a.outlineOpen && !a.focus && !a.trashOpen && a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
-		ui.Split(c, &a.outlineWidth, func() {
-			a.readingPaneBody(c)
-		}, func() {
-			a.outlinePane(c)
-		}).SplitSecond().SplitGap(0).SplitReset(230).SplitLimits(ui.SplitLimits{
-			FirstMin: 430, SecondMin: 180, SecondMax: 340,
-		}).Fill()
+	if a.outlinePaneVisible() && !a.focus && !a.trashOpen && a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
+		body := func() { a.readingPaneBody(c) }
+		pane := func() { a.outlinePane(c) }
+		if a.prefs.OutlineSide == "left" {
+			ui.Split(c, &a.outlineWidth, pane, body).SplitSecond().SplitGap(0).SplitReset(230).SplitLimits(ui.SplitLimits{
+				FirstMin: 180, SecondMin: 430, SecondMax: 1200,
+			}).Fill()
+		} else {
+			ui.Split(c, &a.outlineWidth, body, pane).SplitSecond().SplitGap(0).SplitReset(230).SplitLimits(ui.SplitLimits{
+				FirstMin: 430, SecondMin: 180, SecondMax: 340,
+			}).Fill()
+		}
 		return
 	}
 	a.readingPaneBody(c)
@@ -2981,7 +3015,7 @@ func (a *app) documentHeader(c *ui.Context) {
 				label = i18n.T("app.outlineCollapse")
 			}
 			if ui.Button(c, label).Clicked() {
-				a.outlineOpen = !a.outlineOpen
+				a.toggleOutlineVisible()
 			}
 			open, solved, orphan := a.commentCounts()
 			badge := ui.Button(c, i18n.T("cm.badge", map[string]any{"Open": open}))

@@ -294,27 +294,31 @@ func (a *app) appearancePanel(c *ui.Context) {
 			a.commitAppearance()
 		}
 
-		ui.Text(c, i18n.T("ap.pageWidth")).FontSize(12).Bold()
-		pageWidth := ui.Segmented(c, &a.pageChoice, i18n.T("ap.pageUnlimited"), "620", "720", "820").FillEqually()
-		if pageWidth.Changed() {
-			a.prefs.PageWidth = pageWidthChoices[a.pageChoice]
-			a.commitAppearance()
+		if a.panelShown(panelWidth) {
+			ui.Text(c, i18n.T("ap.pageWidth")).FontSize(12).Bold()
+			pageWidth := ui.Segmented(c, &a.pageChoice, i18n.T("ap.pageUnlimited"), "620", "720", "820").FillEqually()
+			if pageWidth.Changed() {
+				a.prefs.PageWidth = pageWidthChoices[a.pageChoice]
+				a.commitAppearance()
+			}
 		}
 
-		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, i18n.T("ap.typewriter")).Grow(1)
-			typewriter := ui.Switch(c, &a.prefs.Typewriter).Label(i18n.T("ap.typewriter"))
-			if typewriter.Changed() {
-				a.commitAppearance()
-			}
-		})
-		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, i18n.T("ap.paragraphFocus")).Grow(1)
-			focus := ui.Switch(c, &a.prefs.ParagraphFocus).Label(i18n.T("ap.paragraphFocus"))
-			if focus.Changed() {
-				a.commitAppearance()
-			}
-		})
+		if a.panelShown(panelReading) {
+			ui.Row(c).Gap(12).Children(func() {
+				ui.Text(c, i18n.T("ap.typewriter")).Grow(1)
+				typewriter := ui.Switch(c, &a.prefs.Typewriter).Label(i18n.T("ap.typewriter"))
+				if typewriter.Changed() {
+					a.commitAppearance()
+				}
+			})
+			ui.Row(c).Gap(12).Children(func() {
+				ui.Text(c, i18n.T("ap.paragraphFocus")).Grow(1)
+				focus := ui.Switch(c, &a.prefs.ParagraphFocus).Label(i18n.T("ap.paragraphFocus"))
+				if focus.Changed() {
+					a.commitAppearance()
+				}
+			})
+		}
 
 		ui.Text(c, i18n.T("ap.spellCheck")).FontSize(12).Bold()
 		ui.Row(c).Gap(12).Children(func() {

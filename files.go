@@ -27,7 +27,7 @@ func (a *app) rescan() bool {
 		return false
 	}
 	a.lib = res
-	a.tree = buildTree(res)
+	a.tree = buildTree(res, a.root)
 	a.visible = library.Filter(res.Files, a.query)
 	oldFolder := ""
 	if a.selected >= 0 && a.selected < len(a.rows) && a.rows[a.selected].node.dir {
