@@ -41,6 +41,18 @@ var imgProps = struct {
 	meta    *docxml.BlockMeta
 }{}
 
+// specialProps keeps the countdown / button / reminder block popover's draft.
+var specialProps = struct {
+	open   bool
+	meta   *docxml.BlockMeta
+	at     *richtext.Attachment
+	label  string
+	src    string
+	date   string
+	clock  string
+	expire string
+}{}
+
 var bgColorNames = []string{
 	"light-red", "light-orange", "light-yellow", "light-green",
 	"light-blue", "light-purple", "light-gray",
@@ -54,6 +66,7 @@ func (a *app) richBlockBar(c *ui.Context) {
 	ui.Row(c).WidthPercent(100).Padding(0, 52, 6, 52).Gap(6).Children(func() {
 		a.calloutButton(c)
 		a.imagePropsButton(c)
+		a.specialPropsButton(c)
 		a.attachButton(c)
 		a.openAttachmentButton(c)
 		a.colorButton(c)
@@ -142,6 +155,59 @@ func (a *app) imagePropsButton(c *ui.Context) {
 	})
 	if imgProps.meta != nil {
 		imgProps.meta.SetAttr("caption", strings.TrimSpace(imgProps.caption))
+	}
+}
+
+// specialPropsButton edits the label and recognized attributes of a
+// countdown, button or reminder attachment. Unknown attributes stay on the
+// preserved meta record and are written back untouched.
+func (a *app) specialPropsButton(c *ui.Context) {
+	at := a.caretAttachment()
+	meta := docxml.AttachmentMeta(at)
+	disabled := meta == nil || (meta.Kind != "countdown" && meta.Kind != "button" && meta.Kind != "time")
+	btn := ui.Button(c, "块属性").Label("块属性").Tooltip("倒计时 / 按钮 / 提醒的文字与属性").FontSize(12).Disabled(disabled)
+	if btn.Clicked() && !disabled {
+		specialProps.meta = meta
+		specialProps.at = at
+		specialProps.label = meta.Text
+		specialProps.src = meta.Attrs["src"]
+		specialProps.date = meta.Attrs["date"]
+		specialProps.clock = meta.Attrs["time"]
+		specialProps.expire = meta.Attrs["expire-time"]
+		specialProps.open = !specialProps.open
+	}
+	ui.Popover(c, btn, &specialProps.open, func() {
+		ui.Column(c).Padding(12).Gap(8).Children(func() {
+			ui.Text(c, "文字").FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.TextInput(c, &specialProps.label)
+			if specialProps.meta == nil {
+				return
+			}
+			switch specialProps.meta.Kind {
+			case "button":
+				ui.Text(c, "链接 / 命令地址").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.TextInput(c, &specialProps.src)
+			case "countdown":
+				ui.Text(c, "目标日期 YYYY-MM-DD").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.TextInput(c, &specialProps.date)
+				ui.Text(c, "目标时间 HH:mm").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.TextInput(c, &specialProps.clock)
+			case "time":
+				ui.Text(c, "截止时间戳（毫秒）").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.TextInput(c, &specialProps.expire)
+			}
+		})
+	})
+	if specialProps.meta != nil {
+		specialProps.meta.Text = strings.TrimSpace(specialProps.label)
+		if specialProps.at != nil {
+			specialProps.at.Name = specialProps.meta.Text
+		}
+		specialProps.meta.SetAttr("src", strings.TrimSpace(specialProps.src))
+		specialProps.meta.SetAttr("date", strings.TrimSpace(specialProps.date))
+		specialProps.meta.SetAttr("time", strings.TrimSpace(specialProps.clock))
+		specialProps.meta.SetAttr("expire-time", strings.TrimSpace(specialProps.expire))
+		a.markXMLDirty()
 	}
 }
 

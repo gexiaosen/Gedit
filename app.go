@@ -1805,8 +1805,24 @@ func (a *app) docxEditorView(c *ui.Context) {
 		return
 	}
 	ui.Column(c).Grow(1).Children(func() {
-		ui.Row(c).WidthPercent(100).Padding(10, 28, 10, 28).Children(func() {
+		ui.Row(c).WidthPercent(100).Padding(10, 28, 0, 28).Gap(6).Children(func() {
 			ui.Text(c, "DocxXML 源码编辑 · 保存前校验 XML，无法解析时不会写入文件").FontSize(11.5).TextColor(c.Theme().TextMuted)
+			btn := ui.Button(c, "表格").Label("表格").Tooltip("合并 / 拆分单元格、列宽").FontSize(12)
+			btn.PopoverMenuButton(func(m *ui.Menu) {
+				if m.Item("合并单元格").Chosen() {
+					a.xmlTableMerge()
+				}
+				if m.Item("拆分单元格").Chosen() {
+					a.xmlTableSplit()
+				}
+				m.Separator()
+				if m.Item("列宽 +20").Chosen() {
+					a.xmlTableColWidth(20)
+				}
+				if m.Item("列宽 -20").Chosen() {
+					a.xmlTableColWidth(-20)
+				}
+			})
 		})
 		ui.Row(c).Grow(1).WidthPercent(100).Padding(0, 20, 0, 20).Children(func() {
 			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(1040)).Fill().Children(func() {
