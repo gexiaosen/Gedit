@@ -74,6 +74,9 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		PanelBacklinks:        true,
 		PanelOutline:          true,
 		PanelInfoRow:          true,
+		ParagraphGap:          DefaultParagraphGap,
+		HeadingScale:          DefaultHeadingScale,
+		EmojiStyle:            DefaultEmojiStyle,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)

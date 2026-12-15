@@ -68,15 +68,14 @@ func (a *app) paletteKeys(c *ui.Context) {
 	if c.FocusTakesText() {
 		return
 	}
+	// Registry-backed shortcuts (Z08): customized or cleared bindings resolve
+	// here; commands without a persisted shortcut keep their factory binding.
+	if a.matchRegistry(c) {
+		return
+	}
 	switch {
-	case c.Shortcut(ui.Cmd, ui.KeyP):
-		a.openPalette(paletteQuick)
 	case c.Shortcut(ui.Cmd, ui.KeyN):
 		a.openNewWindow(a.rel)
-	case c.Shortcut(ui.Cmd, ui.KeyK):
-		a.openPalette(paletteCommands)
-	case c.Shortcut(ui.Cmd, ui.KeySlash):
-		a.shortcutsOpen = true
 	case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyG):
 		a.galleryOpen = true
 	}
@@ -305,52 +304,10 @@ func (a *app) runCommand(id string) {
 	}
 }
 
-// shortcutRow is one line of the shortcut sheet.
-type shortcutRow struct{ keys, what string }
-
-// shortcutRows is the sheet's content: the bindings the app really handles.
-func shortcutRows() []shortcutRow {
-	return []shortcutRow{
-		{"⌘P", i18n.T("palette.cmd.quick")},
-		{"⌘K", "命令面板"},
-		{"⌘/", i18n.T("palette.cmd.shortcuts")},
-		{"⌘⇧G", i18n.T("gal.title")},
-		{"⌘F", "查找与替换（富文本、源码）"},
-		{"⌘Z", "撤销编辑，或撤销最近一次文件操作"},
-		{"Esc", "关闭弹层；专注模式下退出专注"},
-		{"⌘S", "立即保存当前文档"},
-		{"⌘\\", i18n.T("palette.cmd.split")},
-		{"⌘1 / ⌘2", "聚焦主栏 / 第二栏"},
-		{"⌘N", i18n.T("palette.cmd.newwindow")},
-		{"⌘⇧N", i18n.T("palette.cmd.quicknote")},
-		{"F2", "拼写建议 / 修正菜单"},
-		{"Vim", "Normal / Insert / Visual 模式（外观设置中开启）"},
-	}
-}
-
-// shortcutsSheet is a read-only list of the keys the app handles. Quiet lets
-// every key be rebound; that needs a keymap layer, so this sheet documents
-// the bindings instead of pretending to edit them.
+// shortcutsSheet is backed by the Z08 registry; the editable sheet lives in
+// shortcuts.go. The palette overlay keeps calling this wrapper.
 func (a *app) shortcutsSheet(c *ui.Context) {
-	t := c.Theme()
-	ui.Modal(c, &a.shortcutsOpen, func() {
-		ui.Column(c).Width(460).Gap(10).Children(func() {
-			ui.Text(c, i18n.T("shortcuts.title")).FontSize(15).Bold()
-			for _, row := range shortcutRows() {
-				row := row
-				ui.Row(c).WidthPercent(100).Gap(12).Children(func() {
-					ui.Text(c, row.keys).Font("monospace").FontSize(12).Width(70)
-					ui.Text(c, row.what).FontSize(12.5).Grow(1).TextColor(t.Text)
-				})
-			}
-			ui.Text(c, i18n.T("shortcuts.note")).FontSize(11).TextColor(t.TextMuted)
-			ui.Row(c).WidthPercent(100).Justify(ui.End).Children(func() {
-				if ui.Button(c, i18n.T("ac.close")).Clicked() {
-					a.shortcutsOpen = false
-				}
-			})
-		})
-	})
+	a.shortcutSheet(c)
 }
 
 // recentTitles names the recently opened documents for the empty pane, so a

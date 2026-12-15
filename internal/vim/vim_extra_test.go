@@ -206,3 +206,104 @@ func TestScrollHalfPage(t *testing.T) {
 		t.Errorf("CtrlU should move back up: %d -> %d", head, b.head)
 	}
 }
+
+func TestVisualLineSelectAndGv(t *testing.T) {
+	b := &memBuf{text: "aaa\nbbb\nccc"}
+	m := &Machine{}
+	m.Reset()
+
+	m.Handle(key('i'), b)
+	m.Handle(named("Escape"), b)
+
+	m.Handle(key('V'), b)
+	if m.Mode != Visual || m.VisualKind() != 1 {
+		t.Fatalf("V should enter line-wise Visual, got mode=%d kind=%d", m.Mode, m.VisualKind())
+	}
+	m.Handle(key('j'), b)
+	a, h := b.Caret()
+	lo, hi := order(a, h)
+	if lo != 0 || hi != 8 {
+		t.Fatalf("line-wise j selection = [%d,%d), want [0,8)", lo, hi)
+	}
+
+	m.Handle(named("Escape"), b)
+	if m.Mode != Normal || !m.lastVisual {
+		t.Fatal("Escape should remember the visual selection for gv")
+	}
+
+	m.Handle(key('g'), b)
+	m.Handle(key('v'), b)
+	if m.Mode != Visual || m.anchor != lo || m.lastHead != hi {
+		t.Fatalf("gv should restore [%d,%d), got anchor=%d head=%d", lo, hi, m.anchor, m.lastHead)
+	}
+}
+
+func TestStarSearchCurrentWord(t *testing.T) {
+	b := &memBuf{text: "foo bar foo"}
+	m := &Machine{}
+	m.Reset()
+	m.Handle(key('*'), b)
+	if m.lastSearch != "foo" {
+		t.Fatalf("* should search the word under caret, got %q", m.lastSearch)
+	}
+	if m.backward {
+		t.Fatal("* searches forward")
+	}
+	if anchor, _ := b.Caret(); anchor != 8 {
+		t.Fatalf("* should jump to the next foo at 8, got %d", anchor)
+	}
+	m.Handle(key('n'), b)
+	if anchor, _ := b.Caret(); anchor != 0 {
+		t.Fatalf("n wraps to the first foo at 0, got %d", anchor)
+	}
+	m.Handle(key('N'), b)
+	if anchor, _ := b.Caret(); anchor != 8 {
+		t.Fatalf("N goes back to the second foo at 8, got %d", anchor)
+	}
+}
+
+func TestMacroKeysDisabledWithMessage(t *testing.T) {
+	b := &memBuf{text: "abc"}
+	m := &Machine{}
+	m.Reset()
+	if MacroSupported {
+		t.Fatal("macros are intentionally not implemented in this build")
+	}
+	for _, r := range []rune{'q', '@'} {
+		if !m.Handle(key(r), b) {
+			t.Fatalf("%q should be consumed while disabled", r)
+		}
+		if m.Msg == "" {
+			t.Fatalf("%q should explain the disabled status", r)
+		}
+	}
+	if b.text != "abc" {
+		t.Fatal("disabled macro keys must not edit the buffer")
+	}
+}
+
+func TestIMECompositionEscapeAndOperators(t *testing.T) {
+	b := &memBuf{text: "ab\ncd"}
+	m := &Machine{}
+	m.Reset()
+	m.Handle(key('i'), b)
+
+	m.SetIMEComposing(true)
+	if !m.Handle(named("Escape"), b) || m.imeComposing {
+		t.Fatal("first Escape should cancel the IME composition and stay in Insert")
+	}
+	if m.Mode != Insert {
+		t.Fatal("composition cancellation must not leave Insert")
+	}
+	m.Handle(named("Escape"), b)
+	if m.Mode != Normal {
+		t.Fatal("second Escape should leave Insert")
+	}
+
+	m.SetIMEComposing(true)
+	caretBefore := b.anchor
+	m.Handle(key('j'), b)
+	if b.anchor == caretBefore {
+		t.Fatal("Normal motion keys must work while an IME composition is active")
+	}
+}

@@ -25,10 +25,13 @@ import (
 	"github.com/gexiaosen/gedit/internal/ctheme"
 	"github.com/gexiaosen/gedit/internal/datatable"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/emoji"
 	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/fontprefs"
 	"github.com/gexiaosen/gedit/internal/htmlpaste"
 	"github.com/gexiaosen/gedit/internal/htmltext"
 	"github.com/gexiaosen/gedit/internal/i18n"
+	"github.com/gexiaosen/gedit/internal/keymap"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/prefs"
@@ -383,6 +386,21 @@ type app struct {
 	vimCmdOpen       bool
 	vimCmd           string
 	spellLangChoice  int
+
+	// Z08 shortcut registry and Z03/A03/A05 per-library auxiliary stores.
+	// They persist beside settings.json and are rebuilt when the root switches.
+	keymapStore    *keymap.Store
+	fontStore      *fontprefs.Store
+	emojiStore     *emoji.Store
+	shortcutsQuery string
+	shortcutEditID string
+	shortcutInput  string
+	shortcutMsg    string
+	// A05 emoji picker transient state.
+	emojiPickerOpen  bool
+	emojiQuery       string
+	emojiCategory    string
+	emojiStyleChoice int
 
 	// Split pane, secondary top-level windows and the quick-note overlay are
 	// wired in windows.go. The split pane and every secondary window keep
@@ -1159,6 +1177,7 @@ func (a *app) resetZoom() {
 // source editors only (see docs/EDITING-OPTIONS.md).
 func (a *app) srcInput(st *editor.State) func(ui.InputEvent) bool {
 	return func(ev ui.InputEvent) bool {
+		a.trackVimIME(ev)
 		if a.vimSrcInput(ev) {
 			return true
 		}
@@ -1180,9 +1199,17 @@ func (a *app) srcInput(st *editor.State) func(ui.InputEvent) bool {
 		if a.prefs.SmartPunctuation && ev.Kind == ui.InputText && a.replaceSmartPunct(st, ev.Text) {
 			return true
 		}
-		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && !a.prefs.CodeWrapIndent {
-			st.Insert("\n")
+		if ev.Kind == ui.InputText && a.prefs.CJKSpacing && ev.Text != "" && a.insertCJKSpaced(st, ev.Text) {
 			return true
+		}
+		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter {
+			if a.prefs.AutoCalculate && a.calcSourceLine(st) {
+				return true
+			}
+			if !a.prefs.CodeWrapIndent {
+				st.Insert("\n")
+				return true
+			}
 		}
 		return false
 	}
@@ -1944,6 +1971,7 @@ func (a *app) view(c *ui.Context) {
 	a.dialogs(c)
 	a.paletteOverlay(c)
 	a.spellOverlay(c)
+	a.emojiOverlay(c)
 	a.zoomHintOverlay(c)
 	if a.quickNoteOpen {
 		a.quickNoteOverlay(c)

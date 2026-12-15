@@ -38,3 +38,40 @@ func TestNewPrefsNormalization(t *testing.T) {
 		t.Errorf("sort must fall back to name: %q", n.FolderSort)
 	}
 }
+
+func TestNewTypographyAndEmojiDefaults(t *testing.T) {
+	d := Default()
+	if d.ParagraphGap != DefaultParagraphGap || d.HeadingScale != DefaultHeadingScale {
+		t.Errorf("defaults = gap %g scale %g", d.ParagraphGap, d.HeadingScale)
+	}
+	if d.EmojiStyle != DefaultEmojiStyle {
+		t.Errorf("emoji style = %q", d.EmojiStyle)
+	}
+	if d.CJKSpacing || d.AutoCalculate || d.SpellLangFrontMatter {
+		t.Error("new switches default off")
+	}
+}
+
+func TestNormalizeNewFields(t *testing.T) {
+	s := Settings{
+		ParagraphGap:         9,
+		HeadingScale:         0.2,
+		EmojiStyle:           "cartoon",
+		SpellLangFrontMatter: true,
+		CJKSpacing:           true,
+		AutoCalculate:        true,
+	}
+	out := s.Normalize()
+	if out.ParagraphGap != DefaultParagraphGap {
+		t.Errorf("out-of-range gap = %g", out.ParagraphGap)
+	}
+	if out.HeadingScale != DefaultHeadingScale {
+		t.Errorf("out-of-range scale = %g", out.HeadingScale)
+	}
+	if out.EmojiStyle != DefaultEmojiStyle {
+		t.Errorf("unknown emoji style = %q", out.EmojiStyle)
+	}
+	if !out.SpellLangFrontMatter || !out.CJKSpacing || !out.AutoCalculate {
+		t.Error("boolean switches must survive normalization")
+	}
+}

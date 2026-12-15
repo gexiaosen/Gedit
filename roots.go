@@ -9,7 +9,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/emoji"
+	"github.com/gexiaosen/gedit/internal/fontprefs"
 	"github.com/gexiaosen/gedit/internal/i18n"
+	"github.com/gexiaosen/gedit/internal/keymap"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/pins"
 	"github.com/gexiaosen/gedit/internal/prefs"
@@ -24,6 +27,19 @@ import (
 func (a *app) bootLibrary() {
 	a.prefs = prefs.Load(a.root)
 	a.applyPanePrefs()
+	a.keymapStore = keymap.New(a.root)
+	a.fontStore = fontprefs.New(a.root)
+	a.emojiStore = emoji.NewStore(a.root)
+	a.shortcutsQuery = ""
+	a.shortcutEditID = ""
+	a.shortcutInput = ""
+	a.shortcutMsg = ""
+	a.emojiPickerOpen = false
+	a.emojiQuery = ""
+	a.emojiCategory = ""
+	if a.prefs.EmojiStyle == prefs.EmojiStyleText {
+		a.emojiStyleChoice = 1
+	}
 	a.themeCacheName = ""
 	a.themeCache = nil
 	a.themeLoadErr = ""
