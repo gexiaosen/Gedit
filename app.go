@@ -208,6 +208,7 @@ type app struct {
 	dtFormIdx     int
 	dtLocateKey   string
 	dtRelCache    map[string]*datatable.Table
+	fenceCache    map[string]fenceTableEntry
 	dtFilterDraft map[string]string
 	// v3: lazily prepared view for the virtualized flat table, the discovered
 	// Obsidian `.base` external views, the active base name, and the list
@@ -331,6 +332,8 @@ type app struct {
 	commentThreads    []*comment.Thread
 	commentFilter     int
 	commentDrafts     map[string]*string
+	commentEditDrafts map[string]*string
+	commentEditing    map[string]bool
 	commentNewText    string
 	commentPending    string
 	commentWhole      bool
@@ -765,6 +768,8 @@ func (a *app) open(f library.File) {
 	a.commentOpen = false
 	a.commentFilter = 0
 	a.commentDrafts = map[string]*string{}
+	a.commentEditDrafts = map[string]*string{}
+	a.commentEditing = map[string]bool{}
 	a.commentNewText = ""
 	a.commentPending = ""
 	a.commentWhole = false

@@ -17,7 +17,7 @@ func TestTypeSpecMapping(t *testing.T) {
 		}
 	}
 	for _, typ := range []FieldType{TypeText, TypeNumber, TypeDate, TypeCheckbox, TypeSelect,
-		TypeMultiSelect, TypeURL, TypeRelation, TypeFormula} {
+		TypeMultiSelect, TypeURL, TypeRelation, TypeNote, TypeFormula} {
 		if _, ok := seen[typ]; !ok {
 			t.Errorf("映射表缺少类型 %s", typ)
 		}
@@ -31,10 +31,24 @@ func TestTypeSpecMapping(t *testing.T) {
 	if seen[TypeFormula].Stored {
 		t.Error("公式列不应物理存储")
 	}
-	for _, typ := range []FieldType{TypeText, TypeNumber, TypeDate, TypeSelect, TypeMultiSelect, TypeURL, TypeRelation} {
+	for _, typ := range []FieldType{TypeText, TypeNumber, TypeDate, TypeSelect, TypeMultiSelect, TypeURL, TypeRelation, TypeNote} {
 		if !seen[typ].Stored {
 			t.Errorf("类型 %s 应物理存储", typ)
 		}
+	}
+}
+
+func TestNoteTypeStoredAndTrimmed(t *testing.T) {
+	spec := TypeSpecOf(TypeNote)
+	if spec == nil || !spec.Stored || spec.Affinity != "TEXT" {
+		t.Fatalf("note spec = %+v", spec)
+	}
+	if !ValidType("note") {
+		t.Fatal("note 未登记为合法字段类型")
+	}
+	v, changed := NormalizeCell(TypeNote, nil, "  笔记.md  ")
+	if v != "笔记.md" || !changed {
+		t.Fatalf("note normalize = %q, changed %v", v, changed)
 	}
 }
 

@@ -69,7 +69,7 @@ func TestCmdDatatableListShowRows(t *testing.T) {
 		t.Fatalf("types: %s", out)
 	}
 	types, _ := out["types"].([]any)
-	if len(types) != 9 {
+	if len(types) != 10 {
 		t.Fatalf("type count = %d", len(types))
 	}
 }

@@ -38,6 +38,7 @@ const (
 	TypeMultiSelect FieldType = "multiselect"
 	TypeURL         FieldType = "url"
 	TypeRelation    FieldType = "relation"
+	TypeNote        FieldType = "note"
 	TypeFormula     FieldType = "formula"
 )
 
@@ -45,7 +46,7 @@ const (
 func ValidType(t string) bool {
 	switch FieldType(t) {
 	case TypeText, TypeNumber, TypeDate, TypeCheckbox, TypeSelect, TypeMultiSelect,
-		TypeURL, TypeFormula, TypeRelation:
+		TypeURL, TypeFormula, TypeRelation, TypeNote:
 		return true
 	}
 	return false

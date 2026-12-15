@@ -379,6 +379,61 @@ func (a *app) submitReply(threadID string) {
 	a.flushComments()
 }
 
+// R01: inline reply editing. The write goes through comment.Thread.EditReply,
+// the same storage path as the CLI `comment edit`, so the Edited timestamp
+// and the own-reply check are shared by both surfaces.
+func (a *app) editKey(threadID, replyID string) string { return threadID + "\x1f" + replyID }
+
+func (a *app) editReplyDraft(threadID, replyID string) *string {
+	if a.commentEditDrafts == nil {
+		a.commentEditDrafts = map[string]*string{}
+	}
+	k := a.editKey(threadID, replyID)
+	if a.commentEditDrafts[k] == nil {
+		s := ""
+		a.commentEditDrafts[k] = &s
+	}
+	return a.commentEditDrafts[k]
+}
+
+func (a *app) startReplyEdit(th *comment.Thread, r *comment.Reply) {
+	if a.commentEditing == nil {
+		a.commentEditing = map[string]bool{}
+	}
+	a.commentEditing[a.editKey(th.ID, r.ID)] = true
+	*a.editReplyDraft(th.ID, r.ID) = r.Text
+}
+
+func (a *app) cancelReplyEdit(threadID, replyID string) {
+	k := a.editKey(threadID, replyID)
+	delete(a.commentEditing, k)
+	delete(a.commentEditDrafts, k)
+}
+
+func (a *app) submitReplyEdit(threadID, replyID string) {
+	var th *comment.Thread
+	for _, t := range a.commentThreads {
+		if t.ID == threadID {
+			th = t
+			break
+		}
+	}
+	if th == nil {
+		return
+	}
+	text := strings.TrimSpace(*a.editReplyDraft(threadID, replyID))
+	if text == "" {
+		a.cancelReplyEdit(threadID, replyID)
+		return
+	}
+	if _, err := th.EditReply(replyID, a.prefs.AuthorName(), text); err != nil {
+		a.commentErr = err.Error()
+		return
+	}
+	a.cancelReplyEdit(threadID, replyID)
+	a.flushComments()
+}
+
 func (a *app) toggleSolve(th *comment.Thread) {
 	if th.Solved {
 		th.Solved = false
@@ -672,6 +727,20 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 		})
 		for i := range th.Replies {
 			r := &th.Replies[i]
+			if a.commentEditing[a.editKey(th.ID, r.ID)] {
+				ui.Column(c).Gap(2).Children(func() {
+					field := ui.TextInput(c, a.editReplyDraft(th.ID, r.ID)).Placeholder(i18n.T("cm.replyPlaceholder")).Grow(1)
+					ui.Row(c).Gap(6).Children(func() {
+						if ui.PrimaryButton(c, i18n.T("cm.save")).Clicked() || field.Submitted() {
+							a.submitReplyEdit(th.ID, r.ID)
+						}
+						if ui.Button(c, i18n.T("cm.cancel")).Clicked() {
+							a.cancelReplyEdit(th.ID, r.ID)
+						}
+					})
+				})
+				continue
+			}
 			ui.Column(c).Gap(2).Children(func() {
 				ui.Row(c).Gap(6).Children(func() {
 					ui.Text(c, r.Author).FontSize(11).TextColor(semTextMuted(t))
@@ -680,6 +749,9 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 				ui.Text(c, r.Text).FontSize(12).MaxLines(6)
 				ui.Row(c).Gap(4).Wrap().Children(func() {
 					a.reactionChips(c, r.Reactions, func(emoji string) { a.toggleReplyReaction(th, i, emoji) })
+					if ui.Button(c, i18n.T("cm.edit")).Clicked() {
+						a.startReplyEdit(th, r)
+					}
 				})
 			})
 		}

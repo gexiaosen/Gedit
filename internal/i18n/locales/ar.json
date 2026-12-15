@@ -195,7 +195,7 @@
   "cli.help.cat": "Usage: gedit cat <rel>\n\nطباعة محتوى المستند: .md / .markdown كما هو؛ .xml يطبع Markdown من docxml.ToMarkdown.\nخروج 1 إذا لم يوجد المستند.\n",
   "cli.help.check": "Usage: gedit check [--fix]\n\nHealth report: broken links, duplicate anchors, unreferenced attachments, unterminated front matter.\n",
   "cli.help.comment": "Usage:\n  gedit comment list <doc> [--state open|resolved|all] [--json]\n      عرض التعليقات؛ --state يصفّح مفتوحة / محلولة / الكل (افتراضي open).\n  gedit comment add <doc> --body \"text\" [--author name] [--quote \"quote\"] [--block N]\n      إضافة تعليق. --quote يشير إلى النص الأصلي (يعيد استخدام فهرس الكتلة +\n      الاقتباس + مرساة QuoteHash Hit / Relocated / Orphan)؛ --block N يحدد فهرس الكتلة مباشرة؛\n      دون كليهما يكون تعليقًا على الصفحة بأكملها.\n  gedit comment reply <doc> <comment-id> --body \"text\" [--author name]\n      الرد على تعليق موجود.\n  gedit comment resolve <doc> <comment-id>\n      وضع علامة حل على التعليق.\n  gedit comment reopen <doc> <comment-id>\n      إعادة فتح تعليق محلول.\n  gedit comment delete <doc> <comment-id> [--yes]\n      حذف تعليق؛ بدون --yes يعاين فقط ما سيُحذف ويخرج بالرمز 1.\n  gedit comment react <doc> <comment-id> <emoji>\n      تبديل تفاعل الرموز التعبيرية للقارئ الحالي (انقر مرة أخرى للإلغاء).\n\nمعرفات التعليقات مطابقة لواجهة GUI والجانب الجانبي و XML؛ الكتابة تمر عبر حفظ ذري ولقطات إصدار.\n",
-  "cli.help.datatable": "أوامر datatable الفرعية: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types؛ الكتابة dry-run حتى --apply",
+  "cli.help.datatable": "أوامر datatable الفرعية: list / show / rows / insert-row / update-cell / delete-row / add-col / add-field / rename-field / delete-field / delete-col / reorder-field / set-view / migrate-schema / types؛ الكتابة dry-run حتى --apply",
   "cli.help.delete": "Usage: gedit delete <doc> --block <index>\n\nDelete a block (Markdown). Dry-run by default, --apply writes.\n",
   "cli.help.duplicate": "Usage: gedit duplicate <doc> [--to target]\n\nCopy the document; never overwrites an existing target.\n",
   "cli.help.export": "Usage: gedit export <rel> --format html|md|pdf|txt --out <file>\n\nhtml يصدّر HTML مستقلًا؛ md نسخة Markdown منسقة؛ txt نصًا خالصًا؛ pdf يصيّر HTML ثم يستدعي محوّلًا محليًا (chromium / chromium-browser / google-chrome / weasyprint / pandoc؛ يخرج 1 إذا غاب). --out مطلوب.",
@@ -807,5 +807,14 @@
   "feat.backup.remote": "جهاز بعيد {{.Remote}} · فرع {{.Branch}}",
   "feat.backup.ahead": "متقدم {{.Ahead}} / متأخر {{.Behind}}",
   "feat.backup.push": "دفع اللقطة إلى جهاز بعيد",
-  "feat.backup.pushed": "تم الدفع إلى الجهاز البعيد"
+  "feat.backup.pushed": "تم الدفع إلى الجهاز البعيد",
+  "dt.typeNote": "ملاحظة",
+  "feat.update.download": "تنزيل التحديث",
+  "feat.update.downloading": "جارٍ التنزيل…",
+  "feat.update.downloaded": "تم الحفظ في المجلد المؤقت: {{.Path}} ({{.Size}} بايت، SHA-256 {{.Sha}})",
+  "feat.update.downloadFailed": "فشل التنزيل أو التحقق: {{.Error}}",
+  "feat.update.osBlocked": "نظامك أقدم مما يتطلبه التحديث ({{.MinOS}} أو أحدث)",
+  "cm.edit": "تحرير",
+  "cm.save": "حفظ",
+  "cm.cancel": "إلغاء"
 }

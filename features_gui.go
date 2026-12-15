@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -23,6 +24,9 @@ type featState struct {
 	privacy      telemetry.Settings
 	crashSet     crash.Settings
 	rep          *update.Report
+	dl           *update.DownloadReport
+	dlErr        string
+	dlBusy       bool
 	guideRel     string
 	guideCreated bool
 	backupRep    backup.PushReport
@@ -90,6 +94,7 @@ func (a *app) featuresPanel(c *ui.Context) {
 		if ui.Button(c, i18n.T("feat.update.check")).Clicked() {
 			rep, err := update.Check(context.Background(), nil, "", appver.Version, "", "")
 			feat.rep = rep
+			feat.dl, feat.dlErr, feat.dlBusy = nil, "", false
 			if err != nil {
 				feat.msg = err.Error()
 			}
@@ -105,6 +110,36 @@ func (a *app) featuresPanel(c *ui.Context) {
 					ui.Text(c, i18n.T("feat.update.available", map[string]any{"Version": feat.rep.Latest})).FontSize(11).Bold()
 					if feat.rep.Notes != "" {
 						ui.Text(c, feat.rep.Notes).FontSize(10.5).TextColor(c.Theme().TextMuted).MaxWidth(280)
+					}
+					switch {
+					case !feat.rep.OSOK:
+						ui.Text(c, i18n.T("feat.update.osBlocked", map[string]any{"MinOS": feat.rep.MinOS})).
+							FontSize(10.5).TextColor(c.Theme().Danger).MaxWidth(280)
+					case feat.rep.Asset != nil:
+						dlBtn := ui.Button(c, i18n.T("feat.update.download")).Disabled(feat.dlBusy)
+						if dlBtn.Clicked() {
+							feat.dlBusy = true
+							feat.dl, feat.dlErr = nil, ""
+							dl, err := update.Download(context.Background(), nil, *feat.rep.Asset, "", "", false, os.Getenv("GEDIT_UPDATE_PUBKEY"))
+							feat.dlBusy = false
+							if err != nil {
+								feat.dlErr = err.Error()
+							} else {
+								feat.dl = dl
+							}
+						}
+						if feat.dlBusy {
+							ui.Text(c, i18n.T("feat.update.downloading")).FontSize(10.5).TextColor(c.Theme().TextMuted)
+						}
+						if feat.dl != nil {
+							ui.Text(c, i18n.T("feat.update.downloaded", map[string]any{
+								"Path": feat.dl.Path, "Size": feat.dl.Size, "Sha": feat.dl.SHA256,
+							})).FontSize(10.5).TextColor(c.Theme().TextMuted).MaxWidth(280)
+						}
+						if feat.dlErr != "" {
+							ui.Text(c, i18n.T("feat.update.downloadFailed", map[string]any{"Error": feat.dlErr})).
+								FontSize(10.5).TextColor(c.Theme().Danger).MaxWidth(280)
+						}
 					}
 				} else {
 					ui.Text(c, i18n.T("feat.update.latest")).FontSize(10.5).TextColor(c.Theme().TextMuted)

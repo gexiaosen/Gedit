@@ -12,6 +12,7 @@ CLI 与 GUI 创建的评论可以互相操作：评论 id、回复 id、引文�
 ```
 gedit comment list <文档> [--state open|resolved|all] [--json]
 gedit comment add  <文档> --body "文本" [--author 名字] [--quote "原文"] [--block N]
+gedit comment add  <文档> --body "文本" --start-block N --start-offset K --end-block M --end-offset L
 gedit comment reply <文档> <评论id> --body "文本" [--author 名字]
 gedit comment resolve <文档> <评论id>
 gedit comment reopen  <文档> <评论id>
@@ -25,6 +26,7 @@ gedit comment react  <文档> <评论id> <emoji>
 
 - `--quote "原文"`：只给引文。保存时复用 GUI 同一套解析：先按块索引 + 引文 + `QuoteHash` 命中（Hit）；哈希漂移后按子串在其他块/区间重定位（Relocated）；找不到则标记为失效评论（Orphaned），保留为全文评论。
 - `--block N`：直接给定块索引（从 0 开始），区间覆盖整块；同时给 `--quote` 时引文优先。
+- 范围参数 `--start-block / --start-offset / --end-block / --end-offset`：跨块引用时使用；偏移按 rune 计数，块索引或偏移越界退出码 1，四个参数缺任意一个退出码 2。引文自动从起始块偏移处到结束块偏移处截取，并写入 `QuoteHash`。范围参数不能与 `--block` 同时使用。
 - 两者都不给：全文评论（`whole`）。
 - 块来自文档纯文本：Markdown 去掉 front matter 后按行，DocxXML 按 `PlainText` 行；与 GUI 源文本模式一致。
 
@@ -73,3 +75,4 @@ gedit comment react  <文档> <评论id> <emoji>
 - GUI 新建/回复/解决/重开/反应 → CLI `list` 可见，`reply` / `resolve` / `reopen` / `react` / `delete` 可操作。
 - CLI 新建的线程与锚点，GUI 打开后按同一 `Resolve` 逻辑刷新命中/重定位/失效状态。
 - Markdown sidecar 与 XML `<comments>` 块都可以被任一侧直接读写；不支持评论的文档类型退出码 1。
+- GUI 内联编辑评论正文与 CLI `comment edit` 共用 `comment.Thread.EditReply` 写入路径：改写正文并写入 `Edited` 时间戳；非本人回复（actor 非空且作者不同）拒绝，空正文拒绝。

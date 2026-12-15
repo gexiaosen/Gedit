@@ -15,7 +15,6 @@ import (
 	"github.com/egoist/mygo/ui/command"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/richtext"
-	"github.com/gexiaosen/gedit/internal/datatable"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
@@ -93,7 +92,7 @@ func (a *app) renderDataTable(c *ui.Context, view *markdown.CodeBlockView) {
 	var header []string
 	var rows [][]string
 	if spec.Src != "" {
-		table, err := datatable.Open(a.root, spec.Src)
+		table, err := a.fenceTable(spec.Src)
 		if err != nil {
 			ui.Column(c).Padding(8).Children(func() {
 				ui.Text(c, i18n.T("aux.datatableError", map[string]any{"Error": err.Error()}))

@@ -89,6 +89,12 @@ func TypeSpecs() []TypeSpec {
 			Description: "跨表关联，弱引用、无外键约束",
 		},
 		{
+			Type: TypeNote, Affinity: "TEXT", Stored: true,
+			Encoding:    "库内文档的相对路径（与笔记链接同一种引用）；Trim 后存储，不做存在性校验",
+			Empty:       "空字符串 = 未链接文档",
+			Description: "笔记列，点击跳转到库内另一篇文档（弱引用，无外键约束）",
+		},
+		{
 			Type: TypeFormula, Affinity: "-", Stored: false, InMemory: true,
 			Encoding:    "不入库：表达式保存在元数据 JSON，显示值在加载/渲染时重算",
 			Empty:       "公式列没有空值概念；公式错误显示错误标签，不影响原始行",
@@ -157,7 +163,7 @@ func NormalizeCell(typ FieldType, options []string, input string) (value string,
 		parts := splitMultiSelect(trimmed)
 		canon := strings.Join(parts, "|")
 		return canon, canon != input
-	case TypeURL, TypeRelation, TypeSelect, TypeText:
+	case TypeURL, TypeRelation, TypeNote, TypeSelect, TypeText:
 		return trimmed, trimmed != input
 	case TypeFormula:
 		return "", false

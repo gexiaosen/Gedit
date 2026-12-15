@@ -239,6 +239,20 @@ func threadRow(t *comment.Thread) cliThread {
 	return row
 }
 
+func sliceRunesCLI(s string, lo, hi int) string {
+	r := []rune(s)
+	if lo < 0 {
+		lo = 0
+	}
+	if hi > len(r) {
+		hi = len(r)
+	}
+	if lo >= hi {
+		return ""
+	}
+	return string(r[lo:hi])
+}
+
 func truncateRunesCLI(s string, n int) string {
 	r := []rune(strings.TrimSpace(s))
 	if len(r) <= n {
@@ -317,7 +331,14 @@ func (c *cli) commentAdd(argv []string) int {
 	author := fs.String("author", "", "评论作者（默认取偏好或 USER）")
 	quote := fs.String("quote", "", "引用的原文")
 	block := fs.Int("block", -1, "直接给定块索引（从 0 开始）")
-	if err := fs.Parse(reorderArgs(argv, nil, []string{"body", "author", "quote", "block"})); err != nil {
+	startBlock := fs.Int("start-block", -1, "范围评论：起始块索引（从 0 开始）")
+	startOffset := fs.Int("start-offset", -1, "范围评论：起始块内 rune 偏移")
+	endBlock := fs.Int("end-block", -1, "范围评论：结束块索引（从 0 开始）")
+	endOffset := fs.Int("end-offset", -1, "范围评论：结束块内 rune 偏移")
+	if err := fs.Parse(reorderArgs(argv, nil, []string{
+		"body", "author", "quote", "block",
+		"start-block", "start-offset", "end-block", "end-offset",
+	})); err != nil {
 		return c.failUsage("解析 comment add 参数: %v", err)
 	}
 	args := fs.Args()
@@ -342,7 +363,46 @@ func (c *cli) commentAdd(argv []string) int {
 	th := &comment.Thread{Quote: quoteText}
 	ids := comment.ReplyIDs(doc.threads)
 
+	rangeGiven := *startBlock >= 0 || *startOffset >= 0 || *endBlock >= 0 || *endOffset >= 0
 	switch {
+	case rangeGiven:
+		if *block >= 0 {
+			return c.failUsage("范围评论参数不能与 --block 同时使用")
+		}
+		if *startBlock < 0 || *startOffset < 0 || *endBlock < 0 || *endOffset < 0 {
+			return c.failUsage("范围评论需要完整的 --start-block --start-offset --end-block --end-offset")
+		}
+		if *startBlock >= len(doc.blocks) || *endBlock >= len(doc.blocks) || *startBlock < 0 || *endBlock < 0 {
+			return c.failBusiness("块索引超出范围: %d / %d（共 %d 块）", *startBlock, *endBlock, len(doc.blocks))
+		}
+		startText := doc.blocks[*startBlock].Text
+		endText := doc.blocks[*endBlock].Text
+		startRunes, endRunes := len([]rune(startText)), len([]rune(endText))
+		if *startOffset < 0 || *startOffset > startRunes || *endOffset < 0 || *endOffset > endRunes {
+			return c.failBusiness("偏移超出块文本范围: 起始 %d/%d，结束 %d/%d", *startOffset, startRunes, *endOffset, endRunes)
+		}
+		if *startBlock == *endBlock && *startOffset > *endOffset {
+			return c.failBusiness("结束偏移不能小于起始偏移")
+		}
+		var quoteSpan string
+		if *startBlock == *endBlock {
+			quoteSpan = sliceRunesCLI(startText, *startOffset, *endOffset)
+		} else {
+			quoteSpan = strings.TrimSpace(sliceRunesCLI(startText, *startOffset, startRunes) + sliceRunesCLI(endText, 0, *endOffset))
+		}
+		th.Anchor = &comment.Anchor{
+			BlockIndex:  *startBlock,
+			BlockTag:    doc.blocks[*startBlock].Tag,
+			RangeStart:  *startOffset,
+			RangeEnd:    *endOffset,
+			Quote:       quoteSpan,
+			QuoteHash:   comment.HashQuote(quoteSpan),
+			StartBlock:  *startBlock,
+			EndBlock:    *endBlock,
+			StartOffset: *startOffset,
+			EndOffset:   *endOffset,
+		}
+		th.Quote = quoteSpan
 	case *block >= 0:
 		if *block >= len(doc.blocks) {
 			return c.failBusiness("%s", c.t("cli.comment.blockOOR", map[string]any{

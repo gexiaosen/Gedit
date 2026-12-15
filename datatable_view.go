@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ var tableTypeLabels = map[datatable.FieldType]string{
 	datatable.TypeURL:         i18n.T("dt.typeURL"),
 	datatable.TypeFormula:     i18n.T("dt.typeFormula"),
 	datatable.TypeRelation:    i18n.T("dt.typeRelation"),
+	datatable.TypeNote:        i18n.T("dt.typeNote"),
 }
 
 var tableTypeLabelOrder = []string{
@@ -141,6 +143,40 @@ func (a *app) initDtViewState(t *datatable.Table) {
 
 // commitWorking persists the active view definition and active-view name to
 // the metadata JSON. It never writes the CSV: view setup is metadata only.
+// fenceTableEntry caches one embedded ```datatable fence's source table
+// together with the newest source mtime captured at load.
+type fenceTableEntry struct {
+	mod   time.Time
+	table *datatable.Table
+}
+
+// fenceTable opens the table referenced by an embedded datatable fence,
+// reusing the cached Table only when neither the CSV fallback nor the SQLite
+// database changed since the last load. The fence therefore re-reads its
+// source on the next render after an in-app edit, a CLI write or switching
+// back from the full table view: rows stay fresh without an event bus.
+func (a *app) fenceTable(rel string) (*datatable.Table, error) {
+	if a.fenceCache == nil {
+		a.fenceCache = map[string]fenceTableEntry{}
+	}
+	newest := time.Time{}
+	if fi, err := os.Stat(filepath.Join(a.root, filepath.FromSlash(rel))); err == nil {
+		newest = fi.ModTime()
+	}
+	if fi, err := os.Stat(datatable.SQLiteDBPath(a.root, rel)); err == nil && fi.ModTime().After(newest) {
+		newest = fi.ModTime()
+	}
+	if e, ok := a.fenceCache[rel]; ok && !newest.After(e.mod) {
+		return e.table, nil
+	}
+	t, err := datatable.Open(a.root, rel)
+	if err != nil {
+		return nil, err
+	}
+	a.fenceCache[rel] = fenceTableEntry{mod: newest, table: t}
+	return t, nil
+}
+
 func (a *app) commitWorking() {
 	if a.dt == nil || a.root == "" {
 		return

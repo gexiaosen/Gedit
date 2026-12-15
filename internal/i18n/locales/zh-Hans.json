@@ -195,7 +195,7 @@
   "cli.help.cat": "用法: gedit cat <相对路径>\n\n输出文档内容: .md / .markdown 原样输出；.xml 输出 docxml.ToMarkdown\n得到的 Markdown。文档未找到退出 1。\n",
   "cli.help.check": "用法: gedit check [--fix]\n\n库内体检：坏链、重复标题锚点、未引用附件、未闭合 front matter。\n\n选项:\n  --fix   自动清理未引用附件（可撤销）；其余问题需人工确认\n  --json  以 JSON 输出\n退出码: 0 无问题；1 仍有问题；2 参数错误\n",
   "cli.help.comment": "用法:\n  gedit comment list <文档> [--state open|resolved|all] [--json]\n      列出评论；--state 筛选未解决 / 已解决 / 全部（默认 open）。\n  gedit comment add <文档> --body \"文本\" [--author 名字] [--quote \"原文\"] [--block N]\n      新建评论。--quote 引用原文（复用块索引 + 引文 + QuoteHash 的\n      Hit / Relocated / Orphan 三级锚点）；--block N 直接给定块索引；\n      都不给则为全文评论。\n  gedit comment reply <文档> <评论id> --body \"文本\" [--author 名字]\n      回复一条已有评论。\n  gedit comment resolve <文档> <评论id>\n      把评论标记为已解决。\n  gedit comment reopen <文档> <评论id>\n      重新打开一条已解决的评论。\n  gedit comment delete <文档> <评论id> [--yes]\n      删除评论；不加 --yes 只预览将删除什么并以退出码 1 结束。\n  gedit comment react <文档> <评论id> <emoji>\n      切换当前读者对该评论的表情反应（再次点击取消）。\n\n评论 id 与 GUI、sidecar / XML 中的 id 完全一致；写盘走原子写与版本快照。\n",
-  "cli.help.datatable": "datatable 子命令: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types；写操作默认 dry-run，加 --apply 落盘",
+  "cli.help.datatable": "datatable 子命令: list / show / rows / insert-row / update-cell / delete-row / add-col / add-field / rename-field / delete-field / delete-col / reorder-field / set-view / migrate-schema / types；写操作默认 dry-run，加 --apply 落盘",
   "cli.help.delete": "用法: gedit delete <文档> --block <序号>\n\n删除指定块（Markdown）。默认 dry-run，--apply 写入。\n",
   "cli.help.duplicate": "用法: gedit duplicate <文档> [--to 目标路径]\n\n复制文档为新副本；默认 dry-run，--apply 写入；不覆盖已存在目标。\n",
   "cli.help.export": "用法: gedit export <相对路径> --format html|md|pdf|txt --out <文件>\n\nhtml 导出独立 HTML；md 导出规范化 Markdown 副本；txt 导出纯文本；pdf 先导出 HTML 再调用本机转换器（chromium / chromium-browser / google-chrome / weasyprint / pandoc，缺失时退出 1 并提示）。--out 必填。",
@@ -807,5 +807,14 @@
   "feat.backup.remote": "远程 {{.Remote}} · 分支 {{.Branch}}",
   "feat.backup.ahead": "领先 {{.Ahead}} / 落后 {{.Behind}}",
   "feat.backup.push": "推送快照到远程",
-  "feat.backup.pushed": "已推送到远程"
+  "feat.backup.pushed": "已推送到远程",
+  "dt.typeNote": "笔记",
+  "feat.update.download": "下载更新",
+  "feat.update.downloading": "正在下载…",
+  "feat.update.downloaded": "已下载到临时目录：{{.Path}}（{{.Size}} 字节，SHA-256 {{.Sha}}）",
+  "feat.update.downloadFailed": "下载或校验失败：{{.Error}}",
+  "feat.update.osBlocked": "当前系统版本低于更新要求（需要 {{.MinOS}} 或更高）",
+  "cm.edit": "编辑",
+  "cm.save": "保存",
+  "cm.cancel": "取消"
 }

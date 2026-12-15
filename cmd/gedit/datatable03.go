@@ -32,7 +32,7 @@ func (c *cli) cmdDatatable(argv []string) int {
 		return exitOK
 	}
 	if len(argv) == 0 {
-		return c.failUsage("datatable 需要子命令: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types")
+		return c.failUsage("datatable 需要子命令: list / show / rows / insert-row / update-cell / delete-row / add-col / add-field / rename-field / delete-field / delete-col / reorder-field / set-view / migrate-schema / types")
 	}
 	sub, rest := argv[0], argv[1:]
 	switch sub {
@@ -48,8 +48,14 @@ func (c *cli) cmdDatatable(argv []string) int {
 		return c.dtUpdateCell(rest)
 	case "delete-row":
 		return c.dtDeleteRow(rest)
-	case "add-col":
+	case "add-col", "add-field":
 		return c.dtAddCol(rest)
+	case "rename-field":
+		return c.dtRenameField(rest)
+	case "delete-field", "delete-col":
+		return c.dtDeleteField(rest)
+	case "reorder-field":
+		return c.dtReorderField(rest)
 	case "set-view":
 		return c.dtSetView(rest)
 	case "migrate-schema":
@@ -386,6 +392,127 @@ func (c *cli) dtAddCol(argv []string) int {
 		}
 	}
 	return c.dtPersist(tbl, rel, fmt.Sprintf("新增列 %s (%s)", *name, *typ), apply)
+}
+
+// dtPersistSchema writes the field metadata before the rows, mirroring
+// dtAddCol: a schema mutation is only persisted when --apply is given, and
+// the dry-run branch reports its plan without touching disk.
+func (c *cli) dtPersistSchema(tbl *datatable.Table, rel, summary string, apply bool) int {
+	if !apply {
+		return c.dtPersist(tbl, rel, summary, false)
+	}
+	if err := tbl.SaveMeta(c.root, tbl.DefaultSortColumn(), tbl.DefaultSortDesc()); err != nil {
+		return c.failBusiness("保存字段元数据失败: %v", err)
+	}
+	return c.dtPersist(tbl, rel, summary, true)
+}
+
+func (c *cli) dtRenameField(argv []string) int {
+	fs := newFlagSet("datatable rename-field", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.datatable")) })
+	field := fs.String("field", "", "原字段名")
+	name := fs.String("name", "", "新字段名")
+	apply, _, args, code := c.parseEditArgs(fs, argv, nil, []string{"field", "name"})
+	if code != 0 {
+		return code
+	}
+	if len(args) != 1 {
+		return c.failUsage("datatable rename-field 需要一个数据表路径")
+	}
+	tbl, rel, code := c.dtLoad(args[0])
+	if code != 0 {
+		return code
+	}
+	if *field == "" || *name == "" {
+		return c.failUsage("rename-field 需要 --field 与 --name")
+	}
+	ci := tbl.ColumnIndex(*field)
+	if ci < 0 {
+		return c.failBusiness("字段不存在: %s（现有: %s）", *field, tbl.FieldNames())
+	}
+	newName := strings.TrimSpace(*name)
+	if newName == "" {
+		return c.failUsage("新字段名不能为空")
+	}
+	if dup := tbl.ColumnIndex(newName); dup >= 0 && dup != ci {
+		return c.failBusiness("字段已存在: %s", newName)
+	}
+	oldName := tbl.Fields[ci].Name
+	if err := tbl.RenameField(ci, newName); err != nil {
+		return c.failBusiness("重命名字段失败: %v", err)
+	}
+	// Keep saved view filters / sorts / groups pointing at the renamed column.
+	tbl.RenameReferences(oldName, newName)
+	return c.dtPersistSchema(tbl, rel, fmt.Sprintf("字段 %s 改名为 %s", oldName, newName), apply)
+}
+
+func (c *cli) dtDeleteField(argv []string) int {
+	fs := newFlagSet("datatable delete-field", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.datatable")) })
+	field := fs.String("field", "", "要删除的字段名")
+	force := fs.Bool("force", false, "即使被视图引用也强制删除（默认拒绝并列出引用）")
+	apply, _, args, code := c.parseEditArgs(fs, argv, []string{"force"}, []string{"field"})
+	if code != 0 {
+		return code
+	}
+	if len(args) != 1 {
+		return c.failUsage("datatable delete-field 需要一个数据表路径")
+	}
+	tbl, rel, code := c.dtLoad(args[0])
+	if code != 0 {
+		return code
+	}
+	if *field == "" {
+		return c.failUsage("delete-field 需要 --field")
+	}
+	ci := tbl.ColumnIndex(*field)
+	if ci < 0 {
+		return c.failBusiness("字段不存在: %s（现有: %s）", *field, tbl.FieldNames())
+	}
+	refs := tbl.FieldReferences(*field)
+	if len(refs) > 0 && !*force {
+		desc := make([]string, 0, len(refs))
+		for _, r := range refs {
+			desc = append(desc, fmt.Sprintf("视图 %s 的 %s", r.View, r.Slot))
+		}
+		return c.failBusiness("字段 %q 被 %d 处视图配置引用（%s）；确认删除请加 --force", *field, len(refs), strings.Join(desc, "；"))
+	}
+	if *force {
+		tbl.DropReferences(*field)
+	}
+	if err := tbl.RemoveField(ci); err != nil {
+		return c.failBusiness("删除字段失败: %v", err)
+	}
+	return c.dtPersistSchema(tbl, rel, fmt.Sprintf("删除字段 %s", *field), apply)
+}
+
+func (c *cli) dtReorderField(argv []string) int {
+	fs := newFlagSet("datatable reorder-field", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.datatable")) })
+	field := fs.String("field", "", "要移动的字段名")
+	index := fs.Int("index", -1, "新位置（从 0 开始，按显示顺序）")
+	apply, _, args, code := c.parseEditArgs(fs, argv, nil, []string{"field", "index"})
+	if code != 0 {
+		return code
+	}
+	if len(args) != 1 {
+		return c.failUsage("datatable reorder-field 需要一个数据表路径")
+	}
+	tbl, rel, code := c.dtLoad(args[0])
+	if code != 0 {
+		return code
+	}
+	if *field == "" {
+		return c.failUsage("reorder-field 需要 --field")
+	}
+	ci := tbl.ColumnIndex(*field)
+	if ci < 0 {
+		return c.failBusiness("字段不存在: %s（现有: %s）", *field, tbl.FieldNames())
+	}
+	if *index < 0 || *index >= len(tbl.Fields) {
+		return c.failUsage("新位置超出范围: %d（共 %d 个字段）", *index, len(tbl.Fields))
+	}
+	if err := tbl.ReorderField(ci, *index); err != nil {
+		return c.failBusiness("调整字段顺序失败: %v", err)
+	}
+	return c.dtPersistSchema(tbl, rel, fmt.Sprintf("字段 %s 移到位置 %d", *field, *index+1), apply)
 }
 
 func (c *cli) dtSetView(argv []string) int {

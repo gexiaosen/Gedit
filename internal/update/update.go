@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -59,6 +60,12 @@ type Report struct {
 	Source    string `json:"source"`
 	Status    string `json:"status"` // ok | no-source | unreachable
 	Message   string `json:"message,omitempty"`
+	// MinOS is the manifest's declared minimum OS. OSOK reports whether the
+	// current platform meets it; OSMessage explains the block when it does
+	// not. An unknown current version never blocks a download.
+	MinOS     string `json:"minOs,omitempty"`
+	OSOK      bool   `json:"osOK"`
+	OSMessage string `json:"osMessage,omitempty"`
 }
 
 const (
@@ -71,6 +78,41 @@ const (
 // base64) compiled into the shipped build. It is empty in source snapshots;
 // a release pipeline fills it, and GEDIT_UPDATE_PUBKEY overrides it locally.
 var BuiltinPublicKeyB64 = ""
+
+// OSVersionSource reports the running platform's OS version, e.g. "14.2" or
+// "11.7". It is a function variable so tests can inject a fake; the default
+// returns "" (unknown). An unknown current version never blocks a download:
+// the gate only refuses when both sides carry a parseable version and the
+// current one is older than the manifest's minimum.
+var OSVersionSource = func(goos string) string { return "" }
+
+var osVersionRe = regexp.MustCompile(`(\d+(?:\.\d+){0,2})`)
+
+// OSMeetsRequirement reports whether current satisfies the manifest minimum.
+// An empty or unparseable minimum imposes no requirement; an empty or
+// unparseable current version is treated as compatible.
+func OSMeetsRequirement(minOS, current string) bool {
+	min := versionFromOSText(minOS)
+	if min == "" {
+		return true
+	}
+	cur := versionFromOSText(current)
+	if cur == "" {
+		return true
+	}
+	return CompareVersion(cur, min) >= 0
+}
+
+func versionFromOSText(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	if m := osVersionRe.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return ""
+}
 
 // ErrChecksumMismatch means the downloaded bytes did not match sha256.
 var ErrChecksumMismatch = errors.New("update: asset sha256 mismatch")
@@ -116,6 +158,11 @@ func Check(ctx context.Context, client *http.Client, source, currentVersion, goo
 	rep.Channel = m.Channel
 	rep.Notes = m.Notes
 	rep.Asset = pickAsset(m.Assets, goos, goarch)
+	rep.MinOS = m.MinOS
+	rep.OSOK = OSMeetsRequirement(m.MinOS, OSVersionSource(goos))
+	if !rep.OSOK {
+		rep.OSMessage = fmt.Sprintf("更新要求系统版本 %s，当前系统不满足", m.MinOS)
+	}
 	rep.HasUpdate = CompareVersion(m.Version, currentVersion) > 0
 	return rep, nil
 }

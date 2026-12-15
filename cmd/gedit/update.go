@@ -118,6 +118,9 @@ func (c *cli) updateDownload(argv []string) int {
 	if rep.Asset == nil {
 		return c.failBusiness("清单中没有匹配当前平台/架构的资产")
 	}
+	if !rep.OSOK {
+		return c.failBusiness("当前系统不满足更新最低版本要求（清单: %s；%s）", rep.MinOS, rep.OSMessage)
+	}
 	pubkey := os.Getenv("GEDIT_UPDATE_PUBKEY")
 	dl, err := update.Download(context.Background(), nil, *rep.Asset, "", dir, apply, pubkey)
 	if err != nil {

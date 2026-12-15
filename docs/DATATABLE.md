@@ -17,6 +17,7 @@ CLI。字段类型的单一事实来源是 `internal/datatable/storage.go` 的 `
 | 多选 `multiselect` | TEXT | 多选项归一化为 `|` 分隔的有序去重列表；输入中的逗号 / 分号 / 顿号 / 竖线在写入时拆分 | 空字符串 = 一个都未选；空列表与未设置等价 | 候选不强制 |
 | 链接 `url` | TEXT | Trim 后的链接；接受 `http/https/mailto` 等绝对地址，或以 `/ # . ~` 开头的相对路径 | 空字符串 = 未设置 | 轻量格式校验 |
 | 关联 `relation` | TEXT | `<相对路径.csv>@<首列键值>`；打开时解析，不建数据库外键 | 空字符串 = 未关联；坏引用保留原文并显示损坏标记 | 弱引用 |
+| 笔记 `note` | TEXT | 库内文档相对路径，Trim 后存储，不做存在性校验 | 空字符串 = 未链接文档 | 弱引用，渲染为库内文档链接 |
 | 公式 `formula` | —（虚拟列，无物理列） | 表达式存元数据 JSON，显示值在加载/渲染时重算 | 没有空值概念；公式错误显示错误标签，不影响原始行 | 只读 |
 
 ### 迁移与无损保证
@@ -81,7 +82,10 @@ CLI `datatable set-view` 与 GUI 视图切换都走 `Table.SaveView` / `commitWo
 | `insert-row <rel>` | 新增一行（先全量校验，失败不留下半填充行） | `--set 列=值`（可重复）、`--apply`、`--json` |
 | `update-cell <rel>` | 更新一个单元格（类型校验 + 规范化） | `--row 序号\|key:首列值`、`--col`、`--value`、`--apply` |
 | `delete-row <rel>` | 删除一行 | `--row`、`--apply` |
-| `add-col <rel>` | 新增列并持久化字段元数据 | `--name`、`--type`、`--options a,b`、`--apply` |
+| `add-col <rel>` / `add-field <rel>` | 新增列并持久化字段元数据（两者同义） | `--name`、`--type`、`--options a,b`、`--apply` |
+| `rename-field <rel>` | 字段改名；保存视图里的筛选 / 排序 / 分组引用跟随新名 | `--field`、`--name`、`--apply` |
+| `delete-field <rel>` / `delete-col <rel>` | 删除字段（两者同义：`delete-col` 删除物理列，与 `delete-field` 同一实现）。字段被视图引用时默认拒绝并列出引用位置，`--force` 才删除并清理失效引用 | `--field`、`--force`、`--apply` |
+| `reorder-field <rel>` | 调整字段在显示顺序中的位置；物理列随字段一起移动 | `--field`、`--index`（从 0 开始）、`--apply` |
 | `set-view <rel>` | 保存 /  upsert 一个视图 | `--name`、`--type`、`--group-by`、`--board-field`、`--calendar-field`、`--gantt-start`、`--gantt-end`、`--sort-col`、`--sort-desc`、`--filter-col/--filter-op/--filter-value`、`--visible-fields`、`--apply` |
 | `migrate-schema <rel>` | 旧库迁移到 v2 列亲和与编码 | `--dry-run`、`--json` |
 | `types` | 输出字段类型 → SQLite 存储映射表 | `--json` |
@@ -94,6 +98,8 @@ CLI `datatable set-view` 与 GUI 视图切换都走 `Table.SaveView` / `commitWo
 - 单选 / 多选候选列表不强制约束，自由输入会原样保留。
 - 筛选运算符为既有子集；不含全文检索。
 - CSV 后端不做写入规范化，类型非法值可通过手工编辑 CSV 进入，下次 SQLite 迁移会标记 fallback。
+- `relation` 仍按 `<csv>@<首列键值>` 弱引用解析，未升级为「目标表 id + 行 id」的真关联；`rollup` / `lookup`（按关联汇总目标表某列）尚未提供。
+- `note` 只存库内文档相对路径，不校验目标文档存在；目标被移动或删除时显示为失效链接。
 - 不做网络同步、移动端 / Web、画板 / LaTeX / Mermaid、多人协作（项目既定边界）。
 
 ## 6. 截图（`GEDIT_WRITE_SHOTS=1` 时生成到 `testdata/screenshots/`）

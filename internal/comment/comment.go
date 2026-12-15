@@ -10,8 +10,11 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Attr is one unknown attribute kept in source order, so a round trip can
@@ -227,6 +230,39 @@ func (t *Thread) FirstReply() *Reply {
 		return nil
 	}
 	return &t.Replies[0]
+}
+
+// EditReply rewrites one reply's text and stamps Edited with the current
+// time. It is the single write path behind the CLI `comment edit` and the GUI
+// inline editor, so the edited-timestamp semantics are identical on both
+// surfaces. An empty replyID edits the root reply. actor is the current user;
+// an owned reply whose author differs from actor is refused. A blank text is
+// rejected instead of clearing the reply.
+func (t *Thread) EditReply(replyID, actor, text string) (*Reply, error) {
+	if t == nil {
+		return nil, errors.New("评论线程不存在")
+	}
+	body := strings.TrimSpace(text)
+	if body == "" {
+		return nil, errors.New("评论新正文不能为空")
+	}
+	target := -1
+	for i := range t.Replies {
+		if replyID == "" || t.Replies[i].ID == replyID {
+			target = i
+			break
+		}
+	}
+	if target < 0 {
+		return nil, fmt.Errorf("回复未找到: %s", replyID)
+	}
+	reply := &t.Replies[target]
+	if reply.Author != "" && actor != "" && reply.Author != actor {
+		return nil, fmt.Errorf("只能编辑自己的回复：该回复作者为 %q", reply.Author)
+	}
+	reply.Text = body
+	reply.Edited = time.Now().Unix()
+	return reply, nil
 }
 
 // LastReplyTime returns the newest reply timestamp, or 0 when the thread is

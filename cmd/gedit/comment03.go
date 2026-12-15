@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/gexiaosen/gedit/internal/comment"
 )
@@ -44,23 +43,10 @@ func (c *cli) commentEdit(argv []string) int {
 	}
 
 	actor := c.commentAuthor(*author)
-	target := -1
-	for i := range th.Replies {
-		if *replyID == "" || th.Replies[i].ID == *replyID {
-			target = i
-			break
-		}
+	reply, err := th.EditReply(*replyID, actor, text)
+	if err != nil {
+		return c.failBusiness("%v", err)
 	}
-	if target < 0 {
-		return c.failBusiness("回复未找到: %s", *replyID)
-	}
-	reply := &th.Replies[target]
-	if reply.Author != "" && actor != "" && reply.Author != actor {
-		return c.failBusiness("只能编辑自己的回复：该回复作者为 %q", reply.Author)
-	}
-
-	reply.Text = text
-	reply.Edited = time.Now().Unix()
 	if code := doc.save(c); code != 0 {
 		return code
 	}
