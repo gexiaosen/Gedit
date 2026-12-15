@@ -115,6 +115,8 @@ type PreMeta struct {
 	Label       string
 	Wrap        *bool
 	LineNumbers *bool
+	ShowCode    *bool
+	Raw         *bool
 }
 
 func preBoolAttr(v string) *bool {
@@ -135,6 +137,8 @@ func preMetaOf(n *node) PreMeta {
 		Label:       strings.TrimSpace(n.Attrs["label"]),
 		Wrap:        preBoolAttr(n.Attrs["wrap"]),
 		LineNumbers: preBoolAttr(n.Attrs["line-numbers"]),
+		ShowCode:    preBoolAttr(n.Attrs["show-code"]),
+		Raw:         preBoolAttr(n.Attrs["raw"]),
 	}
 }
 
@@ -157,6 +161,12 @@ func preMetaAttrs(m PreMeta) (map[string]string, []string) {
 	}
 	if m.LineNumbers != nil {
 		set("line-numbers", boolWord(*m.LineNumbers))
+	}
+	if m.ShowCode != nil {
+		set("show-code", boolWord(*m.ShowCode))
+	}
+	if m.Raw != nil {
+		set("raw", boolWord(*m.Raw))
 	}
 	return attrs, order
 }

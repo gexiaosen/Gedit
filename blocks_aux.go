@@ -139,14 +139,19 @@ func (a *app) renderDataTable(c *ui.Context, view *markdown.CodeBlockView) {
 
 // --- B10: reminder notification ---------------------------------------------
 
-// checkReminders fires every due reminder once. Notification failure (no
-// desktop capability, denied permission) degrades to an in-app status line;
-// a notify path must never panic into the editor.
-func (a *app) checkReminders() {
+// reminderCheckInterval throttles the background reminder scan: the active
+// document is rechecked at most once a minute, without a busy frame poll.
+const reminderCheckInterval = 60 * time.Second
+
+// scanReminders returns the labels of every due reminder that has not fired
+// yet in this session, marking them notified. It owns the dedup key so tests
+// can exercise the once-only rule without going through the notification
+// path.
+func (a *app) scanReminders(now time.Time) []string {
 	if a.xmlRich == nil {
-		return
+		return nil
 	}
-	now := docxml.Now()
+	var fired []string
 	text := a.xmlRich.Text()
 	for _, r := range text.Runs(0, text.Len()) {
 		meta := docxml.AttachmentMeta(r.Attributes.Attachment)
@@ -161,7 +166,24 @@ func (a *app) checkReminders() {
 			continue
 		}
 		auxState.notified[key] = true
-		a.fireReminder(meta.Text)
+		fired = append(fired, meta.Text)
+	}
+	return fired
+}
+
+// checkReminders fires every due reminder once. Notification failure (no
+// desktop capability, denied permission) degrades to an in-app status line;
+// a notify path must never panic into the editor. The scan is throttled to
+// reminderCheckInterval so a running app rechecks due reminders without a
+// high-CPU per-frame poll.
+func (a *app) checkReminders() {
+	now := docxml.Now()
+	if !a.lastReminderCheck.IsZero() && now.Sub(a.lastReminderCheck) < reminderCheckInterval {
+		return
+	}
+	a.lastReminderCheck = now
+	for _, label := range a.scanReminders(now) {
+		a.fireReminder(label)
 	}
 }
 

@@ -3,15 +3,25 @@ package export
 import (
 	"encoding/json"
 	"html"
+	"regexp"
 	"strings"
 
+	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/richmeta"
 )
+
+// activeFootnotes is the footnote map for the document currently rendering.
+// Render is synchronous per document; the ref writer reads it to decide
+// whether a reference links to a definition or degrades to a plain superscript.
+var activeFootnotes docxml.Footnotes
+
+var footnoteDefLineRe = regexp.MustCompile(`^\[\^([^\[\]\s:]+)\]:\s?(.*)$`)
 
 // writeBlocks renders the block-level Markdown in lines into b. Gedit's own
 // block-metadata comments are consumed here instead of leaking into a
 // paragraph; an unrecognized HTML comment is skipped as well.
 func writeBlocks(b *strings.Builder, lines []string) {
+	activeFootnotes = docxml.ParseFootnotes(strings.Join(lines, "\n"))
 	i := 0
 	var pendingTable *richmeta.Table
 	var pendingCode *richmeta.Code
@@ -42,6 +52,14 @@ func writeBlocks(b *strings.Builder, lines []string) {
 					}
 				}
 			}
+			i++
+			continue
+		}
+		if m := footnoteDefLineRe.FindStringSubmatch(trim); m != nil && docxml.FootnoteID(m[1]) {
+			b.WriteString(`<p id="fn-` + html.EscapeString(m[1]) + `" class="footnote-def"><span class="footnote-def-id">[^` +
+				html.EscapeString(m[1]) + `]:</span> `)
+			writeInline(b, m[2], nil)
+			b.WriteString("</p>")
 			i++
 			continue
 		}
@@ -94,21 +112,49 @@ func writeFence(b *strings.Builder, lines []string, i int, meta *richmeta.Code) 
 	if meta != nil && meta.Wrap {
 		classes = append(classes, "code-wrap")
 	}
+	hidden := meta != nil && meta.ShowCode != nil && !*meta.ShowCode
+	raw := meta != nil && meta.Raw
+	if hidden {
+		classes = append(classes, "code-hidden")
+	}
+	anchor := ""
+	label := ""
+	if meta != nil {
+		label = strings.TrimSpace(meta.Label)
+		anchor = richmeta.LabelAnchor(label)
+	}
+	if anchor != "" {
+		b.WriteString(`<div class="code-anchor" id="code-` + html.EscapeString(anchor) + `"`)
+		if label != "" {
+			b.WriteString(` data-label="` + html.EscapeString(label) + `"`)
+		}
+		b.WriteString("></div>")
+	}
 	b.WriteString("<pre><code")
 	if len(classes) > 0 {
 		b.WriteString(` class="` + html.EscapeString(strings.Join(classes, " ")) + `"`)
 	}
+	if label != "" {
+		b.WriteString(` data-label="` + html.EscapeString(label) + `"`)
+	}
 	b.WriteString(">")
-	if meta != nil && meta.LineNumbers {
-		for k, line := range body {
-			if k > 0 {
-				b.WriteString("\n")
+	if !hidden {
+		switch {
+		case raw:
+			// Raw blocks keep their source verbatim: no escaping and no
+			// line-number gutter; the surrounding <code> still marks the block.
+			b.WriteString(strings.Join(body, "\n"))
+		case meta != nil && meta.LineNumbers:
+			for k, line := range body {
+				if k > 0 {
+					b.WriteString("\n")
+				}
+				b.WriteString(`<span class="code-line"><span class="code-no">` + itoa(k+1) + "</span> " +
+					html.EscapeString(line) + "</span>")
 			}
-			b.WriteString(`<span class="code-line"><span class="code-no">` + itoa(k+1) + "</span> " +
-				html.EscapeString(line) + "</span>")
+		default:
+			b.WriteString(html.EscapeString(strings.Join(body, "\n")))
 		}
-	} else {
-		b.WriteString(html.EscapeString(strings.Join(body, "\n")))
 	}
 	b.WriteString("</code></pre>")
 	return end + 1
@@ -420,6 +466,31 @@ func writeInline(b *strings.Builder, s string, imgMeta *richmeta.Image) {
 	for i := 0; i < len(s); {
 		rest := s[i:]
 		switch {
+		case strings.HasPrefix(rest, "[^"):
+			if close := strings.IndexByte(rest, ']'); close > 2 {
+				id := rest[2:close]
+				if docxml.FootnoteID(id) {
+					flush()
+					def := activeFootnotes.Defined(id)
+					b.WriteString(`<sup class="footnote-ref" id="fnref-` + html.EscapeString(id) + `"`)
+					if def {
+						b.WriteString(` data-footnote="` + html.EscapeString(id) + `"`)
+					}
+					b.WriteString(">")
+					if def {
+						b.WriteString(`<a href="#fn-` + html.EscapeString(id) + `">`)
+					}
+					b.WriteString(html.EscapeString(id))
+					if def {
+						b.WriteString("</a>")
+					}
+					b.WriteString("</sup>")
+					i += close + 1
+					continue
+				}
+			}
+			plain.WriteString("[")
+			i++
 		case rest[0] == '`':
 			flush()
 			back := 0
