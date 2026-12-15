@@ -67,14 +67,12 @@ func TestConvertRealSiyuanDocument(t *testing.T) {
 	if strings.Contains(md, "20251201000000-zzzzzzz") {
 		t.Error("inline block id should be dropped")
 	}
-	found := false
+	// The attribute-view block now goes to the datatable pipeline; it no
+	// longer lands in the unsupported-block report.
 	for _, u := range unsupported {
 		if strings.EqualFold(u, "nodeattributeview") {
-			found = true
+			t.Errorf("attribute view should not be reported as unsupported, got %v", unsupported)
 		}
-	}
-	if !found {
-		t.Errorf("unsupported should list the attribute view, got %v", unsupported)
 	}
 }
 

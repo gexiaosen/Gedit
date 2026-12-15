@@ -26,6 +26,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/datatable"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/htmlpaste"
 	"github.com/gexiaosen/gedit/internal/htmltext"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
@@ -1173,6 +1174,9 @@ func (a *app) srcInput(st *editor.State) func(ui.InputEvent) bool {
 				return true
 			}
 		}
+		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyV && ev.Mods&ui.Cmd != 0 && a.pasteSourceHTML(st) {
+			return true
+		}
 		if a.prefs.SmartPunctuation && ev.Kind == ui.InputText && a.replaceSmartPunct(st, ev.Text) {
 			return true
 		}
@@ -1249,6 +1253,62 @@ func (a *app) pastePlainInto(doc *richtext.Document) bool {
 		anchor, caret := e.Selection()
 		e.Replace(anchor, caret, richtext.NewText(plain))
 	})
+	a.markDirty()
+	return true
+}
+
+// clipboardHTML returns the HTML representation on the clipboard, when the
+// source copied something rich instead of plain text.
+func clipboardHTML() string {
+	b, err := mygo.Clipboard.ReadFormat(transfer.HTML)
+	if err != nil || len(b) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// pasteRichHTML parses clipboard HTML into the richtext model and replaces
+// the selection with it. It reports whether it consumed the paste; an empty
+// HTML payload falls through to the editor's own plain-text paste.
+func (a *app) pasteRichHTML(doc *richtext.Document) bool {
+	if doc == nil {
+		return false
+	}
+	html := clipboardHTML()
+	if html == "" {
+		return false
+	}
+	parsed, _ := htmlpaste.Richtext(html)
+	if parsed.String() == "" {
+		return false
+	}
+	doc.Edit(func(e *richtext.Edit) {
+		anchor, caret := e.Selection()
+		e.Replace(anchor, caret, parsed)
+	})
+	a.markDirty()
+	return true
+}
+
+// pasteSourceHTML converts clipboard HTML into the source editor's own
+// language: DocxXML fragments for the XML source editor, Markdown for the
+// Markdown source editor, and inserts the fragment at the caret.
+func (a *app) pasteSourceHTML(st *editor.State) bool {
+	h := clipboardHTML()
+	if h == "" {
+		return false
+	}
+	var frag string
+	if st == a.xmlEditor {
+		frag, _ = htmlpaste.DocxXML(h)
+	} else {
+		frag, _ = htmlpaste.Markdown(h)
+	}
+	frag = strings.TrimSpace(frag)
+	if frag == "" {
+		return false
+	}
+	st.Insert(frag)
 	a.markDirty()
 	return true
 }
@@ -2434,7 +2494,10 @@ func (a *app) docxRichEditor(c *ui.Context) {
 					SpansVersion: a.focusPara + a.spellVersion,
 					OnLink:       a.openDocLinkURL,
 					OnCommand: func(name string) bool {
-						return name == "paste" && a.pastePlainInto(a.xmlRich)
+						if name != "paste" {
+							return false
+						}
+						return a.pastePlainInto(a.xmlRich) || a.pasteRichHTML(a.xmlRich)
 					},
 					OnKey: func(key ui.Key, mods ui.Modifiers) bool {
 						return a.vimTakeKey(key, mods)
@@ -2894,6 +2957,9 @@ func (a *app) markdownEditor(c *ui.Context) {
 					SpansVersion: a.focusPara + a.spellVersion,
 					OnCommand: func(name string) bool {
 						if name == "paste" && a.pastePlainInto(a.rt) {
+							return true
+						}
+						if name == "paste" && a.pasteRichHTML(a.rt) {
 							return true
 						}
 						if name == "paste" && a.pasteClipboardImage() {

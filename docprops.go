@@ -245,8 +245,11 @@ func (a *app) importMenu(c *ui.Context) {
 		if m.Item(i18n.T("dp.importTypora")).Chosen() {
 			a.importSource(importer.SourceTypora)
 		}
-		if m.Item("Logseq").Chosen() {
+		if m.Item(i18n.T("dp.importLogseq")).Chosen() {
 			a.importSource(importer.SourceLogseq)
+		}
+		if m.Item(i18n.T("dp.importIAWriter")).Chosen() {
+			a.importSource(importer.SourceIWriter)
 		}
 		if m.Item(i18n.T("dp.importSiyuan")).Chosen() {
 			a.importSiyuan()

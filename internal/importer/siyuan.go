@@ -37,6 +37,9 @@ type SiyuanReport struct {
 	Skipped           []string        `json:"skipped"`
 	Failed            []SiyuanFailure `json:"failed"`
 	UnsupportedBlocks []string        `json:"unsupportedBlocks,omitempty"`
+	DataTables        []DataTableRef  `json:"dataTables,omitempty"`
+	DegradedFields    []string        `json:"degradedFields,omitempty"`
+	MissingAVs        []string        `json:"missingAv,omitempty"`
 	DryRun            bool            `json:"dryRun"`
 	ReportPath        string          `json:"reportPath,omitempty"`
 }
@@ -114,13 +117,20 @@ func ImportSiyuan(srcRoot, dstRoot string, apply bool) (SiyuanReport, error) {
 			continue
 		}
 		relFinal, _ := filepath.Rel(dstRoot, final)
+		blockID, _ := readSyDocIdentity(mustReadFile(filepath.Join(dataRoot, filepath.FromSlash(rel))))
 		docPlans = append(docPlans, siyuanDoc{
 			dataRel: rel,
+			title:   doc.Title,
+			blockID: blockID,
 			md:      md,
 			destRel: filepath.ToSlash(relFinal),
 			destAbs: final,
 		})
 		rep.UnsupportedBlocks = append(rep.UnsupportedBlocks, unsupported...)
+	}
+
+	if err := placeSiyuanDatabases(srcRoot, dataRoot, dstRoot, docPlans, &rep, apply); err != nil {
+		return rep, err
 	}
 
 	rep.Skipped = others
@@ -179,6 +189,8 @@ type siyuanAsset struct {
 
 type siyuanDoc struct {
 	dataRel string
+	title   string
+	blockID string
 	md      string
 	destRel string
 	destAbs string
@@ -612,6 +624,11 @@ func withSiyuanTitle(md, title string) string {
 	return "# " + title + "\n\n" + md
 }
 
+func mustReadFile(path string) []byte {
+	data, _ := os.ReadFile(path)
+	return data
+}
+
 func sanitizeRel(rel string) string {
 	rel = filepath.ToSlash(rel)
 	parts := strings.Split(rel, "/")
@@ -638,6 +655,15 @@ func writeSiyuanReport(dstRoot string, rep SiyuanReport) (string, error) {
 	if len(rep.UnsupportedBlocks) > 0 {
 		fmt.Fprintf(&sb, "- 未识别块类型：%s\n", strings.Join(rep.UnsupportedBlocks, ", "))
 	}
+	if len(rep.DataTables) > 0 {
+		fmt.Fprintf(&sb, "- 导入数据表：%d 张\n", len(rep.DataTables))
+	}
+	if len(rep.DegradedFields) > 0 {
+		fmt.Fprintf(&sb, "- 降级为文本的字段类型：%s\n", strings.Join(rep.DegradedFields, ", "))
+	}
+	if len(rep.MissingAVs) > 0 {
+		fmt.Fprintf(&sb, "- 缺少定义文件的数据库：%s\n", strings.Join(rep.MissingAVs, ", "))
+	}
 	sb.WriteString("\n## 导入文档\n\n")
 	for _, d := range rep.Docs {
 		sb.WriteString("- " + d + "\n")
@@ -650,6 +676,12 @@ func writeSiyuanReport(dstRoot string, rep SiyuanReport) (string, error) {
 		sb.WriteString("\n## 跳过\n\n")
 		for _, s := range rep.Skipped {
 			sb.WriteString("- " + s + "\n")
+		}
+	}
+	if len(rep.DataTables) > 0 {
+		sb.WriteString("\n## 数据表\n\n")
+		for _, t := range rep.DataTables {
+			fmt.Fprintf(&sb, "- %s（%d 列 × %d 行，后端 %s）\n", t.Rel, t.Columns, t.Rows, t.Backend)
 		}
 	}
 	if len(rep.Failed) > 0 {

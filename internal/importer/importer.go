@@ -26,6 +26,7 @@ const (
 	SourceObsidian
 	SourceTypora
 	SourceLogseq
+	SourceIWriter
 )
 
 // Report counts and lists what an Import copied and what it left behind.
@@ -45,9 +46,36 @@ func Detect(root string) Source {
 		return SourceObsidian
 	case dirExists(filepath.Join(root, "logseq")):
 		return SourceLogseq
+	case hasPlainTxtNotes(root):
+		return SourceIWriter
 	default:
 		return SourceGeneric
 	}
+}
+
+// hasPlainTxtNotes reports whether the folder keeps plain-prose notes as .txt
+// files (iA Writer libraries do), skipping app-config and hidden directories.
+func hasPlainTxtNotes(root string) bool {
+	found := false
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path)
+		parts := strings.Split(filepath.ToSlash(rel), "/")
+		if len(parts) > 1 && isConfigDir(parts[0]) {
+			return filepath.SkipDir
+		}
+		if d.IsDir() || isJunkFile(d.Name()) {
+			return nil
+		}
+		if strings.EqualFold(filepath.Ext(d.Name()), ".txt") {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
 }
 
 // Import copies the Markdown documents and attachments under srcRoot into
@@ -71,7 +99,6 @@ func Import(srcRoot, dstRoot string, kind Source) (Report, error) {
 		return rep, err
 	}
 
-	_ = kind
 	err = filepath.WalkDir(srcRoot, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -107,14 +134,29 @@ func Import(srcRoot, dstRoot string, kind Source) (Report, error) {
 			return err
 		}
 		ext := strings.ToLower(filepath.Ext(name))
+		doc := false
 		switch ext {
 		case ".md", ".markdown":
-			dest := filepath.Join(dstRoot, rel)
+			doc = true
+		case ".txt":
+			doc = kind == SourceIWriter
+		}
+		switch {
+		case doc:
+			destRel := rel
+			if ext == ".markdown" || ext == ".txt" {
+				destRel = strings.TrimSuffix(destRel, ext) + ".md"
+			}
+			body := data
+			if kind == SourceLogseq {
+				body = ConvertLogseq(rel, data)
+			}
+			dest := filepath.Join(dstRoot, destRel)
 			final, err := uniquePath(dest)
 			if err != nil {
 				return err
 			}
-			if err := writeCopied(final, data); err != nil {
+			if err := writeCopied(final, body); err != nil {
 				return err
 			}
 			relFinal, _ := filepath.Rel(dstRoot, final)

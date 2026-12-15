@@ -141,6 +141,11 @@ func renderSyNode(node any, depth int, unsupported map[string]bool) []string {
 		}
 		return []string{fmt.Sprintf("![%s](%s)", props["title"], src)}
 
+	case "nodeattributeview":
+		// Database blocks are imported as datatable documents by the av
+		// pipeline; the block itself contributes no Markdown prose.
+		return nil
+
 	case "nodeattachment":
 		src := props["src"]
 		if src == "" {
