@@ -1,0 +1,19 @@
+Usage:
+  gedit comment list <doc> [--state open|resolved|all] [--json]
+      عرض التعليقات؛ --state يصفّح مفتوحة / محلولة / الكل (افتراضي open).
+  gedit comment add <doc> --body "text" [--author name] [--quote "quote"] [--block N]
+      إضافة تعليق. --quote يشير إلى النص الأصلي (يعيد استخدام فهرس الكتلة +
+      الاقتباس + مرساة QuoteHash Hit / Relocated / Orphan)؛ --block N يحدد فهرس الكتلة مباشرة؛
+      دون كليهما يكون تعليقًا على الصفحة بأكملها.
+  gedit comment reply <doc> <comment-id> --body "text" [--author name]
+      الرد على تعليق موجود.
+  gedit comment resolve <doc> <comment-id>
+      وضع علامة حل على التعليق.
+  gedit comment reopen <doc> <comment-id>
+      إعادة فتح تعليق محلول.
+  gedit comment delete <doc> <comment-id> [--yes]
+      حذف تعليق؛ بدون --yes يعاين فقط ما سيُحذف ويخرج بالرمز 1.
+  gedit comment react <doc> <comment-id> <emoji>
+      تبديل تفاعل الرموز التعبيرية للقارئ الحالي (انقر مرة أخرى للإلغاء).
+
+معرفات التعليقات مطابقة لواجهة GUI والجانب الجانبي و XML؛ الكتابة تمر عبر حفظ ذري ولقطات إصدار.

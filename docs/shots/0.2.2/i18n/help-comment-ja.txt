@@ -1,0 +1,19 @@
+使い方:
+  gedit comment list <ドキュメント> [--state open|resolved|all] [--json]
+      コメントを一覧。--state で未解決 / 解決済み / 全てを絞り込み（既定 open）。
+  gedit comment add <ドキュメント> --body "本文" [--author 名前] [--quote "引用"] [--block N]
+      コメントを新規追加。--quote は原文を引用（ブロック索引 + 引文 + QuoteHash の
+      Hit / Relocated / Orphan アンカーを再利用）。--block N はブロック索引を直接指定。
+      どちらもなしはページ全体コメント。
+  gedit comment reply <ドキュメント> <コメントid> --body "本文" [--author 名前]
+      既存コメントに返信します。
+  gedit comment resolve <ドキュメント> <コメントid>
+      コメントを解決済みにします。
+  gedit comment reopen <ドキュメント> <コメントid>
+      解決済みコメントを再開します。
+  gedit comment delete <ドキュメント> <コメントid> [--yes]
+      コメントを削除。--yes なしは削除対象をプレビューし終了コード 1 で終えます。
+  gedit comment react <ドキュメント> <コメントid> <emoji>
+      現在の読者の絵文字リアクションを切り替え（再クリックで取消）。
+
+コメント id は GUI・sidecar・XML の id と完全一致。書込みは原子書き込みとバージョンスナップショットを通ります。

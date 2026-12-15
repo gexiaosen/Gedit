@@ -1,0 +1,238 @@
+$ gofmt -l .
+gofmt exit=0
+
+$ go vet ./...
+vet: OK
+
+$ go build ./...
+build: OK
+
+$ go test ./... -count=1
+ok  	github.com/gexiaosen/gedit	8.698s
+ok  	github.com/gexiaosen/gedit/cmd/gedit	0.315s
+ok  	github.com/gexiaosen/gedit/internal/agent	0.050s
+ok  	github.com/gexiaosen/gedit/internal/attachclean	0.029s
+ok  	github.com/gexiaosen/gedit/internal/autostart	0.021s
+ok  	github.com/gexiaosen/gedit/internal/backup	0.119s
+ok  	github.com/gexiaosen/gedit/internal/comment	0.025s
+ok  	github.com/gexiaosen/gedit/internal/ctheme	0.012s
+ok  	github.com/gexiaosen/gedit/internal/datatable	0.941s
+ok  	github.com/gexiaosen/gedit/internal/docinfo	0.016s
+ok  	github.com/gexiaosen/gedit/internal/docmove	0.012s
+ok  	github.com/gexiaosen/gedit/internal/docxml	0.093s
+ok  	github.com/gexiaosen/gedit/internal/export	0.027s
+ok  	github.com/gexiaosen/gedit/internal/fontstore	0.042s
+ok  	github.com/gexiaosen/gedit/internal/htmltext	0.016s
+ok  	github.com/gexiaosen/gedit/internal/i18n	0.021s
+ok  	github.com/gexiaosen/gedit/internal/importer	0.026s
+ok  	github.com/gexiaosen/gedit/internal/inbox	0.092s
+ok  	github.com/gexiaosen/gedit/internal/library	0.245s
+ok  	github.com/gexiaosen/gedit/internal/libraryroots	0.021s
+ok  	github.com/gexiaosen/gedit/internal/links	0.019s
+ok  	github.com/gexiaosen/gedit/internal/mcp	0.104s
+ok  	github.com/gexiaosen/gedit/internal/migrate	0.023s
+ok  	github.com/gexiaosen/gedit/internal/outline	0.019s
+ok  	github.com/gexiaosen/gedit/internal/pdfexport	1.250s
+ok  	github.com/gexiaosen/gedit/internal/pins	0.043s
+ok  	github.com/gexiaosen/gedit/internal/prefs	0.024s
+ok  	github.com/gexiaosen/gedit/internal/props	0.013s
+ok  	github.com/gexiaosen/gedit/internal/recent	0.020s
+ok  	github.com/gexiaosen/gedit/internal/safety	0.076s
+ok  	github.com/gexiaosen/gedit/internal/search	0.030s
+ok  	github.com/gexiaosen/gedit/internal/session	0.017s
+ok  	github.com/gexiaosen/gedit/internal/spell	0.072s
+ok  	github.com/gexiaosen/gedit/internal/trash	0.028s
+ok  	github.com/gexiaosen/gedit/internal/ui/components	0.280s
+ok  	github.com/gexiaosen/gedit/internal/vim	0.011s
+
+$ go test -race ./... -count=1
+ok  	github.com/gexiaosen/gedit	30.402s
+ok  	github.com/gexiaosen/gedit/cmd/gedit	1.845s
+ok  	github.com/gexiaosen/gedit/internal/agent	1.319s
+ok  	github.com/gexiaosen/gedit/internal/attachclean	1.041s
+ok  	github.com/gexiaosen/gedit/internal/autostart	1.027s
+ok  	github.com/gexiaosen/gedit/internal/backup	1.097s
+ok  	github.com/gexiaosen/gedit/internal/comment	1.032s
+ok  	github.com/gexiaosen/gedit/internal/ctheme	1.023s
+ok  	github.com/gexiaosen/gedit/internal/datatable	5.329s
+ok  	github.com/gexiaosen/gedit/internal/docinfo	1.019s
+ok  	github.com/gexiaosen/gedit/internal/docmove	1.026s
+ok  	github.com/gexiaosen/gedit/internal/docxml	1.167s
+ok  	github.com/gexiaosen/gedit/internal/export	1.048s
+ok  	github.com/gexiaosen/gedit/internal/fontstore	1.040s
+ok  	github.com/gexiaosen/gedit/internal/htmltext	1.026s
+ok  	github.com/gexiaosen/gedit/internal/i18n	1.068s
+ok  	github.com/gexiaosen/gedit/internal/importer	1.036s
+ok  	github.com/gexiaosen/gedit/internal/inbox	1.028s
+ok  	github.com/gexiaosen/gedit/internal/library	1.203s
+ok  	github.com/gexiaosen/gedit/internal/libraryroots	1.038s
+ok  	github.com/gexiaosen/gedit/internal/links	1.029s
+ok  	github.com/gexiaosen/gedit/internal/mcp	1.127s
+ok  	github.com/gexiaosen/gedit/internal/migrate	1.041s
+ok  	github.com/gexiaosen/gedit/internal/outline	1.040s
+ok  	github.com/gexiaosen/gedit/internal/pdfexport	1.974s
+ok  	github.com/gexiaosen/gedit/internal/pins	1.028s
+ok  	github.com/gexiaosen/gedit/internal/prefs	1.041s
+ok  	github.com/gexiaosen/gedit/internal/props	1.042s
+ok  	github.com/gexiaosen/gedit/internal/recent	1.035s
+ok  	github.com/gexiaosen/gedit/internal/safety	1.117s
+ok  	github.com/gexiaosen/gedit/internal/search	1.033s
+ok  	github.com/gexiaosen/gedit/internal/session	1.029s
+ok  	github.com/gexiaosen/gedit/internal/spell	1.204s
+ok  	github.com/gexiaosen/gedit/internal/trash	1.033s
+ok  	github.com/gexiaosen/gedit/internal/ui/components	1.290s
+ok  	github.com/gexiaosen/gedit/internal/vim	1.022s
+
+$ GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...
+darwin/arm64: OK
+
+$ GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./...
+darwin/amd64: OK
+
+$ bash scripts/smoke.sh
+==> 样例库约束与完整性检查
+==> 构建 go build ./...
+==> 单元测试 go test ./...
+ok  	github.com/gexiaosen/gedit	7.789s
+ok  	github.com/gexiaosen/gedit/cmd/gedit	0.262s
+ok  	github.com/gexiaosen/gedit/internal/agent	(cached)
+ok  	github.com/gexiaosen/gedit/internal/attachclean	(cached)
+ok  	github.com/gexiaosen/gedit/internal/autostart	(cached)
+ok  	github.com/gexiaosen/gedit/internal/backup	(cached)
+ok  	github.com/gexiaosen/gedit/internal/comment	(cached)
+ok  	github.com/gexiaosen/gedit/internal/ctheme	(cached)
+ok  	github.com/gexiaosen/gedit/internal/datatable	(cached)
+ok  	github.com/gexiaosen/gedit/internal/docinfo	(cached)
+ok  	github.com/gexiaosen/gedit/internal/docmove	(cached)
+ok  	github.com/gexiaosen/gedit/internal/docxml	(cached)
+ok  	github.com/gexiaosen/gedit/internal/export	(cached)
+ok  	github.com/gexiaosen/gedit/internal/fontstore	(cached)
+ok  	github.com/gexiaosen/gedit/internal/htmltext	(cached)
+ok  	github.com/gexiaosen/gedit/internal/i18n	0.010s
+ok  	github.com/gexiaosen/gedit/internal/importer	(cached)
+ok  	github.com/gexiaosen/gedit/internal/inbox	(cached)
+ok  	github.com/gexiaosen/gedit/internal/library	(cached)
+ok  	github.com/gexiaosen/gedit/internal/libraryroots	(cached)
+ok  	github.com/gexiaosen/gedit/internal/links	(cached)
+ok  	github.com/gexiaosen/gedit/internal/mcp	(cached)
+ok  	github.com/gexiaosen/gedit/internal/migrate	(cached)
+ok  	github.com/gexiaosen/gedit/internal/outline	(cached)
+ok  	github.com/gexiaosen/gedit/internal/pdfexport	(cached)
+ok  	github.com/gexiaosen/gedit/internal/pins	(cached)
+ok  	github.com/gexiaosen/gedit/internal/prefs	(cached)
+ok  	github.com/gexiaosen/gedit/internal/props	(cached)
+ok  	github.com/gexiaosen/gedit/internal/recent	(cached)
+ok  	github.com/gexiaosen/gedit/internal/safety	(cached)
+ok  	github.com/gexiaosen/gedit/internal/search	(cached)
+ok  	github.com/gexiaosen/gedit/internal/session	(cached)
+ok  	github.com/gexiaosen/gedit/internal/spell	(cached)
+ok  	github.com/gexiaosen/gedit/internal/trash	(cached)
+ok  	github.com/gexiaosen/gedit/internal/ui/components	(cached)
+ok  	github.com/gexiaosen/gedit/internal/vim	(cached)
+==> 竞态测试 go test -race ./internal/...
+ok  	github.com/gexiaosen/gedit/internal/agent	(cached)
+ok  	github.com/gexiaosen/gedit/internal/attachclean	(cached)
+ok  	github.com/gexiaosen/gedit/internal/autostart	(cached)
+ok  	github.com/gexiaosen/gedit/internal/backup	(cached)
+ok  	github.com/gexiaosen/gedit/internal/comment	(cached)
+ok  	github.com/gexiaosen/gedit/internal/ctheme	(cached)
+ok  	github.com/gexiaosen/gedit/internal/datatable	(cached)
+ok  	github.com/gexiaosen/gedit/internal/docinfo	(cached)
+ok  	github.com/gexiaosen/gedit/internal/docmove	(cached)
+ok  	github.com/gexiaosen/gedit/internal/docxml	(cached)
+ok  	github.com/gexiaosen/gedit/internal/export	(cached)
+ok  	github.com/gexiaosen/gedit/internal/fontstore	(cached)
+ok  	github.com/gexiaosen/gedit/internal/htmltext	(cached)
+ok  	github.com/gexiaosen/gedit/internal/i18n	1.041s
+ok  	github.com/gexiaosen/gedit/internal/importer	(cached)
+ok  	github.com/gexiaosen/gedit/internal/inbox	(cached)
+ok  	github.com/gexiaosen/gedit/internal/library	(cached)
+ok  	github.com/gexiaosen/gedit/internal/libraryroots	(cached)
+ok  	github.com/gexiaosen/gedit/internal/links	(cached)
+ok  	github.com/gexiaosen/gedit/internal/mcp	(cached)
+ok  	github.com/gexiaosen/gedit/internal/migrate	(cached)
+ok  	github.com/gexiaosen/gedit/internal/outline	(cached)
+ok  	github.com/gexiaosen/gedit/internal/pdfexport	(cached)
+ok  	github.com/gexiaosen/gedit/internal/pins	(cached)
+ok  	github.com/gexiaosen/gedit/internal/prefs	(cached)
+ok  	github.com/gexiaosen/gedit/internal/props	(cached)
+ok  	github.com/gexiaosen/gedit/internal/recent	(cached)
+ok  	github.com/gexiaosen/gedit/internal/safety	(cached)
+ok  	github.com/gexiaosen/gedit/internal/search	(cached)
+ok  	github.com/gexiaosen/gedit/internal/session	(cached)
+ok  	github.com/gexiaosen/gedit/internal/spell	(cached)
+ok  	github.com/gexiaosen/gedit/internal/trash	(cached)
+ok  	github.com/gexiaosen/gedit/internal/ui/components	(cached)
+ok  	github.com/gexiaosen/gedit/internal/vim	(cached)
+==> 复制样例库到临时目录
+==> 列出库文档 gedit ls
+README.md	Markdown	1635
+写作功能.md	Markdown	1229
+北京笔记.md	Markdown	459
+子目录/嵌套.md	Markdown	313
+子目录/相关文档.xml	DocxXML	290
+子目录/表格.md	Markdown	262
+子目录/表格与特殊块.xml	DocxXML	983
+文档.xml	DocxXML	722
+项目清单.csv	数据表	250
+==> 查看 DocxXML gedit cat 文档.xml
+## 二级标题
+
+正文段落，包含 **粗体**、*斜体*、~~删除线~~ 与 `行内代码`，并可指向 [链接](https://example.com)。
+
+- 列表项一
+  - 嵌套子项
+- 列表项二
+
+- [x] 已完成的任务
+  - [ ] 嵌套子任务
+
+- [ ] 尚未完成的任务
+
+> 引用段落，用于验收 DocxXML 引用块的渲染与往返保存。
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println("DocxXML 代码块")
+}
+```
+
+---
+==> 搜索关键词 gedit search 北京
+README.md: …任务、引用、代码块、表格、相对图片、front matter | | `北京笔记.md` | 含“北京”“文档”等中文词，便于子串 / 正则 / 拼…
+北京笔记.md: # 北京笔记 这篇文档记录在北京的工作与生活备忘。文档中的关键词“北京”和“文档…
+==> 新建文档 gedit new 冒烟/新页 --title 冒烟
+冒烟/新页.md
+==> 数据表列表 gedit table list
+项目(text)	负责人(text)	预算(number)	状态(text)	截止日期(date)	完成(checkbox)
+首页改版	张三, 李四	12800	进行中	2026-12-20	true
+移动端适配	王五	8600	已完成	2026-11-30	true
+数据迁移	赵六, 钱七	24000	进行中	2027-01-15	false
+==> 数据表结构化输出 gedit table list --json
+{"rel":"项目清单.csv","columns":[{"name":"项目","type":"text"},{"name":"负责人","type":"text"},{"name":"预算","type":"number"},{"name":"状态","type":"text"},{"name":"截止日期","type":"date"},{"name":"完成","type":"checkbox"}],"rows":[["首页改版","张三, 李四","12800","进行中","2026-12-20","true"],["移动端适配","王五","8600","已完成","2026-11-30","true"],["数据迁移","赵六, 钱七","24000","进行中","2027-01-15","false"]],"total":3,"truncated":false}
+==> 数据表加行 gedit table add-row
+项目清单.csv · 已追加空行，共 4 行
+==> 评论 CLI 往返
+==> 评论新建 gedit comment add
+Comment added #cIXAFAE8A2HXL
+==> 评论列表 gedit comment list --json
+{"kind":"Markdown","rel":"北京笔记.md","state":"open","threads":[{"id":"cIXAFAE8A2HXL","state":"open","whole":true,"orphaned":false,"created_at":1797320411,"author":"smoke","reply_count":0,"replies":[{"id":"rED8XF0R3DAIF","author":"smoke","at":1797320411,"text":"冒烟评论"}]}]}
+==> 评论回复 gedit comment reply
+Reply added #cIXAFAE8A2HXL
+==> 评论解决 gedit comment resolve
+Comment resolved #cIXAFAE8A2HXL
+==> 评论表情 gedit comment react
+Reaction added: 👍 #cIXAFAE8A2HXL
+==> 评论删除 gedit comment delete --yes
+Comment deleted #cIXAFAE8A2HXL
+==> DocxXML AllBlocks 测试
+匹配到测试: TestAllBlocksByteRoundTrip
+=== RUN   TestAllBlocksByteRoundTrip
+--- PASS: TestAllBlocksByteRoundTrip (0.00s)
+PASS
+ok  	github.com/gexiaosen/gedit/internal/docxml	(cached)
+==> 冒烟通过
