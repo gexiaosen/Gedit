@@ -99,6 +99,8 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdTemplate(args)
 	case "prefs":
 		return c.cmdPrefs(args)
+	case "theme":
+		return c.cmdTheme(args)
 	default:
 		fmt.Fprintln(stderr, i18n.In(c.locale, "cli.errUnknownCommand", map[string]any{"Command": cmd}))
 		c.help(stderr)

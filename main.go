@@ -52,6 +52,11 @@ func main() {
 	// newApp's bootLibrary ran before langFlag was assigned; resolve the
 	// locale again so an explicit --lang flag wins over preferences/env.
 	i18n.SetActive(i18n.ResolveEnv(a.langFlag, a.prefs.Language))
+	// Reconcile the login-launch registration with the persisted preference.
+	// Tests and headless hooks set GEDIT_NO_AUTOSTART to skip real writes.
+	if os.Getenv("GEDIT_NO_AUTOSTART") == "" {
+		a.reconcileAutostart()
+	}
 	if lock != nil {
 		a.lock = lock
 	}

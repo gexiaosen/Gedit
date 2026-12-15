@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/htmltext"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/search"
@@ -64,6 +65,9 @@ func (a *app) searchText(f library.File) string {
 		// Backlinks match [[wiki links]]: a document link contributes its
 		// target and title as synthetic references so the pane recognizes it.
 		text = docxml.ReferencedText(text, f.Rel)
+	} else if f.Kind == library.HTML {
+		// Body search matches the de-tagged readable text, not the markup.
+		text = htmltext.Extract(text)
 	}
 	if a.searchDocs == nil {
 		a.searchDocs = map[string]searchDoc{}

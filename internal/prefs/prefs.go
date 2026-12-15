@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -173,6 +174,23 @@ type Settings struct {
 	// BodyZoom scales prose and source text by this factor, independent of
 	// the font-size and page-width preferences. 1.0 is the unscaled body.
 	BodyZoom float64 `json:"bodyZoom"`
+
+	// CustomTheme names a file under <library>/.gedit/themes (without the
+	// .css extension) whose custom properties patch the built-in theme. An
+	// empty string means no custom theme.
+	CustomTheme string `json:"customTheme"`
+	// FolderLayout is the main-area folder page layout: "card" or "list"; an
+	// empty value keeps the factory default (list).
+	FolderLayout string `json:"folderLayout"`
+	// FolderSort is the folder page sort column: "name", "modified", "size"
+	// or "tags".
+	FolderSort string `json:"folderSort"`
+	// FolderSortDesc reverses the folder page sort order.
+	FolderSortDesc bool `json:"folderSortDesc"`
+	// Autostart mirrors the "launch on login" switch. The registration file
+	// itself lives outside the library; this preference remembers the intent
+	// so a move or reinstall can be reconciled on the next launch.
+	Autostart bool `json:"autostart"`
 }
 
 // Default returns the factory settings.
@@ -243,6 +261,11 @@ type rawSettings struct {
 	AutoPair              *bool    `json:"autoPair"`
 	CodeWrapIndent        *bool    `json:"codeWrapIndent"`
 	BodyZoom              *float64 `json:"bodyZoom"`
+	CustomTheme           *string  `json:"customTheme"`
+	FolderLayout          *string  `json:"folderLayout"`
+	FolderSort            *string  `json:"folderSort"`
+	FolderSortDesc        *bool    `json:"folderSortDesc"`
+	Autostart             *bool    `json:"autostart"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -344,6 +367,21 @@ func Load(root string) Settings {
 	if raw.BodyZoom != nil {
 		out.BodyZoom = NormalizeZoom(*raw.BodyZoom)
 	}
+	if raw.CustomTheme != nil {
+		out.CustomTheme = normalizeThemeName(*raw.CustomTheme)
+	}
+	if raw.FolderLayout != nil {
+		out.FolderLayout = normalizeFolderLayout(*raw.FolderLayout)
+	}
+	if raw.FolderSort != nil {
+		out.FolderSort = normalizeFolderSort(*raw.FolderSort)
+	}
+	if raw.FolderSortDesc != nil {
+		out.FolderSortDesc = *raw.FolderSortDesc
+	}
+	if raw.Autostart != nil {
+		out.Autostart = *raw.Autostart
+	}
 	return out
 }
 
@@ -405,6 +443,11 @@ func (s Settings) Normalize() Settings {
 		AutoPair:              s.AutoPair,
 		CodeWrapIndent:        s.CodeWrapIndent,
 		BodyZoom:              NormalizeZoom(s.BodyZoom),
+		CustomTheme:           normalizeThemeName(s.CustomTheme),
+		FolderLayout:          normalizeFolderLayout(s.FolderLayout),
+		FolderSort:            normalizeFolderSort(s.FolderSort),
+		FolderSortDesc:        s.FolderSortDesc,
+		Autostart:             s.Autostart,
 	}
 }
 
@@ -562,4 +605,36 @@ func normalizeTrashDays(v int) int {
 		return DefaultTrashDays
 	}
 	return v
+}
+
+var safeThemeName = regexp.MustCompile(`^[A-Za-z0-9 _.-]+$`)
+
+// normalizeThemeName keeps a custom theme base name only when it cannot
+// escape the themes directory; anything suspicious falls back to "no theme".
+func normalizeThemeName(v string) string {
+	v = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(v), ".css"))
+	if v == "" || strings.Contains(v, "..") || strings.ContainsAny(v, `/\`) ||
+		!safeThemeName.MatchString(v) {
+		return ""
+	}
+	return v
+}
+
+func normalizeFolderLayout(v string) string {
+	switch v {
+	case "card", "list":
+		return v
+	}
+	return ""
+}
+
+func normalizeFolderSort(v string) string {
+	if v == "" {
+		return ""
+	}
+	switch v {
+	case "name", "modified", "size", "tags":
+		return v
+	}
+	return "name"
 }

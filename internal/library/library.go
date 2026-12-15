@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gexiaosen/gedit/internal/htmltext"
 	"github.com/gexiaosen/gedit/internal/props"
 )
 
@@ -23,6 +24,7 @@ const (
 	Markdown Kind = iota
 	DocxXML
 	DataTable
+	HTML
 	Unsupported
 )
 
@@ -139,6 +141,8 @@ func Scan(root string) (Result, error) {
 				f.Title = firstNonEmptyTitle(pr.Title, markdownH1(src), stem)
 			case DocxXML:
 				f.Title = firstNonEmptyTitle(xmlDocTitle(src), stem)
+			case HTML:
+				f.Title = firstNonEmptyTitle(htmltext.Title(src), stem)
 			}
 		}
 		res.Files = append(res.Files, f)
@@ -164,6 +168,8 @@ func kindOf(ext string) (Kind, bool) {
 		return DocxXML, true
 	case ".csv":
 		return DataTable, true
+	case ".html", ".htm":
+		return HTML, true
 	case ".excalidraw":
 		return Unsupported, true
 	default:
@@ -294,6 +300,8 @@ func (k Kind) String() string {
 		return "DocxXML"
 	case DataTable:
 		return "数据表"
+	case HTML:
+		return "HTML 只读"
 	default:
 		return "暂不支持"
 	}

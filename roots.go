@@ -23,6 +23,10 @@ import (
 // library, so per-library state never leaks across roots.
 func (a *app) bootLibrary() {
 	a.prefs = prefs.Load(a.root)
+	a.themeCacheName = ""
+	a.themeCache = nil
+	a.themeLoadErr = ""
+	a.resetOverlayExtras()
 	i18n.SetActive(i18n.ResolveEnv(a.langFlag, a.prefs.Language))
 	a.themeChoice = themeIndex(a.prefs.Theme)
 	a.pageChoice = pageWidthIndex(a.prefs.PageWidth)
