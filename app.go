@@ -153,6 +153,19 @@ type app struct {
 	dtNewName    string
 	dtNewType    string
 
+	// DataTable v2: the active view working copy and transient board,
+	// calendar and form state. View definitions persist in the metadata
+	// JSON; the CSV keeps raw values only.
+	dtWorking     datatable.ViewMeta
+	dtViewPick    string
+	dtCollapsed   map[string]bool
+	dtCalMonth    time.Time
+	dtCalSel      string
+	dtFormIdx     int
+	dtLocateKey   string
+	dtRelCache    map[string]*datatable.Table
+	dtFilterDraft map[string]string
+
 	imageCache map[string]ui.ImageSource
 	tabs       []string
 	pinned     map[string]bool
@@ -565,6 +578,15 @@ func (a *app) open(f library.File) {
 	a.dtReloadNote = ""
 	a.dtNewName = ""
 	a.dtNewType = tableTypeLabel(datatable.TypeText)
+	a.dtWorking = datatable.ViewMeta{}
+	a.dtViewPick = ""
+	a.dtCollapsed = map[string]bool{}
+	a.dtCalMonth = time.Now()
+	a.dtCalSel = ""
+	a.dtFormIdx = 0
+	a.dtLocateKey = ""
+	a.dtRelCache = nil
+	a.dtFilterDraft = map[string]string{}
 
 	a.revealPath(f.Rel)
 	a.rebuildRows()
@@ -634,6 +656,7 @@ func (a *app) open(f library.File) {
 		a.dt = t
 		a.dtSortCol = t.DefaultSortColumn()
 		a.dtSortDesc = t.DefaultSortDesc()
+		a.initDtViewState(t)
 		a.recordDiskSig(f.Path)
 	}
 	a.commentThreads = a.loadComments(f)
@@ -975,6 +998,7 @@ func (a *app) checkExternalChange() bool {
 		}
 		a.dtSortCol = t.DefaultSortColumn()
 		a.dtSortDesc = t.DefaultSortDesc()
+		a.initDtViewState(t)
 		a.dtEditRow, a.dtEditCol = -1, -1
 		a.dtSelRow = -1
 		a.dtReloadNote = "外部已修改 CSV，已按磁盘内容重新加载"

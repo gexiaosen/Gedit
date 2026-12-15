@@ -118,6 +118,12 @@ func main() {
 	if os.Getenv("GEDIT_TABLE_EDIT") == "1" && a.kind == library.DataTable && a.dt != nil && len(a.dt.Rows) > 0 {
 		a.dtEditRow, a.dtEditCol = 0, 0
 	}
+	if v := os.Getenv("GEDIT_DT_VIEW"); v != "" && a.kind == library.DataTable && a.dt != nil {
+		if saved, ok := a.dt.ViewByName(v); ok {
+			a.dtWorking = saved
+			a.dtViewPick = v
+		}
+	}
 	// Visual-review hooks: open the same panels and menus a pointer or
 	// keyboard shortcut would, without touching an edit or persistence path.
 	if os.Getenv("GEDIT_PROPS") == "1" {
