@@ -293,6 +293,11 @@ type app struct {
 	tray           *mygo.Tray
 	nextWinID      int
 	lockGuard      lockGuard
+
+	// Agent/MCP panel: the state and all panel UI live in agentpanel.go;
+	// app.go keeps only this embedded field, the toggle button and the
+	// split placement through mainSplit.
+	agent agentPanelState
 }
 
 func newApp(root string) *app {
@@ -312,6 +317,7 @@ func newApp(root string) *app {
 	// the list is persisted again when another library is opened or chosen.
 	a.rootsList = libraryroots.Add(libraryroots.Load(libraryroots.DefaultPath()), root, "")
 	a.bootLibrary()
+	a.agent.init(root)
 	return a
 }
 
@@ -1402,6 +1408,8 @@ func (a *app) view(c *ui.Context) {
 		case a.versionPreview != "":
 			a.versionPreview = ""
 			a.versionPreviewTitle = ""
+		case a.agent.open:
+			a.agent.open = false
 		case a.focus:
 			a.focus = false
 		}
@@ -1414,13 +1422,7 @@ func (a *app) view(c *ui.Context) {
 			return
 		}
 		a.topbar(c)
-		ui.Split(c, &a.sidebar, func() {
-			a.sidebarView(c)
-		}, func() {
-			a.readingPane(c)
-		}).SplitGap(0).SplitReset(276).SplitLimits(ui.SplitLimits{
-			FirstMin: 210, FirstMax: 380, SecondMin: 520,
-		}).Fill()
+		a.mainSplit(c)
 	})
 	if a.viewerOpen {
 		a.imageViewer(c)
@@ -1502,6 +1504,9 @@ func (a *app) topbar(c *ui.Context) {
 		}
 		if ui.Button(c, "刷新").Clicked() {
 			a.reload(a.query)
+		}
+		if ui.Button(c, "Agent").Clicked() {
+			a.agent.open = !a.agent.open
 		}
 		appearance := ui.Button(c, "外观")
 		if appearance.Clicked() {
