@@ -1,8 +1,6 @@
 package main
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -282,43 +280,93 @@ func (a *app) exportMarkdown() {
 	a.status = i18n.T("dp.exportedMD")
 }
 
-// saveAsTemplate writes the current document's body to
-// .gedit/templates/<标题>.md, adding a sequence number on a name collision.
+// saveAsTemplate opens the save-as-template dialog. The default name is the
+// current document's title; a DocxXML page is converted to Markdown first and
+// its name carries a "来自 XML" marker.
 func (a *app) saveAsTemplate() {
 	if a.openPath == "" {
 		return
 	}
+	a.templateName = sanitizeFileName(a.title)
+	if a.templateName == "" {
+		a.templateName = i18n.T("tpl.defaultName")
+	}
+	if a.kind == library.DocxXML {
+		a.templateName += i18n.T("tpl.fromXML")
+	}
+	a.templateErr = ""
+	a.templateExisted = templateExists(a.root, a.templateName)
+	a.templateOpen = true
+}
+
+// writeTemplate commits the dialog's name and body to the templates
+// directory. overwrite replaces a same-name template; a false value picks a
+// fresh suffixed name instead of touching the old file.
+func (a *app) writeTemplate(overwrite bool) {
 	body, err := a.templateBody()
 	if err != nil {
-		a.opErr = "保存模板失败：" + err.Error()
+		a.templateErr = i18n.T("tpl.bodyError", map[string]any{"Error": err.Error()})
 		return
 	}
-	dir := filepath.Join(a.root, ".gedit", "templates")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		a.opErr = "保存模板失败：" + err.Error()
-		return
-	}
-	name := sanitizeFileName(a.title)
+	name := sanitizeFileName(a.templateName)
 	if name == "" {
-		name = "未命名"
+		a.templateErr = i18n.T("tpl.nameEmpty")
+		return
 	}
-	base := name
-	path := filepath.Join(dir, name+".md")
-	for n := 2; ; n++ {
-		if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
-			break
-		} else if err != nil {
-			a.opErr = "保存模板失败：" + err.Error()
-			return
-		}
-		path = filepath.Join(dir, fmt.Sprintf("%s %d.md", base, n))
+	if !strings.HasSuffix(body, "\n") {
+		body += "\n"
+	}
+	path, _, err := props.SaveTemplate(a.root, name, body, overwrite)
+	if err != nil {
+		a.templateErr = i18n.T("tpl.writeError", map[string]any{"Error": err.Error()})
+		return
 	}
 	a.snapshotBeforeWrite(path, body)
-	if err := writeFileAtomic(path, body); err != nil {
-		a.opErr = "保存模板失败：" + err.Error()
+	a.templateOpen = false
+	a.status = i18n.T("tpl.saved", map[string]any{"Name": name})
+}
+
+// templateModal names the template and resolves a name collision by letting
+// the user overwrite the old template or save under a suffixed copy.
+func (a *app) templateModal(c *ui.Context) {
+	if !a.templateOpen {
 		return
 	}
-	a.status = "已保存为模板：" + base
+	a.templateExisted = templateExists(a.root, a.templateName)
+	ui.Modal(c, &a.templateOpen, func() {
+		ui.Column(c).Width(380).Gap(10).Children(func() {
+			ui.Text(c, i18n.T("tpl.dialogTitle")).FontSize(15).Bold()
+			propsField(c, i18n.T("tpl.nameLabel"), &a.templateName)
+			if a.templateExisted {
+				ui.Text(c, i18n.T("tpl.existsWarning")).FontSize(11).TextColor(c.Theme().TextMuted).MaxLines(2)
+			}
+			if a.templateErr != "" {
+				ui.Text(c, a.templateErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
+			}
+			ui.Row(c).WidthPercent(100).Justify(ui.End).Gap(8).Children(func() {
+				if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
+					a.templateOpen = false
+				}
+				if a.templateExisted {
+					if ui.Button(c, i18n.T("tpl.saveCopy")).Clicked() {
+						a.writeTemplate(false)
+					}
+					if ui.PrimaryButton(c, i18n.T("tpl.overwrite")).Clicked() {
+						a.writeTemplate(true)
+					}
+				} else if ui.PrimaryButton(c, i18n.T("tpl.save")).Clicked() {
+					a.writeTemplate(false)
+				}
+			})
+		})
+	})
+}
+
+// templateExists reports whether a template with the sanitized display name
+// already lives in the library's templates directory.
+func templateExists(root, name string) bool {
+	_, err := os.Stat(props.TemplatePath(root, sanitizeFileName(name)))
+	return err == nil
 }
 
 // templateBody returns the text a saved template should keep: the Markdown

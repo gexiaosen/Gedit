@@ -48,6 +48,8 @@ func (a *app) bootLibrary() {
 	a.vimCmdOpen = false
 	a.vimCmd = ""
 	a.spellLangChoice = spellLangIndex(a.prefs.SpellLang)
+	a.autoSaveChoice = autoSaveIndex(a.prefs.AutoSaveMs)
+	a.tabWidthChoice = tabWidthIndex(a.prefs.TabWidth)
 	a.opErr = ""
 	a.err = ""
 	a.status = ""

@@ -160,6 +160,7 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:childpages", Title: i18n.T("palette.cmd.childpages"), Detail: i18n.T("palette.cmd.childpagesDetail")},
 		{ID: "cmd:versions", Title: i18n.T("versions.title"), Disabled: a.openPath == ""},
 		{ID: "cmd:export", Title: i18n.T("dp.exportHTML"), Disabled: a.openPath == ""},
+		{ID: "cmd:template", Title: i18n.T("tpl.dialogTitle"), Disabled: a.openPath == ""},
 		{ID: "cmd:focus", Title: i18n.T("palette.cmd.focus")},
 		{ID: "cmd:trash", Title: i18n.T("app.trashLabel")},
 		{ID: "cmd:close", Title: i18n.T("palette.cmd.closeTab"), Disabled: a.openPath == ""},
@@ -251,6 +252,8 @@ func (a *app) runCommand(id string) {
 		a.openVersions()
 	case "export":
 		a.exportHTML()
+	case "template":
+		a.saveAsTemplate()
 	case "focus":
 		a.focus = true
 	case "trash":

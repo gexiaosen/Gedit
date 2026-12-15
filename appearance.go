@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"math"
 
@@ -21,6 +22,26 @@ var themeChoices = []string{"light", "dark", "paper", "midnight", "system"}
 var builtinThemes = []string{themeLight, themeDark, themePaper, themeMidnight}
 var builtinThemeLabels = []string{i18n.T("gal.themeLight"), i18n.T("gal.themeDark"), "纸感", "夜色"}
 var pageWidthChoices = []int{prefs.PageWidthUnlimited, 620, 720, 820}
+var autoSaveChoices = []int{300, 700, 1500, 3000}
+var tabWidthChoices = []int{2, 4, 8}
+
+func autoSaveIndex(v int) int {
+	for i, n := range autoSaveChoices {
+		if n == v {
+			return i
+		}
+	}
+	return 1
+}
+
+func tabWidthIndex(v int) int {
+	for i, n := range tabWidthChoices {
+		if n == v {
+			return i
+		}
+	}
+	return 0
+}
 
 func themeIndex(theme string) int {
 	for i, v := range themeChoices {
@@ -87,6 +108,25 @@ func (a *app) refreshDerived() {
 func (a *app) styleSourceEditors() {
 	a.styleSourceEditor(a.mdEditor)
 	a.styleSourceEditor(a.xmlEditor)
+	a.applyEditorBehavior(a.mdEditor)
+	a.applyEditorBehavior(a.xmlEditor)
+}
+
+// applyEditorBehavior maps the editor-behavior preferences onto one source
+// editor: indent width, soft wrap, bracket pairing and the zoomed code size.
+// The rich text editor has no per-key hook, so the source-only switches stay
+// documented as such in docs/EDITING-OPTIONS.md.
+func (a *app) applyEditorBehavior(st *editor.State) {
+	if st == nil || a.theme == nil {
+		return
+	}
+	st.TabSize = a.prefs.TabWidth
+	st.Indent = editor.IndentSpaces
+	st.SoftWrap = a.prefs.SoftWrap
+	st.NoAutoClose = !a.prefs.AutoPair
+	st.Font.Family = resolveFamily(a.prefs.MonoFont)
+	st.Font.Size = 13 * float32(a.prefs.BodyZoom)
+	st.LineHeight = 1.55
 }
 
 // styleSourceEditor applies the monospaced family and the active code
@@ -158,6 +198,41 @@ func (a *app) appearancePanel(c *ui.Context) {
 			}
 			a.commitAppearance()
 		}
+
+		ui.Text(c, i18n.T("ed.title")).FontSize(12).Bold()
+		ui.Text(c, i18n.T("ed.autoSave")).FontSize(11).TextColor(c.Theme().TextMuted)
+		if row := ui.Segmented(c, &a.autoSaveChoice, "300ms", "700ms", "1.5s", "3s").FillEqually(); row.Changed() {
+			a.prefs.AutoSaveMs = autoSaveChoices[a.autoSaveChoice]
+			a.commitAppearance()
+		}
+		ui.Text(c, i18n.T("ed.tabWidth")).FontSize(11).TextColor(c.Theme().TextMuted)
+		if row := ui.Segmented(c, &a.tabWidthChoice, "2", "4", "8").FillEqually(); row.Changed() {
+			a.prefs.TabWidth = tabWidthChoices[a.tabWidthChoice]
+			a.commitAppearance()
+		}
+		editorSwitch := func(label string, value *bool) {
+			ui.Row(c).Gap(12).Children(func() {
+				ui.Text(c, label).Grow(1)
+				sw := ui.Switch(c, value).Label(label)
+				if sw.Changed() {
+					a.commitAppearance()
+				}
+			})
+		}
+		editorSwitch(i18n.T("ed.smartPunct"), &a.prefs.SmartPunctuation)
+		editorSwitch(i18n.T("ed.softWrap"), &a.prefs.SoftWrap)
+		editorSwitch(i18n.T("ed.autoPair"), &a.prefs.AutoPair)
+		editorSwitch(i18n.T("ed.codeWrapIndent"), &a.prefs.CodeWrapIndent)
+		editorSwitch(i18n.T("ed.pastePlain"), &a.prefs.PastePlainText)
+		ui.Text(c, i18n.T("ed.sourceOnly")).FontSize(10.5).TextColor(c.Theme().TextMuted)
+
+		ui.Text(c, i18n.T("ap.zoom")).FontSize(12).Bold()
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, fmt.Sprintf("%.0f%%", a.prefs.BodyZoom*100)).Grow(1).TextColor(c.Theme().TextMuted)
+			if ui.Button(c, i18n.T("ap.zoomReset")).Clicked() {
+				a.resetZoom()
+			}
+		})
 
 		ui.Text(c, i18n.T("ap.uiFont")).FontSize(12).Bold()
 		uiFont := fontDisplay(a.prefs.UIFont)
@@ -289,7 +364,7 @@ func (a *app) richtextTheme() *richtext.Theme {
 func buildMarkdownTheme(t *ui.Theme, s prefs.Settings) *markdown.Theme {
 	th := markdown.DefaultTheme(t)
 	key := themeKey(s.Theme)
-	th.FontSize = float32(s.FontSize)
+	th.FontSize = float32(s.FontSize * s.BodyZoom)
 	th.LineHeight = float32(s.LineHeight)
 	th.CodeSize = 0.9
 	th.BlockSpacing = 0.9
@@ -375,7 +450,7 @@ func buildRichtextTheme(t *ui.Theme, s prefs.Settings) *richtext.Theme {
 func (a *app) editorFont() ui.Font {
 	return ui.Font{
 		Family:     resolveFamily(a.prefs.BodyFont),
-		Size:       float32(a.prefs.FontSize),
+		Size:       float32(a.prefs.FontSize * a.prefs.BodyZoom),
 		LineHeight: float32(a.prefs.LineHeight),
 	}
 }

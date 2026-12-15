@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/prefs"
 	"github.com/gexiaosen/gedit/internal/safety"
 )
 
@@ -98,6 +99,20 @@ func main() {
 	}
 	if os.Getenv("GEDIT_RICH") == "1" && a.kind == library.Markdown {
 		a.toggleEdit()
+	}
+	// QA hooks for the save-as-template dialog, the editing-options panel and
+	// a fixed body zoom, so headless screenshots can reach those states.
+	if os.Getenv("GEDIT_TEMPLATE") == "1" {
+		a.saveAsTemplate()
+	}
+	if os.Getenv("GEDIT_SETTINGS") == "1" {
+		a.appearanceOpen = true
+	}
+	if z := os.Getenv("GEDIT_BODY_ZOOM"); z != "" {
+		if v, err := strconv.ParseFloat(strings.TrimSpace(z), 64); err == nil {
+			a.prefs.BodyZoom = prefs.NormalizeZoom(v)
+			a.commitAppearance()
+		}
 	}
 	// Test hook: render the open document straight to a PDF file, skipping
 	// the save panel, so headless GUI verification can exercise the real

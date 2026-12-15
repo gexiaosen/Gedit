@@ -98,6 +98,63 @@ func TestSetTagsIdempotent(t *testing.T) {
 	}
 }
 
+func TestSaveTemplateOverwriteAndRename(t *testing.T) {
+	root := t.TempDir()
+
+	path, existed, err := SaveTemplate(root, "周报", "# {{title}}\n", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if existed {
+		t.Errorf("first save should not report an existing template")
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("template written: %v", err)
+	}
+
+	// A non-overwriting second save picks a fresh suffixed name instead of
+	// touching the original template.
+	second, existed, err := SaveTemplate(root, "周报", "# 新正文\n", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if existed || second == path {
+		t.Errorf("rename on conflict: path=%s existed=%v", second, existed)
+	}
+	first, _ := os.ReadFile(path)
+	if !strings.Contains(string(first), "# {{title}}") {
+		t.Errorf("original template was overwritten: %q", first)
+	}
+
+	// An overwrite replaces the body in place.
+	third, existed, err := SaveTemplate(root, "周报", "# 覆盖\n", true)
+	if err != nil || !existed || third != path {
+		t.Errorf("overwrite: path=%s existed=%v err=%v", third, existed, err)
+	}
+	body, _ := os.ReadFile(path)
+	if !strings.Contains(string(body), "# 覆盖") {
+		t.Errorf("overwrite did not replace body: %q", body)
+	}
+
+	if _, _, err := SaveTemplate(root, " ", "x", false); err == nil {
+		t.Errorf("empty template name should fail")
+	}
+}
+
+func TestNewFromTemplateFillsPlaceholders(t *testing.T) {
+	root := t.TempDir()
+	if _, _, err := SaveTemplate(root, "日记", "# {{title}} · {{date}}\n正文 {{weekday}}\n", false); err != nil {
+		t.Fatal(err)
+	}
+	body, err := NewFromTemplate(root, "日记", "周一记事", time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(body, "# 周一记事 · 2026-12-15") || !strings.Contains(body, "正文 周二") {
+		t.Fatalf("placeholders not filled: %q", body)
+	}
+}
+
 func TestTemplatesAndNewFromTemplate(t *testing.T) {
 	root := t.TempDir()
 	dir := filepath.Join(root, ".gedit", "templates")
