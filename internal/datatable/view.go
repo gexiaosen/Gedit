@@ -11,6 +11,7 @@ const (
 	ViewBoard    = "board"
 	ViewCalendar = "calendar"
 	ViewForm     = "form"
+	ViewGantt    = "gantt"
 )
 
 // Column filter operators. "eq" / "gt" / "lt" compare numerically or by
@@ -58,6 +59,8 @@ type ViewMeta struct {
 	Sort          []SortRule `json:"sort,omitempty"`
 	BoardField    string     `json:"boardField,omitempty"`
 	CalendarField string     `json:"calendarField,omitempty"`
+	GanttStart    string     `json:"ganttStart,omitempty"`
+	GanttEnd      string     `json:"ganttEnd,omitempty"`
 	VisibleFields []string   `json:"visibleFields,omitempty"`
 }
 
@@ -76,6 +79,17 @@ type BoardColumn struct {
 	Rows  []ViewRow
 }
 
+// GanttBar is one row laid out as a time bar. Start and End are canonical
+// YYYY-MM-DD day keys; a missing end falls back to the start day, so a
+// milestone renders as a one-day bar.
+type GanttBar struct {
+	RowIdx int     `json:"rowIdx"`
+	Title  string  `json:"title"`
+	Start  string  `json:"start"`
+	End    string  `json:"end"`
+	Row    ViewRow `json:"-"`
+}
+
 // ViewOutput is the rendered result of applying a view definition to a
 // loaded table. Only the fields relevant to the view type are populated;
 // Flat always holds the filtered, sorted rows in order.
@@ -87,6 +101,8 @@ type ViewOutput struct {
 	BoardColumns  []BoardColumn
 	Calendar      map[string][]ViewRow
 	CalendarOrder []string
+	Gantt         []GanttBar
+	GanttSpan     [2]string
 }
 
 const emptyGroupLabel = "（空）"
@@ -130,6 +146,8 @@ func (t *Table) RenderView(v ViewMeta) ViewOutput {
 		out.BoardColumns = t.boardColumns(v, rows)
 	case ViewCalendar:
 		out.Calendar, out.CalendarOrder = t.calendarBuckets(v, rows)
+	case ViewGantt:
+		out.Gantt, out.GanttSpan = t.ganttBars(v, rows)
 	}
 
 	if v.GroupBy != "" && t.ColumnIndex(v.GroupBy) >= 0 {
@@ -357,6 +375,69 @@ func (t *Table) calendarBuckets(v ViewMeta, rows []ViewRow) (map[string][]ViewRo
 	}
 	sort.Strings(order)
 	return out, order
+}
+
+// ganttBars lays the filtered, sorted rows out as time bars. The start field
+// falls back to the first date column, the end field to the second date column
+// (or the start field for one-day milestones). Rows without a parseable
+// start date are dropped; an end earlier than the start is clamped to the
+// start day instead of silently swapping the two.
+func (t *Table) ganttBars(v ViewMeta, rows []ViewRow) ([]GanttBar, [2]string) {
+	startCI := t.ColumnIndex(v.GanttStart)
+	endCI := t.ColumnIndex(v.GanttEnd)
+	var dates []int
+	for i, f := range t.Fields {
+		if f.Type == TypeDate {
+			dates = append(dates, i)
+		}
+	}
+	if startCI < 0 && len(dates) > 0 {
+		startCI = dates[0]
+	}
+	if endCI < 0 {
+		if len(dates) > 1 {
+			endCI = dates[1]
+		} else {
+			endCI = startCI
+		}
+	}
+	if startCI < 0 {
+		return nil, [2]string{}
+	}
+	titleCI := t.titleField(v)
+	var bars []GanttBar
+	minDay, maxDay := "", ""
+	for _, r := range rows {
+		start, ok := parseDate(strings.TrimSpace(cellAt(r, startCI)))
+		if !ok {
+			continue
+		}
+		startKey := canonicalDate(start)
+		endKey := startKey
+		if endCI >= 0 && endCI != startCI {
+			if endParsed, ok := parseDate(strings.TrimSpace(cellAt(r, endCI))); ok {
+				endKey = canonicalDate(endParsed)
+			}
+		}
+		if endKey < startKey {
+			endKey = startKey
+		}
+		bars = append(bars, GanttBar{
+			RowIdx: r.Idx,
+			Title:  cellAt(r, titleCI),
+			Start:  startKey,
+			End:    endKey,
+			Row:    r,
+		})
+		if minDay == "" || startKey < minDay {
+			minDay = startKey
+		}
+		if maxDay == "" || endKey > maxDay {
+			maxDay = endKey
+		}
+	}
+	sort.SliceStable(bars, func(i, j int) bool { return bars[i].Start < bars[j].Start })
+	return bars, [2]string{minDay, maxDay}
 }
 
 // VisibleIndexes resolves VisibleFields to column indexes, keeping the view's

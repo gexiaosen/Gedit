@@ -700,5 +700,16 @@
   "rb.remoteClosed": "远程图片已关闭",
   "rb.remoteLoadOnce": "本次加载",
   "rb.remoteLoadFailed": "远程图片加载失败",
-  "rb.tableColWidths": "列宽（逗号分隔）"
+  "rb.tableColWidths": "列宽（逗号分隔）",
+  "dt.typeMultiSelect": "多选",
+  "dt.typeURL": "链接",
+  "dt.viewTable": "表格",
+  "dt.viewBoard": "看板",
+  "dt.viewCalendar": "日历",
+  "dt.viewGantt": "甘特",
+  "dt.viewForm": "表单",
+  "dt.formNew": "新增记录",
+  "dt.cellRejected": "已拒绝输入：{{.Err}}",
+  "dt.ganttEmpty": "没有可绘制时间条的日期记录",
+  "cli.help.datatable": "datatable 子命令: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types；写操作默认 dry-run，加 --apply 落盘"
 }

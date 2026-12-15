@@ -112,6 +112,8 @@ func (c *cli) dispatch(cmd string, args []string) int {
 		return c.cmdComment(args)
 	case "autostart":
 		return c.cmdAutostart(args)
+	case "datatable":
+		return c.cmdDatatable(args)
 
 	// 0.3.0 read-only commands
 	case "blocks":

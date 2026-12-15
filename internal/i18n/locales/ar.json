@@ -700,5 +700,16 @@
   "rb.remoteClosed": "الصورة البعيدة معطلة",
   "rb.remoteLoadOnce": "تحميل مرة واحدة",
   "rb.remoteLoadFailed": "فشل تحميل الصورة البعيدة",
-  "rb.tableColWidths": "عرض الأعمدة (مفصولة بفواصل)"
+  "rb.tableColWidths": "عرض الأعمدة (مفصولة بفواصل)",
+  "dt.typeMultiSelect": "متعدد",
+  "dt.typeURL": "الرابط",
+  "dt.viewTable": "جدول",
+  "dt.viewBoard": "كانبان",
+  "dt.viewCalendar": "التقويم",
+  "dt.viewGantt": "جانت",
+  "dt.viewForm": "نموذج",
+  "dt.formNew": "سجل جديد",
+  "dt.cellRejected": "تم رفض الإدخال: {{.Err}}",
+  "dt.ganttEmpty": "لا توجد سجلات مؤرخة لرسم أشرطة زمنية",
+  "cli.help.datatable": "أوامر datatable الفرعية: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types؛ الكتابة dry-run حتى --apply"
 }
