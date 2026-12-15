@@ -52,6 +52,7 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		PageWidth:             PageWidthUnlimited,
 		Typewriter:            true,
 		ParagraphFocus:        false,
+		HighlightFollowTheme:  true,
 		VersionRetention:      DefaultVersionRetention,
 		VersionMinIntervalSec: 0,
 		TrashRetentionDays:    DefaultTrashDays,
@@ -82,6 +83,9 @@ func TestSaveNormalizesOutOfRange(t *testing.T) {
 	got := Load(root)
 	want := Default()
 	want.Typewriter = true
+	// Booleans pass through normalization like Typewriter and ParagraphFocus;
+	// a missing JSON key keeps the default true, an explicit false persists.
+	want.HighlightFollowTheme = false
 	if got != want {
 		t.Errorf("normalized: got %+v, want %+v", got, want)
 	}
@@ -151,5 +155,58 @@ func TestRetentionFieldsRoundTrip(t *testing.T) {
 	s.VersionRetention = 1
 	if n := s.Normalize().VersionRetention; n != DefaultVersionRetention {
 		t.Fatalf("clamp retention = %d", n)
+	}
+}
+
+func TestThemeLegalSetAndLegacyValues(t *testing.T) {
+	// Legacy settings.json values keep working; the two new built-in themes
+	// are accepted; anything unknown falls back to the default light theme.
+	for _, v := range []string{"light", "dark", "system", "paper", "midnight"} {
+		if got := NormalizedTheme(v); got != v {
+			t.Errorf("theme %q kept = %q", v, got)
+		}
+	}
+	for _, v := range []string{"", "sepia", "neon", "DARK"} {
+		if got := NormalizedTheme(v); got != DefaultTheme {
+			t.Errorf("theme %q fallback = %q, want %q", v, got, DefaultTheme)
+		}
+	}
+}
+
+func TestFontFieldsRoundTripAndIllegalFallback(t *testing.T) {
+	root := t.TempDir()
+	in := Settings{
+		Theme:                "paper",
+		UIFont:               "Noto Sans",
+		BodyFont:             "Source Han Serif SC",
+		MonoFont:             "JetBrains Mono",
+		HighlightFollowTheme: false,
+	}
+	if err := in.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	got := Load(root)
+	if got.UIFont != "Noto Sans" || got.BodyFont != "Source Han Serif SC" || got.MonoFont != "JetBrains Mono" {
+		t.Errorf("font round trip = %+v", got)
+	}
+	if got.HighlightFollowTheme {
+		t.Errorf("highlight follow should persist false, got %+v", got)
+	}
+
+	// Unknown families fall back to "" (follow system); an old settings.json
+	// without the new keys keeps the defaults.
+	writeSettings(t, root, `{"uiFont": ";;;", "bodyFont": "", "monoFont": "Fake Mono", "highlightFollowTheme": false}`)
+	got = Load(root)
+	if got.UIFont != "" || got.MonoFont != "" {
+		t.Errorf("illegal font fallback = %+v", got)
+	}
+	if got.BodyFont != "" || got.HighlightFollowTheme != false {
+		t.Errorf("kept value lost = %+v", got)
+	}
+
+	writeSettings(t, root, `{"theme": "midnight"}`)
+	got = Load(root)
+	if got.UIFont != "" || got.BodyFont != "" || got.MonoFont != "" || !got.HighlightFollowTheme {
+		t.Errorf("legacy defaults = %+v", got)
 	}
 }

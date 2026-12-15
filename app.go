@@ -213,16 +213,17 @@ type app struct {
 	// <library>/.gedit/settings.json; they never touch documents or version
 	// snapshots. themeChoice and pageChoice mirror themeChoices/pageWidthChoices
 	// for the Segmented controls; appearanceDirty rebuilds derived themes.
-	prefs           prefs.Settings
-	themeChoice     int
-	pageChoice      int
-	appearanceDirty bool
-	focusPara       int
-	typePara        int
-	typeVersion     uint64
-	srcTypeLine     int
-	srcTypeVersion  uint64
-	appearanceOpen  bool
+	prefs            prefs.Settings
+	themeChoice      int
+	pageChoice       int
+	lastBuiltinTheme string
+	appearanceDirty  bool
+	focusPara        int
+	typePara         int
+	typeVersion      uint64
+	srcTypeLine      int
+	srcTypeVersion   uint64
+	appearanceOpen   bool
 	// Document properties, the information popover and the active outline
 	// pane tab. The property panel edits the Markdown front matter line by
 	// line through the props setters; other front matter keys keep their order.
@@ -544,6 +545,7 @@ func (a *app) open(f library.File) {
 			Label:      "Markdown 源码",
 		}
 		a.mdEditor.Buffer.SetLanguage(editor.LanguageFor("note.md"))
+		a.styleSourceEditor(a.mdEditor)
 		a.mdSeen = a.mdEditor.Buffer.Version()
 	case library.DocxXML:
 		a.xmlEditor = &editor.State{
@@ -556,6 +558,7 @@ func (a *app) open(f library.File) {
 			Label:      "DocxXML 源码",
 		}
 		a.xmlEditor.Buffer.SetLanguage(editor.LanguageFor("page.xml"))
+		a.styleSourceEditor(a.xmlEditor)
 		a.xmlSeen = a.xmlEditor.Buffer.Version()
 		a.buildRichXML(a.content)
 		doc, err := docxml.ToMarkdown(a.content)

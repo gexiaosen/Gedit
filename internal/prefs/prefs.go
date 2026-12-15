@@ -34,6 +34,57 @@ const (
 // 0 means the existing fill behavior.
 var validPageWidths = map[int]bool{0: true, 620: true, 720: true, 820: true}
 
+// CommonFontsProportional are the proportional families the appearance
+// panel offers for the interface and body text. The empty string means
+// "follow the system"; this list is a curated common set, not the full
+// set of installed fonts. A family absent on the current platform falls
+// back to the system font when applied.
+var CommonFontsProportional = []string{
+	"PingFang SC",
+	"Noto Sans CJK SC",
+	"Source Han Sans SC",
+	"Microsoft YaHei",
+	"Noto Sans",
+	"Roboto",
+	"Helvetica Neue",
+	"Arial",
+	"Source Han Serif SC",
+	"Songti SC",
+	"Georgia",
+	"Times New Roman",
+}
+
+// CommonFontsMono are the monospaced families offered for code.
+var CommonFontsMono = []string{
+	"SF Mono",
+	"Menlo",
+	"JetBrains Mono",
+	"Fira Code",
+	"Source Code Pro",
+	"Noto Sans Mono",
+	"Consolas",
+	"Courier New",
+}
+
+// validFont reports whether family is "" (follow system) or one of the
+// curated common families. Unknown names fall back to "".
+func validFont(family string) bool {
+	if family == "" {
+		return true
+	}
+	for _, f := range CommonFontsProportional {
+		if f == family {
+			return true
+		}
+	}
+	for _, f := range CommonFontsMono {
+		if f == family {
+			return true
+		}
+	}
+	return false
+}
+
 // Settings is the on-disk preference set. JSON keys are fixed by the
 // settings file and must stay stable across releases.
 type Settings struct {
@@ -43,6 +94,15 @@ type Settings struct {
 	PageWidth      int     `json:"pageWidth"`
 	Typewriter     bool    `json:"typewriter"`
 	ParagraphFocus bool    `json:"paragraphFocus"`
+	// UIFont, BodyFont and MonoFont are the family choices for interface
+	// chrome, prose and code respectively; "" follows the system font.
+	UIFont   string `json:"uiFont"`
+	BodyFont string `json:"bodyFont"`
+	MonoFont string `json:"monoFont"`
+	// HighlightFollowTheme switches the code token colors between the
+	// palette paired with the active theme (true) and the fixed neutral
+	// scheme (false).
+	HighlightFollowTheme bool `json:"highlightFollowTheme"`
 	// VersionRetention is how many snapshots one document keeps.
 	VersionRetention int `json:"versionRetention"`
 	// VersionMinIntervalSec is the least time between two snapshots of the
@@ -64,6 +124,7 @@ func Default() Settings {
 		PageWidth:             PageWidthUnlimited,
 		Typewriter:            false,
 		ParagraphFocus:        false,
+		HighlightFollowTheme:  true,
 		VersionRetention:      DefaultVersionRetention,
 		VersionMinIntervalSec: 0,
 		TrashRetentionDays:    DefaultTrashDays,
@@ -85,6 +146,10 @@ type rawSettings struct {
 	PageWidth             *int     `json:"pageWidth"`
 	Typewriter            *bool    `json:"typewriter"`
 	ParagraphFocus        *bool    `json:"paragraphFocus"`
+	UIFont                *string  `json:"uiFont"`
+	BodyFont              *string  `json:"bodyFont"`
+	MonoFont              *string  `json:"monoFont"`
+	HighlightFollowTheme  *bool    `json:"highlightFollowTheme"`
 	VersionRetention      *int     `json:"versionRetention"`
 	VersionMinIntervalSec *int     `json:"versionMinIntervalSec"`
 	TrashRetentionDays    *int     `json:"trashRetentionDays"`
@@ -121,6 +186,18 @@ func Load(root string) Settings {
 	}
 	if raw.ParagraphFocus != nil {
 		out.ParagraphFocus = *raw.ParagraphFocus
+	}
+	if raw.UIFont != nil {
+		out.UIFont = normalizeFont(*raw.UIFont)
+	}
+	if raw.BodyFont != nil {
+		out.BodyFont = normalizeFont(*raw.BodyFont)
+	}
+	if raw.MonoFont != nil {
+		out.MonoFont = normalizeFont(*raw.MonoFont)
+	}
+	if raw.HighlightFollowTheme != nil {
+		out.HighlightFollowTheme = *raw.HighlightFollowTheme
 	}
 	if raw.VersionRetention != nil {
 		out.VersionRetention = normalizeRetention(*raw.VersionRetention)
@@ -162,6 +239,10 @@ func (s Settings) Normalize() Settings {
 		PageWidth:             normalizePageWidth(s.PageWidth),
 		Typewriter:            s.Typewriter,
 		ParagraphFocus:        s.ParagraphFocus,
+		UIFont:                normalizeFont(s.UIFont),
+		BodyFont:              normalizeFont(s.BodyFont),
+		MonoFont:              normalizeFont(s.MonoFont),
+		HighlightFollowTheme:  s.HighlightFollowTheme,
 		VersionRetention:      normalizeRetention(s.VersionRetention),
 		VersionMinIntervalSec: normalizeInterval(s.VersionMinIntervalSec),
 		TrashRetentionDays:    normalizeTrashDays(s.TrashRetentionDays),
@@ -183,11 +264,26 @@ func (s Settings) AuthorName() string {
 
 func normalizeTheme(v string) string {
 	switch v {
-	case "light", "dark", "system":
+	case "light", "dark", "paper", "midnight", "system":
 		return v
 	}
 	return DefaultTheme
 }
+
+// normalizeFont trims the family and rejects anything outside the curated
+// common list; the empty string (follow system) always survives.
+func normalizeFont(v string) string {
+	v = strings.TrimSpace(v)
+	if validFont(v) {
+		return v
+	}
+	return ""
+}
+
+// NormalizedTheme returns the stored theme after normalization, so callers
+// outside the package can validate a theme choice without duplicating the
+// legal set.
+func NormalizedTheme(v string) string { return normalizeTheme(v) }
 
 func normalizeFontSize(v float64) float64 {
 	if math.IsNaN(v) || math.IsInf(v, 0) || v < MinFontSize || v > MaxFontSize {

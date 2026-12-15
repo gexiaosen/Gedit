@@ -24,6 +24,7 @@ func (a *app) bootLibrary() {
 	a.prefs = prefs.Load(a.root)
 	a.themeChoice = themeIndex(a.prefs.Theme)
 	a.pageChoice = pageWidthIndex(a.prefs.PageWidth)
+	a.lastBuiltinTheme = builtinOrDefault(a.prefs.Theme)
 	a.theme = a.resolveTheme()
 	a.list = listState(a.theme)
 	a.searchList = listState(a.theme)
