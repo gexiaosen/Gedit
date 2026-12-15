@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/pins"
+	"github.com/gexiaosen/gedit/internal/pins"
 )
 
 // TestDocPinPersistsAndSurvivesReload pins a document, checks the pins file

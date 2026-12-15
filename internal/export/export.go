@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eason/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/docxml"
 )
 
 // css is the inline stylesheet. It is a constant, so it carries no user data;

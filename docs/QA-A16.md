@@ -1,7 +1,7 @@
 # QA-A16 第二轮全量复验报告（Gedit）
 
 - 验收时间：2026-12-14（Asia/Shanghai）
-- 验收对象：`github.com/eason/gedit`，最新 master 克隆自 `/home/user/Doubao/chats/38460261161197826/gedit-eason`，工作副本 `/home/user/work/qa2/gedit`。
+- 验收对象：`github.com/gexiaosen/gedit`，最新 master 克隆自 `/home/user/Doubao/chats/38460261161197826/gedit-eason`，工作副本 `/home/user/work/qa2/gedit`。
 - 纪律：只读复验。未改业务代码、未改 README/ROADMAP、未合并分支；未向上游提交任何改动。复验后 `git status --short` 为空（测试运行曾重写 `testdata/screenshots/subdoc-card.png`，已恢复）。
 - 运行库（可丢弃副本，均在 `/home/user/work/qa2/`）：`lib-main`（CLI 回归）、`lib-gui`（GUI 主验收）、`lib-other`（第二库）、`lib-hr`（干净 XML 结构化编辑）、`lib-dark`（深色模式）、`lib-trash`（回收站/版本历史）。
 - 产物：本报告 `/home/user/work/qa2/QA-A16.md`；截图 `/home/user/work/qa2/shots/`；日志 `/home/user/work/qa2/logs/`；导出样例 `/home/user/work/qa2/export/`。

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 func TestTemplateBodyDropsFrontMatter(t *testing.T) {

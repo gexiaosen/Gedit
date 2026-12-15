@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/eason/gedit/internal/export"
-	"github.com/eason/gedit/internal/pdfexport"
 	"github.com/egoist/mygo"
+	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/pdfexport"
 )
 
 // exportPDF renders the current document to a PDF chosen in the save panel.

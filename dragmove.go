@@ -6,10 +6,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/eason/gedit/internal/docmove"
-	"github.com/eason/gedit/internal/pins"
-	"github.com/eason/gedit/internal/safety"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/docmove"
+	"github.com/gexiaosen/gedit/internal/pins"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // dragDoc is the value a sidebar file row drags into the window. Folder

@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // Entry is the side information for one item in .trash: what it was called,

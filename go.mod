@@ -1,4 +1,4 @@
-module github.com/eason/gedit
+module github.com/gexiaosen/gedit
 
 go 1.27.5
 

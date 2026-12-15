@@ -6,11 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // This file wires DocxXML document links (Quiet's <cite type="doc">, kept by

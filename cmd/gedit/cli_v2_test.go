@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // v2Library seeds a temporary library with front matter, wiki links, a

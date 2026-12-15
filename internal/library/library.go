@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/props"
+	"github.com/gexiaosen/gedit/internal/props"
 )
 
 // Kind is what a file in the library is.

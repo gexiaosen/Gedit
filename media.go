@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // loadRichImages gives the attachments parsed from Markdown an Image, so

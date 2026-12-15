@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 func writePrintTestDoc(t *testing.T, root, rel, body string) {

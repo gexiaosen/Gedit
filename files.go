@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/props"
-	"github.com/eason/gedit/internal/safety"
-	trashpkg "github.com/eason/gedit/internal/trash"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/props"
+	"github.com/gexiaosen/gedit/internal/safety"
+	trashpkg "github.com/gexiaosen/gedit/internal/trash"
 )
 
 // rescan reads the library again without changing the open page. File

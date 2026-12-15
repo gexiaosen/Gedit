@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/libraryroots"
-	"github.com/eason/gedit/internal/pins"
-	"github.com/eason/gedit/internal/prefs"
-	"github.com/eason/gedit/internal/safety"
-	"github.com/eason/gedit/internal/session"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/libraryroots"
+	"github.com/gexiaosen/gedit/internal/pins"
+	"github.com/gexiaosen/gedit/internal/prefs"
+	"github.com/gexiaosen/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/session"
 )
 
 // bootLibrary reloads everything tied to the current root: appearance

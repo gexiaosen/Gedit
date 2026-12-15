@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 func TestCleanWikiTarget(t *testing.T) {

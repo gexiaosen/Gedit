@@ -1,6 +1,6 @@
 # A14 独立验证报告
 
-- 验证对象：`github.com/eason/gedit`（仓库根：`/home/user/Doubao/chats/38460261161197826/gedit`）
+- 验证对象：`github.com/gexiaosen/gedit`（仓库根：`/home/user/Doubao/chats/38460261161197826/gedit`）
 - 验证时间：2026-12-14（Asia/Shanghai）
 - 环境：Linux amd64，Go `go1.27.5`，CPU Intel Xeon 6759P-C ×4
 - 验证角色：独立测试验收，不新增功能、不改业务代码
@@ -83,7 +83,7 @@ require (
 === RUN   TestFuzzRandomBlocksIdempotent
 --- PASS: TestFuzzRandomBlocksIdempotent (0.01s)
 PASS
-ok  github.com/eason/gedit/internal/docxml
+ok  github.com/gexiaosen/gedit/internal/docxml
 ```
 
 - `TestAllBlocksByteRoundTrip`：`Parse(fixture)` → 富文本 → `FromRichText` 与 `testdata/all-blocks.xml` 逐字节相等。

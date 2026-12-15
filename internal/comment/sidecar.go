@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // SidecarPath returns the comments sidecar file for rel under root. The file

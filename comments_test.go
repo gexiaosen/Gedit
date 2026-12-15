@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/comment"
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/comment"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 func TestSaveTextInjectsDocxXMLCommentsAndStripsThem(t *testing.T) {

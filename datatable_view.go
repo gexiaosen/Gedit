@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/datatable"
-	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/datatable"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // Type labels shown in the grid and the field-management dialog. The stored

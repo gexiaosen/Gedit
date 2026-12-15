@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 func TestParseSerializeRoundtrip(t *testing.T) {

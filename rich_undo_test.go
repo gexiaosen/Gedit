@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/safety"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // TestRichEditorUndoRevertsLastInput reproduces D-2: typing into the rich

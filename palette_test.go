@@ -3,8 +3,8 @@ package main
 import (
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/session"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/session"
 )
 
 func testApp(files []library.File, recent []string) *app {

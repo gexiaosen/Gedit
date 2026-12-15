@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/safety"
-	trashpkg "github.com/eason/gedit/internal/trash"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/safety"
+	trashpkg "github.com/gexiaosen/gedit/internal/trash"
 )
 
 // trashMeta is the side information for an item in .trash. The storage shape

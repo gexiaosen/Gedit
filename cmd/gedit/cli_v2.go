@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/export"
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/links"
-	"github.com/eason/gedit/internal/outline"
-	"github.com/eason/gedit/internal/props"
-	"github.com/eason/gedit/internal/safety"
-	trashpkg "github.com/eason/gedit/internal/trash"
+	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/links"
+	"github.com/gexiaosen/gedit/internal/outline"
+	"github.com/gexiaosen/gedit/internal/props"
+	"github.com/gexiaosen/gedit/internal/safety"
+	trashpkg "github.com/gexiaosen/gedit/internal/trash"
 )
 
 // ---- outline ----

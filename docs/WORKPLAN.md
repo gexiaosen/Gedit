@@ -5,7 +5,7 @@
 ## 1. 唯一源码与基线
 
 - 唯一源头：`/home/user/Doubao/chats/38460261161197826/gedit-eason`
-  （module `github.com/eason/gedit`，Bundle ID `com.eason.gedit`）。
+  （module `github.com/gexiaosen/gedit`，Bundle ID `com.eason.gedit`）。
 - 同目录下 `gedit`、`quiet-go` 是历史备份，**不得**作为源码。
 - Quiet 原仓库只读基线：`/home/user/quiet-src-67c844c1`（v0.2.12）。只读，禁止修改。
 - 基线状态：`go build ./...`、`go test ./...`、`bash scripts/smoke.sh` 全绿（a14）。

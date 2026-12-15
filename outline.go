@@ -4,12 +4,12 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
-	linkspkg "github.com/eason/gedit/internal/links"
-	outlinepkg "github.com/eason/gedit/internal/outline"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
+	linkspkg "github.com/gexiaosen/gedit/internal/links"
+	outlinepkg "github.com/gexiaosen/gedit/internal/outline"
 )
 
 // outlineItem is one heading in the document. Para is its paragraph index

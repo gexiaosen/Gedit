@@ -4,13 +4,13 @@ import (
 	"log"
 	"math"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/prefs"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/prefs"
 )
 
 // Appearance choice indexes shared by the prefs values and the controls in
