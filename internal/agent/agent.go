@@ -134,8 +134,13 @@ type Plan struct {
 	Label    string            `json:"label"`
 	ReadOnly bool              `json:"readOnly"`
 	Params   map[string]string `json:"params"`
-	Message  string            `json:"message"`
-	Changes  []Change          `json:"changes"`
+	// Context carries the position reference the panel or CLI attached: the
+	// current document, block index, selection or anchor. It is informational
+	// for built-in actions and is recorded in the history entry; actions do
+	// not resolve paths from it.
+	Context map[string]string `json:"context,omitempty"`
+	Message string            `json:"message"`
+	Changes []Change          `json:"changes"`
 }
 
 // ApplyResult is what an applied action reports back to the panel and CLI.
@@ -154,14 +159,19 @@ type Runner struct {
 // New returns a Runner bound to library root.
 func New(root string) *Runner { return &Runner{Root: root} }
 
-// Plan builds the dry-run preview for actionID with params. It reads the
-// library but never writes a document, a snapshot or the agent log.
-func (r *Runner) Plan(actionID string, params map[string]string) (Plan, error) {
+// Plan builds the dry-run preview for actionID with params. The optional
+// ctx attaches a position reference (current document, block, selection) to
+// the plan and history. It reads the library but never writes a document, a
+// snapshot or the agent log.
+func (r *Runner) Plan(actionID string, params map[string]string, ctx ...map[string]string) (Plan, error) {
 	act, ok := Find(actionID)
 	if !ok {
 		return Plan{}, fmt.Errorf("agent: unknown action %q", actionID)
 	}
 	p := Plan{Action: act.ID, Label: act.Label, ReadOnly: act.ReadOnly, Params: params}
+	if len(ctx) > 0 {
+		p.Context = marshalParams(ctx[0])
+	}
 	switch act.ID {
 	case "read-doc":
 		ch, msg, err := r.planRead(params)

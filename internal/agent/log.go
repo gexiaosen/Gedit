@@ -19,6 +19,7 @@ type LogEntry struct {
 	Action  string            `json:"action"`
 	Label   string            `json:"label"`
 	Params  map[string]string `json:"params,omitempty"`
+	Context map[string]string `json:"context,omitempty"`
 	Applied bool              `json:"applied"`
 	Status  string            `json:"status"`
 	Result  string            `json:"result,omitempty"`
@@ -63,6 +64,7 @@ func (r *Runner) log(p Plan, applied bool, status, result string, files []string
 		Action:  p.Action,
 		Label:   p.Label,
 		Params:  marshalParams(p.Params),
+		Context: marshalParams(p.Context),
 		Applied: applied,
 		Status:  status,
 		Result:  truncate(result, 500),

@@ -41,6 +41,7 @@ type agentPanelState struct {
 	actionIdx      int
 	lastAction     int
 	paramVals      []string
+	contextRef     string
 	plan           *agent.Plan
 	previewMsg     string
 	previewChanges []agent.Change
@@ -289,6 +290,7 @@ func (a *app) actionPanel(c *ui.Context) {
 	for i, p := range act.Params {
 		ui.TextInput(c, &s.paramVals[i]).Label(p.Label).Placeholder(p.Hint)
 	}
+	ui.TextInput(c, &s.contextRef).Label(i18n.T("ap.contextRef")).Placeholder("#block 或选区文本")
 
 	ui.Row(c).Gap(6).Children(func() {
 		if ui.Button(c, i18n.T("ap.previewDry")).Clicked() {
@@ -424,7 +426,11 @@ func (a *app) planAction() {
 	for i, p := range act.Params {
 		params[p.Name] = strings.TrimSpace(s.paramVals[i])
 	}
-	plan, err := s.runner.Plan(act.ID, params)
+	ctx := map[string]string{}
+	if ref := strings.TrimSpace(s.contextRef); ref != "" {
+		ctx["selection"] = ref
+	}
+	plan, err := s.runner.Plan(act.ID, params, ctx)
 	if err != nil {
 		s.agentMsg = i18n.T("cli.errorPrefix") + err.Error()
 		return

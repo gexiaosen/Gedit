@@ -125,10 +125,32 @@ func (c *cli) attachClean(argv []string) int {
 
 func (c *cli) attachUndo(argv []string) int {
 	fs := newFlagSet("attachments undo", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.attachments")) })
-	if err := fs.Parse(argv); err != nil {
+	dryRun := fs.Bool("dry-run", false, "只预览将恢复的附件，不写盘")
+	if err := fs.Parse(reorderArgs(argv, []string{"dry-run"}, nil)); err != nil {
 		return c.failUsage("解析 attachments undo 参数: %v", err)
 	}
 	args := fs.Args()
+
+	if *dryRun {
+		infos, err := attachclean.ListTrash(c.root)
+		if err != nil {
+			return c.failBusiness("读取附件回收站失败: %v", err)
+		}
+		if len(infos) == 0 {
+			if !c.json {
+				fmt.Fprintln(c.stdout, "没有可撤销的附件清理记录")
+			}
+			c.emit(map[string]any{"dry_run": true, "count": 0})
+			return exitOK
+		}
+		latest := infos[0]
+		if !c.json {
+			fmt.Fprintf(c.stdout, "预览：将撤销清理 %s，恢复 %d 项（未写盘；去掉 --dry-run 执行）\n", latest.Name, latest.Count)
+		}
+		c.emit(map[string]any{"dry_run": true, "trash": latest.Name, "count": latest.Count, "bytes": latest.Bytes})
+		return exitOK
+	}
+
 	var manifest *attachclean.Manifest
 	var err error
 	if len(args) == 0 {

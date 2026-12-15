@@ -81,6 +81,19 @@ func SetCover(src, cover string) string {
 	return setScalar(src, "cover", cover)
 }
 
+// SetScalar returns src with one scalar front matter key replaced. An empty
+// value removes the key. It is the exported form shared by the CLI `set` and
+// `props set` commands; unknown keys are kept verbatim like the known setters.
+func SetScalar(src, key, value string) string {
+	return setScalar(src, strings.ToLower(strings.TrimSpace(key)), value)
+}
+
+// UnsetKey returns src with one front matter key and its value removed. An
+// unknown key leaves src unchanged.
+func UnsetKey(src, key string) string {
+	return setScalar(src, strings.ToLower(strings.TrimSpace(key)), "")
+}
+
 // setList replaces the front matter block list stored under canonical (and
 // its legacy spelling). Existing lines are kept in their original order;
 // only the target key's lines are touched, so unknown keys and YAML order

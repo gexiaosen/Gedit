@@ -392,7 +392,7 @@ func TestExportCommand(t *testing.T) {
 	if code, _, _ = runCLI(t, root, "export", "notes/Weekly.md", "--format", "md"); code != 2 {
 		t.Errorf("缺 --out 退出码 = %d, 期望 2", code)
 	}
-	if code, _, _ = runCLI(t, root, "export", "notes/Weekly.md", "--format", "pdf", "--out", mdOut); code != 2 {
+	if code, _, _ = runCLI(t, root, "export", "notes/Weekly.md", "--format", "docx", "--out", mdOut); code != 2 {
 		t.Errorf("坏格式退出码 = %d, 期望 2", code)
 	}
 	if code, _, _ = runCLI(t, root, "export", "missing.md", "--format", "md", "--out", mdOut); code != 1 {

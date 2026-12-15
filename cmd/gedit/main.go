@@ -43,9 +43,16 @@ func run(argv []string, stdout, stderr io.Writer) int {
 	}
 
 	cmd, args := rest[0], rest[1:]
+	return c.dispatch(cmd, args)
+}
+
+// dispatch routes one subcommand to its handler. It is shared by the top-level
+// entry point and the `run` script runner, so a script line has the exact same
+// semantics as an interactive CLI invocation.
+func (c *cli) dispatch(cmd string, args []string) int {
 	switch cmd {
 	case "-h", "--help", "help":
-		c.help(stdout)
+		c.help(c.stdout)
 		return exitOK
 	case "ls":
 		return c.cmdLs(args)
@@ -64,7 +71,7 @@ func run(argv []string, stdout, stderr io.Writer) int {
 	case "tags":
 		return c.cmdTags(args)
 	case "props":
-		return c.cmdProps(args)
+		return c.cmdPropsSub(args)
 	case "mv":
 		return c.cmdMv(args)
 	case "rm":
@@ -103,9 +110,52 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdTheme(args)
 	case "comment":
 		return c.cmdComment(args)
+	// 0.3.0 read-only commands
+	case "blocks":
+		return c.cmdBlocks(args)
+	case "links":
+		return c.cmdLinks(args)
+	case "path":
+		return c.cmdPath(args)
+	case "info":
+		return c.cmdInfo(args)
+	case "check":
+		return c.cmdCheck(args)
+	// 0.3.0 write commands (default dry-run, --apply writes)
+	case "insert":
+		return c.cmdInsert(args)
+	case "replace":
+		return c.cmdReplace(args)
+	case "delete":
+		return c.cmdDelete(args)
+	case "move":
+		return c.cmdMove(args)
+	case "set":
+		return c.cmdSet(args)
+	case "rename":
+		return c.cmdRename(args)
+	case "duplicate":
+		return c.cmdDuplicate(args)
+	case "pin":
+		return c.cmdPin(args)
+	case "unpin":
+		return c.cmdUnpin(args)
+	case "mkdir":
+		return c.cmdMkdir(args)
+	// 0.3.0 formatting / replacement
+	case "format":
+		return c.cmdFormat(args)
+	case "replace-text":
+		return c.cmdReplaceText(args)
+	case "normalize":
+		return c.cmdNormalize(args)
+	case "guide":
+		return c.cmdGuide(args)
+	case "run":
+		return c.cmdRun(args)
 	default:
-		fmt.Fprintln(stderr, i18n.In(c.locale, "cli.errUnknownCommand", map[string]any{"Command": cmd}))
-		c.help(stderr)
+		fmt.Fprintln(c.stderr, i18n.In(c.locale, "cli.errUnknownCommand", map[string]any{"Command": cmd}))
+		c.help(c.stderr)
 		return exitUsage
 	}
 }

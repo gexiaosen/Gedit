@@ -21,10 +21,12 @@ import (
 // ---- outline ----
 
 type outlineRow struct {
-	Index int    `json:"index"`
-	Level int    `json:"level"`
-	Line  int    `json:"line"`
-	Text  string `json:"text"`
+	Index      int    `json:"index"`
+	Level      int    `json:"level"`
+	Line       int    `json:"line"`
+	Text       string `json:"text"`
+	BlockIndex int    `json:"blockIndex"`
+	Anchor     string `json:"anchor"`
 }
 
 func (c *cli) cmdOutline(argv []string) int {
@@ -61,9 +63,19 @@ func (c *cli) cmdOutline(argv []string) int {
 	case library.DocxXML:
 		items = outline.DocxXML(string(b))
 	}
+	blocks := docBlocks(*f, string(b))
+	blockByTitle := map[string]int{}
+	for _, blk := range blocks {
+		blockByTitle[blk.Title] = blk.Index
+	}
 	rows := []outlineRow{}
 	for i, it := range items {
-		rows = append(rows, outlineRow{Index: i, Level: it.Level, Line: it.Line + 1, Text: it.Text})
+		blockIndex, ok := blockByTitle[it.Text]
+		if !ok {
+			blockIndex = -1
+		}
+		rows = append(rows, outlineRow{Index: i, Level: it.Level, Line: it.Line + 1, Text: it.Text,
+			BlockIndex: blockIndex, Anchor: anchorHash(it.Text, headingType(it.Level))})
 		if !c.json {
 			fmt.Fprintf(c.stdout, "%s%d\t%s\n", strings.Repeat("  ", it.Level-1), it.Line+1, it.Text)
 		}
@@ -373,12 +385,20 @@ func (c *cli) cmdTrash(argv []string) int {
 
 func (c *cli) trashList(argv []string) int {
 	fs := newFlagSet("trash list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.trash")) })
-	if err := fs.Parse(argv); err != nil {
+	olderThan := fs.String("older-than", "", "只列早于该时间的项目（如 72h、7d）")
+	if err := fs.Parse(reorderArgs(argv, nil, []string{"older-than"})); err != nil {
 		return c.failUsage("解析 trash list 参数: %v", err)
+	}
+	cutoff, code := c.parseAge(*olderThan)
+	if code != 0 {
+		return code
 	}
 	entries := trashpkg.Load(c.root)
 	rows := []trashRow{}
 	for _, e := range entries {
+		if !cutoff.IsZero() && !e.DeletedAt.Before(cutoff) {
+			continue
+		}
 		row := trashRow{ID: e.TrashName, Name: e.Name, Original: e.Original, Dir: e.Dir}
 		if !e.DeletedAt.IsZero() {
 			row.DeletedAt = e.DeletedAt.Format(time.RFC3339)
@@ -432,12 +452,17 @@ func (c *cli) trashRestore(argv []string) int {
 func (c *cli) trashPurge(argv []string) int {
 	fs := newFlagSet("trash purge", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.trash")) })
 	all := fs.Bool("all", false, "清空整个回收站")
-	if err := fs.Parse(reorderArgs(argv, []string{"all"}, nil)); err != nil {
+	olderThan := fs.String("older-than", "", "彻底删除早于该时间的项目（如 72h、7d）")
+	if err := fs.Parse(reorderArgs(argv, []string{"all"}, []string{"older-than"})); err != nil {
 		return c.failUsage("解析 trash purge 参数: %v", err)
 	}
 	args := fs.Args()
-	if !*all && len(args) != 1 {
-		return c.failUsage("trash purge 需要回收站 id，或使用 --all 清空回收站")
+	cutoff, code := c.parseAge(*olderThan)
+	if code != 0 {
+		return code
+	}
+	if !*all && len(args) != 1 && cutoff.IsZero() {
+		return c.failUsage("trash purge 需要回收站 id、--all，或 --older-than")
 	}
 
 	if *all {
@@ -449,6 +474,23 @@ func (c *cli) trashPurge(argv []string) int {
 			fmt.Fprintf(c.stdout, "已清空回收站: %d 项\n", before)
 		}
 		c.emit(map[string]any{"purged": before, "all": true})
+		return exitOK
+	}
+
+	if !cutoff.IsZero() {
+		purged := 0
+		for _, e := range trashpkg.Load(c.root) {
+			if e.DeletedAt.Before(cutoff) {
+				if err := trashpkg.Purge(c.root, e.TrashName); err != nil {
+					return c.failBusiness("彻底删除失败: %v", err)
+				}
+				purged++
+			}
+		}
+		if !c.json {
+			fmt.Fprintf(c.stdout, "已彻底删除 %d 项（早于 %s）\n", purged, *olderThan)
+		}
+		c.emit(map[string]any{"purged": purged, "older_than": *olderThan})
 		return exitOK
 	}
 
@@ -473,6 +515,30 @@ func (c *cli) trashPurge(argv []string) int {
 	return exitOK
 }
 
+// parseAge turns a duration like 72h, 7d or 30m into a time; an empty string
+// returns a zero time meaning "no age filter".
+func (c *cli) parseAge(s string) (time.Time, int) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return time.Time{}, exitOK
+	}
+	var d time.Duration
+	if strings.HasSuffix(s, "d") {
+		h, err := time.ParseDuration(strings.TrimSuffix(s, "d") + "h")
+		if err != nil {
+			return time.Time{}, c.failUsage("无法解析时间跨度 %q: %v", s, err)
+		}
+		d = h * 24
+	} else {
+		var err error
+		d, err = time.ParseDuration(s)
+		if err != nil {
+			return time.Time{}, c.failUsage("无法解析时间跨度 %q: %v", s, err)
+		}
+	}
+	return time.Now().Add(-d), exitOK
+}
+
 // ---- export ----
 
 func (c *cli) cmdExport(argv []string) int {
@@ -481,7 +547,7 @@ func (c *cli) cmdExport(argv []string) int {
 		return exitOK
 	}
 	fs := newFlagSet("export", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.export")) })
-	format := fs.String("format", "", "导出格式: html 或 md")
+	format := fs.String("format", "", "导出格式: html、md、pdf 或 txt")
 	out := fs.String("out", "", "导出目标文件路径")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"format", "out"})); err != nil {
 		return c.failUsage("解析 export 参数: %v", err)
@@ -491,7 +557,7 @@ func (c *cli) cmdExport(argv []string) int {
 		return c.failUsage("export 需要一个相对路径")
 	}
 	if *format == "" {
-		return c.failUsage("export 需要 --format html|md")
+		return c.failUsage("export 需要 --format html|md|pdf|txt")
 	}
 	if *out == "" {
 		return c.failUsage("export 需要 --out <文件>")
@@ -512,8 +578,10 @@ func (c *cli) cmdExport(argv []string) int {
 		err = export.ExportHTML(c.root, f.Rel, *out)
 	case "md":
 		err = export.ExportMarkdown(c.root, f.Rel, *out)
+	case "pdf", "txt":
+		err = c.exportDocument(*f, *format, *out)
 	default:
-		return c.failUsage("不支持的导出格式: %s（应为 html 或 md）", *format)
+		return c.failUsage("不支持的导出格式: %s（应为 html、md、pdf 或 txt）", *format)
 	}
 	if err != nil {
 		return c.failBusiness("导出失败: %v", err)
@@ -532,6 +600,7 @@ type versionRow struct {
 	Index int    `json:"index"`
 	At    string `json:"at"`
 	Size  int64  `json:"size"`
+	Name  string `json:"name,omitempty"`
 }
 
 func (c *cli) cmdVersion(argv []string) int {
@@ -548,6 +617,10 @@ func (c *cli) cmdVersion(argv []string) int {
 		return c.versionList(rest)
 	case "restore":
 		return c.versionRestore(rest)
+	case "label":
+		return c.versionLabel(rest)
+	case "named":
+		return c.versionNamed(rest)
 	default:
 		return c.failUsage("未知 version 子命令: %s", sub)
 	}
@@ -572,13 +645,17 @@ func (c *cli) versionList(argv []string) int {
 	}
 	rows := []versionRow{}
 	for i, v := range versions {
-		row := versionRow{Index: i, Size: v.Size}
+		row := versionRow{Index: i, Size: v.Size, Name: strings.TrimSpace(v.Name)}
 		if !v.At.IsZero() {
 			row.At = v.At.Format(time.RFC3339)
 		}
 		rows = append(rows, row)
 		if !c.json {
-			fmt.Fprintf(c.stdout, "#%d\t%s\t%d\n", i, row.At, v.Size)
+			extra := ""
+			if row.Name != "" {
+				extra = "\t" + row.Name
+			}
+			fmt.Fprintf(c.stdout, "#%d\t%s\t%d%s\n", i, row.At, v.Size, extra)
 		}
 	}
 	c.emit(map[string]any{"rel": rel, "items": rows})
