@@ -143,8 +143,8 @@ func printHelp(w io.Writer) {
   ls [--all] [路径]            列出库内文档（按相对路径升序）；--all 显示不支持类型
   cat <相对路径>               输出文档内容：.md 原样，.xml 转为 Markdown
   new <相对路径> [--title T]   创建新 Markdown 文档，已存在时报错
-  search <关键词> [--regex] [--pinyin]
-                               按标题 / 路径 / 正文搜索（忽略大小写）
+  search <关键词> [--regex] [--pinyin] [--lines]
+                               按标题 / 路径 / 正文搜索（忽略大小写）；--lines 输出逐行命中元信息
   outline <相对路径>           按标题层级输出大纲（缩进 + 行号）
   recent [--json]             列出最近打开的文档（跨库）；--json 输出 id/title/library/path/openedAt 数组
   backlinks <相对路径>         列出库内引用该文档的来源文档
@@ -165,6 +165,15 @@ func printHelp(w io.Writer) {
   table add-row <相对路径>     为数据表追加一行空记录
   table views <相对路径>       列出已保存的视图；--json 输出视图定义
   table view <相对路径> <名称> 按视图输出记录（分组、排序、公式值）；--json 结构化输出
+  table page <相对路径> [--view 名称] [--offset N] [--limit M]
+                               分页取当前视图的一个窗口（虚拟化按需取行）
+  table export-csv <相对路径> <输出.csv>    导出 CSV
+  table export-xlsx <相对路径> <输出.xlsx>  导出单表 xlsx
+  table import-xlsx <文件.xlsx> <目标.csv>  导入第一个工作表
+  table migrate-sqlite <相对路径> [--dry-run|--revert]  在 CSV 与 SQLite 后端之间迁移
+  table sql <相对路径> "<SELECT>"            只读 SELECT（白名单校验）
+  table export-sqlite <相对路径> --out <文件> 导出独立 SQLite 数据库
+  table query <文档路径>       执行文档中的 query 查询块并输出结果表
   migrate [--dry-run|--apply] 检查旧版库结构并输出迁移计划；--apply 先备份再原子改写
   mcp list                      列出 MCP 服务器、连接状态与工具数量
   mcp call <服务器> <工具> --args '<json>'
