@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/eason/gedit/internal/migrate"
+	"github.com/gexiaosen/gedit/internal/migrate"
 )
 
 const migrateHelp = `用法: gedit migrate [--dry-run | --apply]

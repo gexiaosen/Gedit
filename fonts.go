@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eason/gedit/internal/prefs"
+	"github.com/gexiaosen/gedit/internal/prefs"
 )
 
 // Font discovery: the panel offers a curated list of common families,

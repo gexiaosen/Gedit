@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/datatable"
+	"github.com/gexiaosen/gedit/internal/datatable"
 )
 
 func TestTableListAndAddRow(t *testing.T) {

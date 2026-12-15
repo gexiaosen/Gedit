@@ -18,9 +18,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/prefs"
-	"github.com/eason/gedit/internal/safety"
-	trashpkg "github.com/eason/gedit/internal/trash"
+	"github.com/gexiaosen/gedit/internal/prefs"
+	"github.com/gexiaosen/gedit/internal/safety"
+	trashpkg "github.com/gexiaosen/gedit/internal/trash"
 )
 
 // Item is one migration check reported to the CLI. Needs marks whether the

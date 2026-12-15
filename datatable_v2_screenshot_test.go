@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/datatable"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/datatable"
 )
 
 func writeSeedFile(t *testing.T, root, rel, content string) {
