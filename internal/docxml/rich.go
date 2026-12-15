@@ -137,7 +137,7 @@ func ToRichPage(src string) (Rich, error) {
 			}
 			paras = append(paras, docLinkParagraph(n))
 			continue
-		case "countdown", "button", "time":
+		case "countdown", "button", "time", "sub-page-list", "datatable":
 			if !supportedSpecial(n) {
 				keepRaw(n)
 				continue
@@ -512,7 +512,7 @@ func inlineNodeSupported(n *node) bool {
 			return false
 		}
 		for _, k := range []string{"text-color", "background-color"} {
-			if v := n.Attrs[k]; v != "" && !ColorNameValid(v) {
+			if v := n.Attrs[k]; v != "" && !ColorValid(v) {
 				return false
 			}
 		}

@@ -228,6 +228,16 @@ func writeBlockMeta(b *strings.Builder, meta *BlockMeta) {
 		fmt.Fprintf(b, "<countdown%s/>\n", attrString(meta.Attrs, meta.Order))
 	case "button", "time":
 		fmt.Fprintf(b, "<%s%s>%s</%s>\n", meta.Kind, attrString(meta.Attrs, meta.Order), xmlEscape(meta.Text), meta.Kind)
+	case "sub-page-list":
+		fmt.Fprintf(b, "<sub-page-list%s/>\n", attrString(meta.Attrs, meta.Order))
+	case "datatable":
+		b.WriteString("<datatable" + attrString(meta.Attrs, meta.Order) + ">")
+		for _, line := range strings.Split(meta.Text, "\n") {
+			if line != "" {
+				b.WriteString("<p>" + xmlEscape(line) + "</p>")
+			}
+		}
+		b.WriteString("</datatable>\n")
 	}
 }
 

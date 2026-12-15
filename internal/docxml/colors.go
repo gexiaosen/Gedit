@@ -25,6 +25,7 @@ var namedColors = map[string]string{
 	"light-blue":   "#bfdbfe",
 	"light-purple": "#ddd6fe",
 	"light-gray":   "#e5e7eb",
+	"light-pink":   "#fbcfe8",
 }
 
 // ColorName reports whether name is a supported Quiet color name.
@@ -43,6 +44,9 @@ func ColorHex(name string) (string, bool) {
 // unknown name takes a zero color, which leaves the editor's theme color.
 func ColorOf(name string) ui.Color {
 	if h, ok := namedColors[name]; ok {
+		return ui.Hex(h)
+	}
+	if h, ok := ColorHexValue(name); ok {
 		return ui.Hex(h)
 	}
 	return ui.Color{}

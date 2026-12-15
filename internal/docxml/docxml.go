@@ -235,7 +235,12 @@ func filepathExt(p string) string {
 }
 
 func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
+	var listLast int
+	listPending := false
 	for _, n := range nodes {
+		if n.Name != "ol" {
+			listPending = false
+		}
 		switch n.Name {
 		case "title", "properties", "comments":
 			// The title is the document header; the other two are metadata.
@@ -255,7 +260,20 @@ func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
 				out.WriteString("\n\n")
 			}
 		case "ul", "ol":
-			renderList(n, 0, out, export)
+			numbers := []int(nil)
+			var num ListNumbering
+			if n.Name == "ol" {
+				num = ParseListNumbering(n.Attrs)
+				numbers = num.Numbers(len(childrenNamed(n, "li")), listLast, listPending)
+				if len(numbers) > 0 {
+					listLast = numbers[len(numbers)-1]
+					listPending = true
+				}
+			}
+			renderList(n, 0, out, export, numbers)
+			if num.Mode != "" {
+				fmt.Fprintf(out, "<!-- gedit:ol numbering=%q start=%d -->\n", num.Mode, num.Start)
+			}
 			out.WriteString("\n")
 		case "checkbox":
 			renderCheckbox(n, 0, out, export)
@@ -328,7 +346,7 @@ func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
 		case "whiteboard":
 			out.WriteString("> 画板未实现（已在本次重写中排除）\n\n")
 		case "datatable":
-			out.WriteString("> 数据表将在 I5 实现\n\n")
+			writeDataTable(n, out, export)
 		case "sheet":
 			out.WriteString("> 表格将在后续迭代实现\n\n")
 		case "bookmark":
@@ -394,7 +412,28 @@ func writeSubPageList(n *node, out *strings.Builder, export bool) {
 		out.WriteString("<!-- gedit:sub-page-list 子页面列表 -->\n\n")
 		return
 	}
-	out.WriteString("> 📑 子页面列表（Gedit 暂不结构化展示，源码已原样保留）\n\n")
+	// The reader renders the block through the ```sub-page-list fence hook,
+	// which lists the library's child pages; the fence itself carries no data.
+	out.WriteString("```sub-page-list\n```\n\n")
+}
+
+// writeDataTable serializes an embedded data-table block as a ```datatable
+// fence: an optional `src: <path>` first line, then the inline CSV rows kept
+// verbatim from the block's `<p>` children.
+func writeDataTable(n *node, out *strings.Builder, export bool) {
+	block := ParseDataBlockNode(n)
+	out.WriteString("```datatable\n")
+	if block.Src != "" {
+		fmt.Fprintf(out, "src: %s\n", escape(block.Src))
+	}
+	for _, p := range n.Children {
+		if p.Name != "p" {
+			continue
+		}
+		out.WriteString(strings.TrimSuffix(textOf(p), "\n"))
+		out.WriteString("\n")
+	}
+	out.WriteString("```\n\n")
 }
 
 func writeTOC(n *node, out *strings.Builder, export bool) {
@@ -420,12 +459,21 @@ func writeMathBlock(n *node, out *strings.Builder, export bool) {
 	out.WriteString("`\n\n")
 }
 
-func renderList(n *node, depth int, out *strings.Builder, export bool) {
-	for _, li := range childrenNamed(n, "li") {
+func renderList(n *node, depth int, out *strings.Builder, export bool, numbers []int) {
+	items := childrenNamed(n, "li")
+	num := ParseListNumbering(n.Attrs)
+	if n.Name == "ol" && numbers == nil {
+		numbers = num.Numbers(len(items), 0, false)
+	}
+	for i, li := range items {
 		indent := strings.Repeat("  ", depth)
 		marker := "- "
 		if n.Name == "ol" {
-			marker = "1. "
+			if num.Mode == "" {
+				marker = "1. "
+			} else {
+				marker = fmt.Sprintf("%d. ", numbers[i])
+			}
 		}
 		text := strings.TrimSpace(inlineShallow(li, export))
 		out.WriteString(indent)
@@ -434,7 +482,7 @@ func renderList(n *node, depth int, out *strings.Builder, export bool) {
 		out.WriteString("\n")
 		for _, child := range li.Children {
 			if child.Name == "ul" || child.Name == "ol" {
-				renderList(child, depth+1, out, export)
+				renderList(child, depth+1, out, export, nil)
 			} else if child.Name == "p" {
 				s := strings.TrimSpace(inline(child, export))
 				if s != "" {
@@ -849,7 +897,9 @@ func inlineNode(n *node, b *strings.Builder, export bool) {
 		if rem, ok := countdownRemaining(n, docNow()); ok {
 			b.WriteString("⏳ " + rem)
 		}
-	case "span", "p", "checkbox", "li", "title":
+	case "span":
+		renderMarkdownSpan(n, b, export)
+	case "p", "checkbox", "li", "title":
 		inlineInto(n, b, export)
 	case "img":
 		writeImage(n, b)
@@ -858,6 +908,35 @@ func inlineNode(n *node, b *strings.Builder, export bool) {
 			inlineInto(n, b, export)
 		}
 	}
+}
+
+// renderMarkdownSpan writes a colored / highlighted span as inline HTML: a
+// text color rides on `<span style="color:#rrggbb">`, a background on `<mark>`.
+// GFM passes inline HTML through, and the structured editor rebuilds the span
+// from its text-color / background-color attributes on read-back.
+func renderMarkdownSpan(n *node, b *strings.Builder, export bool) {
+	tc := strings.TrimSpace(n.Attrs["text-color"])
+	bc := strings.TrimSpace(n.Attrs["background-color"])
+	if tc == "" && bc == "" {
+		inlineInto(n, b, export)
+		return
+	}
+	var inner strings.Builder
+	inlineInto(n, &inner, export)
+	open, close := "", ""
+	if tc != "" {
+		hex, _ := ColorHexValue(tc)
+		if hex == "" {
+			hex = tc
+		}
+		open = `<span style="color:` + hex + `">`
+		close = "</span>"
+	}
+	if bc != "" {
+		open = "<mark>" + open
+		close = close + "</mark>"
+	}
+	b.WriteString(open + inner.String() + close)
 }
 
 func isBlock(name string) bool {

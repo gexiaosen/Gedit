@@ -58,7 +58,7 @@ func TestSpecialBlocksByteRoundTrip(t *testing.T) {
 	if got := raw["doc-link"]; !strings.Contains(got, `custom="保留"`) {
 		t.Errorf("doc-link unknown attribute lost:\n%s", got)
 	}
-	for _, want := range []string{"sub-page-list", "toc", "math", "aside", "doc-link"} {
+	for _, want := range []string{"toc", "math", "aside", "doc-link"} {
 		if _, ok := raw[want]; !ok {
 			t.Errorf("block <%s> was not retained as raw source", want)
 		}

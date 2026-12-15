@@ -17,9 +17,11 @@ var docNow = time.Now
 // attribute outside the list keeps the block in its source form, so it is
 // written back byte for byte instead of being dropped.
 var specialAttrs = map[string][]string{
-	"countdown": {"duration", "start-time", "notify", "color", "timing", "days", "hours", "minutes", "seconds", "date", "time"},
-	"button":    {"action", "src", "background-color"},
-	"time":      {"expire-time", "notify-time", "should-notify", "is-whole-day"},
+	"countdown":     {"duration", "start-time", "notify", "color", "timing", "days", "hours", "minutes", "seconds", "date", "time"},
+	"button":        {"action", "src", "background-color"},
+	"time":          {"expire-time", "notify-time", "should-notify", "is-whole-day"},
+	"sub-page-list": {"title"},
+	"datatable":     {"src", "caption"},
 }
 
 func supportedSpecial(n *node) bool {
@@ -47,6 +49,15 @@ func specialParagraph(n *node) richtext.Paragraph {
 	attrs, order := attrsOf(n)
 	text := strings.TrimSpace(textOf(n))
 	meta := &BlockMeta{Kind: kind, Attrs: attrs, Order: order, Text: text}
+	if kind == "datatable" {
+		var lines []string
+		for _, c := range n.Children {
+			if c.Name == "p" {
+				lines = append(lines, strings.TrimSuffix(textOf(c), "\n"))
+			}
+		}
+		meta.Text = strings.Join(lines, "\n")
+	}
 	name := text
 	if name == "" {
 		switch kind {
@@ -56,6 +67,10 @@ func specialParagraph(n *node) richtext.Paragraph {
 			name = "按钮"
 		case "time":
 			name = "提醒"
+		case "sub-page-list":
+			name = "子页面列表"
+		case "datatable":
+			name = "数据表"
 		}
 	}
 	at := &richtext.Attachment{URL: attrs["src"], Name: name, Data: meta}

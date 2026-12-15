@@ -28,6 +28,7 @@ const (
 	paletteQuick
 	paletteCommands
 	paletteRecent
+	paletteInsert
 )
 
 // paletteState is the app-owned half of the two palettes. The command
@@ -94,6 +95,9 @@ func (a *app) openPalette(mode paletteMode) {
 	case paletteRecent:
 		a.palette.state.Label = i18n.T("palette.recentLabel")
 		a.palette.state.Placeholder = i18n.T("palette.recentPlaceholder")
+	case paletteInsert:
+		a.palette.state.Label = i18n.T("slash.label")
+		a.palette.state.Placeholder = i18n.T("slash.placeholder")
 	}
 }
 
@@ -176,6 +180,9 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:shortcuts", Title: i18n.T("palette.cmd.shortcuts"), Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeySlash}},
 		{ID: "cmd:gallery", Title: i18n.T("gal.title"), Detail: i18n.T("palette.cmd.galleryDetail"), Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyG}},
 	}
+	// The insert-catalog items are the shared list behind both the command
+	// palette and the "/" slash menu; do not keep a second copy here.
+	items = append(items, a.insertItems()...)
 	return items
 }
 
@@ -210,6 +217,13 @@ func (a *app) paletteOverlay(c *ui.Context) {
 		} else if !a.palette.state.Open {
 			a.palette.mode = paletteClosed
 		}
+	case paletteInsert:
+		if id, ok := command.Palette(c, &a.palette.state, a.insertItems()); ok {
+			a.palette.mode = paletteClosed
+			a.runCommand(strings.TrimPrefix(id, "block:"))
+		} else if !a.palette.state.Open {
+			a.palette.mode = paletteClosed
+		}
 	}
 	if a.shortcutsOpen {
 		a.shortcutsSheet(c)
@@ -218,6 +232,10 @@ func (a *app) paletteOverlay(c *ui.Context) {
 
 // runCommand performs one palette action.
 func (a *app) runCommand(id string) {
+	if kind, found := strings.CutPrefix(id, "block:"); found {
+		a.runInsert(kind)
+		return
+	}
 	switch id {
 	case "quick":
 		a.openPalette(paletteQuick)
