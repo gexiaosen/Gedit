@@ -61,9 +61,11 @@
 | `version list <doc>` | 0.3.0 起 `--json` 行带 `name`（命名标签，可能为空） |
 | `version label <doc> --index <N> --name <标签>`（`--label` 别名） | 给快照序号 0（最新）起命名标签；元数据随快照旁的 `.name` sidecar 文件保存，不改快照字节 |
 | `version named <doc>` | 只列出带命名标签的快照 |
+| `version delete <doc> --index <N>` | 永久删除单个快照及其标签与 sidecar；文档本体与其他快照不动（无 dry-run，直接执行） |
+| `version copy <doc> --index <N> [--to <库内相对路径>]` | 把某个快照写成库内新文档；不给 `--to` 时在源文档旁生成 `<名>-copy-<时间戳>.<ext>` |
 | `version restore <doc> --index <N>` | 沿用 0.2.x |
 
-> 协商点：快照标签目前由 CLI 写入快照元数据；窗口/历史那条线若把 label 落到自己的模型，需要统一读取同一字段（`safety.Version.Name`），不要另存一份。
+> 快照命名标签与窗口/历史共用同一字段 `safety.Version.Name`（0.3.0 已统一读取同一份 sidecar，不另存一份）。
 
 ### 回收站
 
