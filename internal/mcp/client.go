@@ -303,7 +303,14 @@ func (c *Client) write(msg any) error {
 	if closed {
 		return ErrClosed
 	}
-	return WriteFrame(c.stdin, data)
+	if err := WriteFrame(c.stdin, data); err != nil {
+		// A broken pipe means the subprocess is gone; report the lifecycle
+		// error rather than a raw write error so callers can tell the two
+		// failure modes apart.
+		c.fail(ErrProcessExited)
+		return ErrProcessExited
+	}
+	return nil
 }
 
 // pump reads stdout frames and dispatches responses until the stream ends or
