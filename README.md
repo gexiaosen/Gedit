@@ -19,7 +19,9 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 | 导航与搜索 | 文档内 `[TOC]` / `<!-- toc -->` 渲染目录块，文末自动列出子页面（反链推导，可在侧栏懒展开）；跨库「最近浏览」20 条（`⌘K` 面板与 `gedit recent`）；全库搜索逐行命中元信息（行号、片段、同文件折叠）与 `gedit search --lines` |
 | 组件库 | `internal/ui/components` 21 个基础控件（按钮/输入/弹层/反馈/导航）带变体矩阵与共享主题 token，`⌘⇧G` 打开应用内画廊逐项预览 |
 | 数据表 v3 | 10 万行虚拟化（载入 67 ms、排序 42 ms、二次排序 12.5 ms、跳行取窗口 5 µs、常驻堆 14 MiB）；XLSX 读写（标准库 zip+xml，含日期与布尔）；Obsidian `.base` 只读视图；文件夹数据源生成只读表；CLI `table page` / `export-csv` / `export-xlsx` / `import-xlsx` |
-| CLI | 新增 `mcp list|call`、`agent run`、`migrate --dry-run|--apply` |
+| 数据表 SQLite 后端 | 纯 Go SQLite 驱动随主程序一起链接（不依赖 cgo，macOS 双架构交叉编译通过，体积 +6 MB）；可按表切换 CSV / SQLite 后端，迁移与回退都先快照并留 `migrate-backup-<ts>/`；筛选与排序可下推到 SQL（10 万行筛选约 1.3× 于内存全扫，命中越少优势越大）；Markdown 内嵌 ` ```query ` 只读查询块；`table migrate-sqlite` / `sql` / `export-sqlite` / `query` |
+| 附件与单文件窗口 | 「工具 → 清理未使用附件」扫描引用（跳过代码块、防 `../` 与符号链接逃逸），删除先进 `.gedit/trash/attachments-<ts>/` 并写 manifest（含 SHA256），可撤销；库外单个 `.md`/`.xml` 用独立单文件窗口打开（不参与库锁，侧栏只留大纲与属性），支持「另存到库内」；CLI `attachments unused|clean|undo|list` |
+| CLI | 新增 `mcp list|call`、`agent run`、`attachments unused|clean|undo|list`、`recent`、`search --lines`、`migrate --dry-run|--apply` |
 | 工程 | GitHub Actions：ubuntu + macos-14 (arm64) + macos-13 (x86_64)，gofmt/vet/build/test/race/冒烟；tag 触发 linux deb/rpm/tar.gz 与 darwin 未签名包；5 个 fuzz 目标；`scripts/bench.sh` |
 
 ## 0.2.0 新增
@@ -74,6 +76,8 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 - `I4-31` MCP 与 Agent（0.2.1）：本地 stdio MCP 客户端与内置 Agent 动作，dry-run 预览、快照落盘、操作记账；CLI `mcp list|call`、`agent run`
 - `I4-32` 工程与发布（0.2.1）：CI 覆盖 ubuntu 与 macOS 双架构，tag 出 linux deb/rpm/tar.gz 与 darwin 未签名包；fuzz 目标 5 个；`gedit migrate` 从旧布局迁移
 - `I4-33` 数据表 v3（0.2.1）：扁平表虚拟化窗口（10 万行载入 67 ms、跳行取窗口 5 µs、常驻堆 14 MiB），列值排序缓存；XLSX 导入导出用标准库 zip+xml 实现，日期按 numFmt 识别；Obsidian `.base` 只读视图；文件夹数据源生成只读表
+- `I4-35` 数据表 SQLite 后端（0.2.1）：纯 Go SQLite 驱动默认链接，按表可在 CSV 与 SQLite 之间迁移/回退（先快照 + 备份目录），筛选排序可下推 SQL，Markdown 内嵌 ` ```query ` 只读查询块；CLI `table migrate-sqlite` / `sql` / `export-sqlite` / `query`，说明见 `docs/SQLITE-TABLES.md`
+- `I4-36` 附件清理与库外单文件窗口（0.2.1）：未引用附件进回收站目录并写 manifest（含 SHA256）可撤销；库外 `.md`/`.xml` 以独立单文件窗口打开，不参与库锁，可另存到库内；CLI `attachments unused|clean|undo|list`，说明见 `docs/ATTACHMENTS-EXTERNAL.md`
 - `I4-34` 组件库（0.2.1）：`internal/ui/components` 提供按钮、输入、弹层、反馈、导航五组共 21 个控件与共享 token，`⌘⇧G` 画廊页展示各状态，清单见 `docs/COMPONENTS.md`
 - `.excalidraw` 显示为“不支持”，不渲染、不写入
 
