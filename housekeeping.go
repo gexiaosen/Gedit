@@ -62,6 +62,16 @@ func (a *app) savePrefs() {
 	}
 }
 
+// snapshotPolicy turns the persisted history preferences into the snapshot
+// retention, minimum interval and library byte budget.
+func (a *app) snapshotPolicy() safety.Policy {
+	return safety.Policy{
+		Retain:         a.snapshotRetention(),
+		MinIntervalSec: a.prefs.VersionMinIntervalSec,
+		BudgetBytes:    a.prefs.VersionBudgetBytes,
+	}
+}
+
 // snapshotRetention is how many snapshots a document keeps.
 func (a *app) snapshotRetention() int {
 	if a.prefs.VersionRetention <= 0 {

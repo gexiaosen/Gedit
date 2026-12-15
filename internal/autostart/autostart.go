@@ -16,6 +16,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/gexiaosen/gedit/internal/appver"
 )
 
 // Label is the LaunchAgent label registered on macOS.
@@ -34,6 +36,10 @@ type Manager struct {
 	Label       string
 	PlistPath   string
 	DesktopPath string
+
+	// DebugBuild skips registration: development and prerelease builds must
+	// not add the user's login items, even when the preference is on.
+	DebugBuild bool
 
 	// WriteFile, Remove and Run are seams tests replace with fakes. WriteFile
 	// receives the final path, bytes and mode; Run wraps a launchctl call.
@@ -75,7 +81,11 @@ func Default() *Manager {
 	if v := os.Getenv("GEDIT_AUTOSTART_EXEC"); v != "" {
 		execPath = v
 	}
-	return New(runtime.GOOS, execPath, plist, desktop)
+	m := New(runtime.GOOS, execPath, plist, desktop)
+	if os.Getenv("GEDIT_DEBUG_BUILD") == "1" || appver.IsPrerelease() {
+		m.DebugBuild = true
+	}
+	return m
 }
 
 func (m *Manager) finalize() {
@@ -103,6 +113,33 @@ func (m *Manager) finalize() {
 // can write.
 func (m *Manager) Supported() bool {
 	return m.GOOS == "darwin" || m.GOOS == "linux"
+}
+
+// RegisterAllowed reports whether this build may write a login registration.
+// Unsupported platforms and debug/prerelease builds stay out of the user's
+// login items; the preference is preserved for when a release build runs.
+func (m *Manager) RegisterAllowed() bool {
+	return m.Supported() && !m.DebugBuild
+}
+
+// Uninstall removes the registration and any leftover registration file. It is
+// the cleanup an uninstaller or "disable forever" action calls; unlike
+// Disable it also clears a stale entry that points at a missing executable.
+func (m *Manager) Uninstall() error {
+	if !m.Supported() {
+		return ErrUnsupported
+	}
+	path := m.Target()
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if m.GOOS == "darwin" {
+		m.unloadPlist(path)
+	}
+	if err := m.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 // Target returns the registration file for the platform, or an empty string
@@ -224,10 +261,14 @@ func (m *Manager) Enabled() bool {
 }
 
 // Reconcile makes the registration match want: on it enables (rewriting a
-// stale or missing entry), off it disables. Unsupported platforms are a
-// no-op.
+// stale or missing entry), off it disables. Unsupported and debug builds are
+// a no-op on the enable path, so a prerelease never touches login items.
 func (m *Manager) Reconcile(want bool) error {
 	if !m.Supported() {
+		return nil
+	}
+	if want && !m.RegisterAllowed() {
+		m.Log("autostart skipped: debug build or unsupported platform")
 		return nil
 	}
 	if want {

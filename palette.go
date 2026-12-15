@@ -70,6 +70,8 @@ func (a *app) paletteKeys(c *ui.Context) {
 	switch {
 	case c.Shortcut(ui.Cmd, ui.KeyP):
 		a.openPalette(paletteQuick)
+	case c.Shortcut(ui.Cmd, ui.KeyN):
+		a.openNewWindow(a.rel)
 	case c.Shortcut(ui.Cmd, ui.KeyK):
 		a.openPalette(paletteCommands)
 	case c.Shortcut(ui.Cmd, ui.KeySlash):

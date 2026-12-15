@@ -49,15 +49,17 @@ type paneState struct {
 	kind     library.Kind
 	editing  bool
 	mdSource bool
+	dirty    bool
 	scrollY  float32
 }
 
 // topWindow is a secondary native window: its mygo handle and the pane that
 // fills it. The primary window's state lives on app directly.
 type topWindow struct {
-	id   int
-	win  *mygo.Window
-	pane paneState
+	id         int
+	win        *mygo.Window
+	pane       paneState
+	x, y, w, h int
 }
 
 // lockGuard shares one acquired library lock across every open window. The
@@ -256,11 +258,38 @@ func (a *app) openInPane(p *paneState, path string) bool {
 	p.content = string(data)
 	p.shown = p.content
 	p.editing = false
+	p.dirty = false
 	p.mdSource = f.Kind != library.Markdown
 	p.addTab(f.Path)
 	p.hist.Visit(f.Path)
 	a.saveSession()
 	return true
+}
+
+// togglePaneEdit switches a split/secondary pane between its read-only
+// preview and an independent source editor. The pane keeps its own buffer,
+// so editing it never touches the main editor's undo history.
+func (a *app) togglePaneEdit(p *paneState) {
+	p.editing = !p.editing
+	p.dirty = false
+}
+
+// savePaneDoc writes the pane's source buffer back to its document through an
+// atomic temp-file rename. A failure keeps the buffer in the pane and
+// surfaces the error in the status line; the on-disk document is untouched.
+func (a *app) savePaneDoc(p *paneState) {
+	f, ok := a.fileAt(p.active)
+	if !ok {
+		return
+	}
+	if err := safety.WriteFileAtomic(f.Path, []byte(p.content)); err != nil {
+		a.opErr = i18n.T("win.paneSaveFailed", map[string]any{"Error": err.Error()})
+		return
+	}
+	p.shown = p.content
+	p.dirty = false
+	p.editing = false
+	a.saveSession()
 }
 
 // paneTabClicked switches the pane's active document to one of its tabs.
@@ -297,8 +326,37 @@ func (a *app) paneCloseTab(p *paneState, path string) {
 // window shares the app's library lock through the guard: it never acquires
 // its own.
 func (a *app) openNewWindow(rel string) *topWindow {
+	return a.openNewWindowRecord(rel, nil)
+}
+
+// openNewWindowRecord opens a secondary window and restores its persisted id,
+// position and size from a session record. The id keeps the window's StateKey
+// stable across restarts so the native shell also remembers its frame.
+func (a *app) openNewWindowRecord(rel string, rec *session.WindowRecord) *topWindow {
 	a.nextWinID++
-	w := &topWindow{id: a.nextWinID, pane: newPaneState(a.nextWinID)}
+	id := a.nextWinID
+	x, y, ww, wh := 700, 60, 820, 640
+	if rec != nil {
+		if rec.ID > 0 {
+			id = rec.ID
+			if id > a.nextWinID {
+				a.nextWinID = id
+			}
+		}
+		if rec.Width > 0 {
+			ww = rec.Width
+		}
+		if rec.Height > 0 {
+			wh = rec.Height
+		}
+		if rec.X != 0 {
+			x = rec.X
+		}
+		if rec.Y != 0 {
+			y = rec.Y
+		}
+	}
+	w := &topWindow{id: id, x: x, y: y, w: ww, h: wh, pane: newPaneState(id)}
 	a.windows = append(a.windows, w)
 	a.lockGuard.add()
 
@@ -306,15 +364,17 @@ func (a *app) openNewWindow(rel string) *topWindow {
 		if f, ok := a.fileByRel(rel); ok {
 			_ = a.openInPane(&w.pane, f.Path)
 		}
+	} else if rec != nil && rec.Main.Active != "" {
+		a.applyPaneRecord(&w.pane, rec.Main, func(path string) { _ = a.openInPane(&w.pane, path) })
 	}
 
 	if a.win != nil {
 		w.win = mygo.NewWindow(mygo.WindowOptions{
 			Title:           "Gedit — " + filepath.Base(a.root),
-			Width:           820,
-			Height:          640,
-			X:               700,
-			Y:               60,
+			Width:           ww,
+			Height:          wh,
+			X:               x,
+			Y:               y,
 			MinWidth:        640,
 			MinHeight:       480,
 			StateKey:        fmt.Sprintf("window-%d", w.id),
@@ -447,6 +507,15 @@ func (a *app) paneView(c *ui.Context, p *paneState, mode paneMode) {
 					ui.Text(c, p.rel).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1)
 				}
 			})
+			if p.kind == library.Markdown || p.kind == library.DocxXML {
+				if p.editing {
+					if ui.Button(c, i18n.T("win.paneSave")).Clicked() {
+						a.savePaneDoc(p)
+					}
+				} else if ui.Button(c, i18n.T("win.paneEdit")).Clicked() {
+					a.togglePaneEdit(p)
+				}
+			}
 			chip := i18n.T("win.chipSecond")
 			if mode == paneWindow {
 				chip = i18n.T("win.chipWindow")
@@ -468,21 +537,41 @@ func (a *app) paneView(c *ui.Context, p *paneState, mode paneMode) {
 		}
 		switch p.kind {
 		case library.Markdown:
-			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
-					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(28, 40).Children(func() {
-						markdown.View(c, p.shown, &a.md)
+			if p.editing {
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+						ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(20, 28).Children(func() {
+							ui.TextArea(c, &p.content).FillWidth()
+						})
 					})
 				})
-			})
+			} else {
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+						ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(28, 40).Children(func() {
+							markdown.View(c, p.shown, &a.md)
+						})
+					})
+				})
+			}
 		case library.DocxXML:
-			ui.Scroll(c).Grow(1).Children(func() {
-				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
-					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(900)).Padding(28, 40).Gap(14).Children(func() {
-						ui.Text(c, p.shown).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
+			if p.editing {
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+						ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(900)).Padding(20, 28).Children(func() {
+							ui.TextArea(c, &p.content).FillWidth()
+						})
 					})
 				})
-			})
+			} else {
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
+						ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(900)).Padding(28, 40).Gap(14).Children(func() {
+							ui.Text(c, p.shown).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
+						})
+					})
+				})
+			}
 		default:
 			ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, i18n.T("win.unsupportedInMain")).FontSize(12).TextColor(t.TextMuted)
@@ -508,20 +597,50 @@ func (a *app) openQuickNote() {
 	a.noteStatus = ""
 }
 
-// submitQuickNote appends one note to <library>/收件箱.md and clears the
-// draft. A failure keeps the draft so the text is not lost.
+// submitQuickNote writes one note. With an empty name template it appends to
+// the shared inbox; a template writes a dated/sequenced note file into the
+// configured folder. A failure keeps the draft and any attachments so text
+// is not lost.
 func (a *app) submitQuickNote(text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
 	}
-	if _, err := inbox.Append(a.root, text, time.Now()); err != nil {
+	now := time.Now()
+	var saved string
+	var err error
+	if tmpl := strings.TrimSpace(a.prefs.NoteTemplate); tmpl != "" {
+		dir := filepath.Join(a.root, filepath.FromSlash(a.prefs.NoteFolder))
+		seq := inbox.NextSeq(dir, now.Format("20060102"))
+		var name string
+		if name, err = inbox.ResolveName(tmpl, now, seq, quickNoteTitle(text)); err == nil {
+			saved, err = inbox.WriteNote(a.root, a.prefs.NoteFolder, name, text, now)
+		}
+	} else {
+		saved, err = inbox.Append(a.root, text, now)
+	}
+	if err != nil {
 		a.noteStatus = i18n.T("win.noteSaveFailed", map[string]any{"Error": err.Error()})
 		return
 	}
+	if a.prefs.NoteClearAttachments {
+		a.quickAttachments = nil
+	}
 	a.quickDraft = ""
+	_ = saved
 	a.noteStatus = i18n.T("win.noteSaved")
 	a.quickNoteOpen = false
+}
+
+// quickNoteTitle derives a file-name-safe title candidate from the note's
+// first line; the placeholder {title} uses it, falling back to "note".
+func quickNoteTitle(text string) string {
+	line := strings.SplitN(strings.TrimSpace(text), "\n", 1)[0]
+	line = strings.TrimPrefix(strings.TrimSpace(line), "- ")
+	if r := []rune(line); len(r) > 24 {
+		line = string(r[:24])
+	}
+	return strings.TrimSpace(line)
 }
 
 // quickNoteOverlay is the floating quick-note panel. It sits above the
@@ -544,6 +663,9 @@ func (a *app) quickNoteOverlay(c *ui.Context) {
 					ui.Text(c, i18n.T("win.noteAppendix", map[string]any{"File": inbox.FileName})).FontSize(11).TextColor(t.TextMuted)
 				})
 				ui.TextArea(c, &a.quickDraft).Height(80).FillWidth()
+				if !a.globalShortcutOK {
+					ui.Text(c, i18n.T("note.shortcutUnavailable")).FontSize(10.5).TextColor(t.TextMuted).MaxLines(2)
+				}
 				if a.noteStatus != "" {
 					ui.Text(c, a.noteStatus).FontSize(11).TextColor(t.TextMuted)
 				}
@@ -625,7 +747,9 @@ func (a *app) setupTrayAndShortcuts() {
 	} else {
 		log.Printf("tray unavailable: %v (using in-app entries)", err)
 	}
+	a.globalShortcutOK = true
 	if err := mygo.GlobalShortcut.Register("CmdOrCtrl+Shift+N", func() { a.openQuickNote() }); err != nil {
+		a.globalShortcutOK = false
 		log.Printf("global shortcut unavailable: %v (in-app ⌘⇧N kept)", err)
 	}
 }

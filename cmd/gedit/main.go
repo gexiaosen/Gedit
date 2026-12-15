@@ -103,6 +103,8 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdTheme(args)
 	case "comment":
 		return c.cmdComment(args)
+	case "autostart":
+		return c.cmdAutostart(args)
 	default:
 		fmt.Fprintln(stderr, i18n.In(c.locale, "cli.errUnknownCommand", map[string]any{"Command": cmd}))
 		c.help(stderr)

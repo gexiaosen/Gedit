@@ -163,7 +163,7 @@ func (d *commentDoc) save(c *cli) int {
 			return c.failBusiness("写回评论失败: %v", err)
 		}
 		store := safety.Store{Root: c.root}
-		if _, err := store.Snapshot(d.f.Rel, old, 20); err != nil {
+		if _, err := store.SnapshotPolicy(d.f.Rel, old, c.snapshotPolicy()); err != nil {
 			return c.failBusiness("保存快照失败: %v", err)
 		}
 		if err := safety.WriteFileAtomic(d.f.Path, []byte(next)); err != nil {

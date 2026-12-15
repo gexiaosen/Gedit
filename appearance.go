@@ -244,6 +244,8 @@ func (a *app) appearancePanel(c *ui.Context) {
 
 		a.customThemePanel(c)
 		a.autostartPanel(c)
+		a.snapshotPolicyPanel(c)
+		a.quickNoteSettingsPanel(c)
 
 		ui.Text(c, i18n.T("ap.uiFont")).FontSize(12).Bold()
 		uiFont := fontDisplay(a.prefs.UIFont)

@@ -21,3 +21,10 @@ screenshots/i18n-residue/gedit-cli
 screenshots/i18n-residue/xdg/
 screenshots/i18n-residue/*.log
 screenshots/i18n-residue/.*
+
+# 0.3.0 windows/history QA runtime artifacts (only PNGs are evidence)
+screenshots/windows-history/gedit
+screenshots/windows-history/lib-*
+screenshots/windows-history/xdg/
+screenshots/windows-history/*.log
+screenshots/windows-history/.*

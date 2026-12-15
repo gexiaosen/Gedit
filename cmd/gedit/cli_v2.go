@@ -9,10 +9,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gexiaosen/gedit/internal/appurl"
 	"github.com/gexiaosen/gedit/internal/export"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/links"
 	"github.com/gexiaosen/gedit/internal/outline"
+	"github.com/gexiaosen/gedit/internal/prefs"
 	"github.com/gexiaosen/gedit/internal/props"
 	"github.com/gexiaosen/gedit/internal/safety"
 	trashpkg "github.com/gexiaosen/gedit/internal/trash"
@@ -366,6 +368,8 @@ func (c *cli) cmdTrash(argv []string) int {
 		return c.trashRestore(rest)
 	case "purge":
 		return c.trashPurge(rest)
+	case "policy":
+		return c.trashPolicy(rest)
 	default:
 		return c.failUsage("未知 trash 子命令: %s", sub)
 	}
@@ -532,6 +536,18 @@ type versionRow struct {
 	Index int    `json:"index"`
 	At    string `json:"at"`
 	Size  int64  `json:"size"`
+	Name  string `json:"name"`
+}
+
+// snapshotPolicy loads the persisted history preferences so CLI writes keep
+// the same retention, minimum interval and library budget as the GUI.
+func (c *cli) snapshotPolicy() safety.Policy {
+	p := prefs.Load(c.root)
+	return safety.Policy{
+		Retain:         p.VersionRetention,
+		MinIntervalSec: p.VersionMinIntervalSec,
+		BudgetBytes:    p.VersionBudgetBytes,
+	}
 }
 
 func (c *cli) cmdVersion(argv []string) int {
@@ -548,6 +564,12 @@ func (c *cli) cmdVersion(argv []string) int {
 		return c.versionList(rest)
 	case "restore":
 		return c.versionRestore(rest)
+	case "label":
+		return c.versionLabel(rest)
+	case "delete":
+		return c.versionDelete(rest)
+	case "copy":
+		return c.versionCopy(rest)
 	default:
 		return c.failUsage("未知 version 子命令: %s", sub)
 	}
@@ -572,13 +594,17 @@ func (c *cli) versionList(argv []string) int {
 	}
 	rows := []versionRow{}
 	for i, v := range versions {
-		row := versionRow{Index: i, Size: v.Size}
+		row := versionRow{Index: i, Size: v.Size, Name: v.Name}
 		if !v.At.IsZero() {
 			row.At = v.At.Format(time.RFC3339)
 		}
 		rows = append(rows, row)
 		if !c.json {
-			fmt.Fprintf(c.stdout, "#%d\t%s\t%d\n", i, row.At, v.Size)
+			name := v.Name
+			if name != "" {
+				name = " · " + name
+			}
+			fmt.Fprintf(c.stdout, "#%d\t%s\t%d%s\n", i, row.At, v.Size, name)
 		}
 	}
 	c.emit(map[string]any{"rel": rel, "items": rows})
@@ -621,7 +647,7 @@ func (c *cli) versionRestore(argv []string) int {
 	// replaced, so restoring a version itself stays undoable through history.
 	abs := c.joinRel(rel)
 	if old, err := os.ReadFile(abs); err == nil && string(old) != string(data) {
-		_, _ = store.Snapshot(rel, old, 20)
+		_, _ = store.SnapshotPolicy(rel, old, c.snapshotPolicy())
 	}
 	if err := safety.WriteFileAtomic(abs, data); err != nil {
 		return c.failBusiness("恢复失败: %v", err)
@@ -665,13 +691,27 @@ func (c *cli) cmdOpen(argv []string) int {
 	}
 	args := fs.Args()
 	if len(args) != 1 {
-		return c.failUsage("open 需要一个相对路径")
+		return c.failUsage("open 需要一个相对路径或 gedit:// 链接")
+	}
+	// A gedit://doc/<rel>?library=<id> link resolves through the URL parser;
+	// a parse failure is reported explicitly instead of opening an empty doc.
+	target := args[0]
+	rel := target
+	if appurl.IsAppURL(target) {
+		act, err := appurl.Parse(target)
+		if err != nil {
+			return c.failBusiness("无法解析 Gedit 链接: %v", err)
+		}
+		if act.Library != "" {
+			c.root = act.Library
+		}
+		rel = act.Rel
 	}
 	res, code := c.scan()
 	if code != 0 {
 		return code
 	}
-	f, code := c.findDoc(res, args[0])
+	f, code := c.findDoc(res, rel)
 	if code != 0 {
 		return code
 	}
@@ -679,7 +719,7 @@ func (c *cli) cmdOpen(argv []string) int {
 		fmt.Fprintln(c.stdout, f.Path)
 		fmt.Fprintln(c.stdout, "提示: 未启动图形界面；可在 Gedit GUI 中打开该文档。")
 	}
-	c.emit(map[string]any{"rel": f.Rel, "path": f.Path})
+	c.emit(map[string]any{"rel": f.Rel, "path": f.Path, "url": target})
 	return exitOK
 }
 

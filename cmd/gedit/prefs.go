@@ -20,7 +20,9 @@ type prefAccessor struct {
 var prefOrder = []string{
 	"theme", "fontSize", "lineHeight", "pageWidth", "typewriter", "paragraphFocus",
 	"uiFont", "bodyFont", "monoFont", "highlightFollowTheme", "versionRetention",
-	"versionMinIntervalSec", "trashRetentionDays", "author", "spellCheck", "spellLang",
+	"versionMinIntervalSec", "versionBudgetBytes", "trashRetentionDays",
+	"noteFolder", "noteTemplate", "noteClearAttachments",
+	"author", "spellCheck", "spellLang",
 	"vimKeys", "vimClipboard", "childPages", "language",
 	"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText",
 	"autoPair", "codeWrapIndent", "bodyZoom",
@@ -40,7 +42,11 @@ var prefRegistry = map[string]prefAccessor{
 	"highlightFollowTheme":  {kind: "bool", get: func(p prefs.Settings) any { return p.HighlightFollowTheme }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.HighlightFollowTheme, v) }},
 	"versionRetention":      {kind: "int", get: func(p prefs.Settings) any { return p.VersionRetention }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.VersionRetention, v) }},
 	"versionMinIntervalSec": {kind: "int", get: func(p prefs.Settings) any { return p.VersionMinIntervalSec }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.VersionMinIntervalSec, v) }},
+	"versionBudgetBytes":    {kind: "int64", get: func(p prefs.Settings) any { return p.VersionBudgetBytes }, set: func(p *prefs.Settings, v string) error { return parseInt64Pref(&p.VersionBudgetBytes, v) }},
 	"trashRetentionDays":    {kind: "int", get: func(p prefs.Settings) any { return p.TrashRetentionDays }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.TrashRetentionDays, v) }},
+	"noteFolder":            {kind: "string", get: func(p prefs.Settings) any { return p.NoteFolder }, set: func(p *prefs.Settings, v string) error { p.NoteFolder = v; return nil }},
+	"noteTemplate":          {kind: "string", get: func(p prefs.Settings) any { return p.NoteTemplate }, set: func(p *prefs.Settings, v string) error { p.NoteTemplate = v; return nil }},
+	"noteClearAttachments":  {kind: "bool", get: func(p prefs.Settings) any { return p.NoteClearAttachments }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.NoteClearAttachments, v) }},
 	"author":                {kind: "string", get: func(p prefs.Settings) any { return p.Author }, set: func(p *prefs.Settings, v string) error { p.Author = v; return nil }},
 	"spellCheck":            {kind: "bool", get: func(p prefs.Settings) any { return p.SpellCheck }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.SpellCheck, v) }},
 	"spellLang":             {kind: "string", get: func(p prefs.Settings) any { return p.SpellLang }, set: func(p *prefs.Settings, v string) error { p.SpellLang = v; return nil }},
@@ -136,6 +142,15 @@ func (c *cli) prefsDump() int {
 
 func parseIntPref(dst *int, raw string) error {
 	v, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return err
+	}
+	*dst = v
+	return nil
+}
+
+func parseInt64Pref(dst *int64, raw string) error {
+	v, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 	if err != nil {
 		return err
 	}

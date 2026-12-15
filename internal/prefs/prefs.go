@@ -30,6 +30,16 @@ const (
 	DefaultTrashDays        = 0 // keep forever until the user chooses a window
 	MaxTrashDays            = 30
 
+	// Snapshot library budget: 0 means unlimited; a positive cap evicts the
+	// oldest snapshots library-wide when the total byte count passes it.
+	DefaultVersionBudgetBytes = 0
+	MaxVersionBudgetBytes     = 200 * 1024 * 1024
+
+	// Quick-note defaults. An empty NoteTemplate keeps the legacy single-file
+	// inbox append; placeholders are {date}, {time}, {seq} and {title}.
+	DefaultNoteClearAttachments = false
+	MaxNoteTemplateRunes        = 80
+
 	// Editor behavior defaults and bounds. Missing or illegal values fall
 	// back to the factory defaults, which preserve the old behavior:
 	// punctuation was left as typed, brackets auto-closed, source wrapped.
@@ -128,9 +138,21 @@ type Settings struct {
 	// VersionMinIntervalSec is the least time between two snapshots of the
 	// same document; 0 snapshots on every save whose content changed.
 	VersionMinIntervalSec int `json:"versionMinIntervalSec"`
+	// VersionBudgetBytes caps the total size of all snapshots in the library;
+	// 0 leaves the budget unlimited. Over the cap, the oldest snapshot is
+	// evicted first and the eviction is recorded in the versions directory.
+	VersionBudgetBytes int64 `json:"versionBudgetBytes"`
 	// TrashRetentionDays purges deleted items after that many days; 0 keeps
 	// them until the user empties the trash.
 	TrashRetentionDays int `json:"trashRetentionDays"`
+
+	// Quick-note targets: NoteFolder is a library-relative subfolder; empty
+	// writes into the inbox root. NoteTemplate names a per-note file with the
+	// {date}/{time}/{seq}/{title} placeholders; empty keeps the inbox append.
+	// NoteClearAttachments clears dropped attachments after a note submits.
+	NoteFolder           string `json:"noteFolder"`
+	NoteTemplate         string `json:"noteTemplate"`
+	NoteClearAttachments bool   `json:"noteClearAttachments"`
 	// Author is the display name attached to new comments.
 	Author string `json:"author"`
 	// SpellCheck turns the English spelling checker on. It is off by
@@ -205,7 +227,9 @@ func Default() Settings {
 		HighlightFollowTheme:  true,
 		VersionRetention:      DefaultVersionRetention,
 		VersionMinIntervalSec: 0,
+		VersionBudgetBytes:    DefaultVersionBudgetBytes,
 		TrashRetentionDays:    DefaultTrashDays,
+		NoteClearAttachments:  DefaultNoteClearAttachments,
 		SpellLang:             DefaultSpellLang,
 		ChildPages:            true,
 		AutoSaveMs:            DefaultAutoSaveMs,
@@ -245,7 +269,11 @@ type rawSettings struct {
 	HighlightFollowTheme  *bool    `json:"highlightFollowTheme"`
 	VersionRetention      *int     `json:"versionRetention"`
 	VersionMinIntervalSec *int     `json:"versionMinIntervalSec"`
+	VersionBudgetBytes    *int64   `json:"versionBudgetBytes"`
 	TrashRetentionDays    *int     `json:"trashRetentionDays"`
+	NoteFolder            *string  `json:"noteFolder"`
+	NoteTemplate          *string  `json:"noteTemplate"`
+	NoteClearAttachments  *bool    `json:"noteClearAttachments"`
 	Author                *string  `json:"author"`
 	SpellCheck            *bool    `json:"spellCheck"`
 	SpellLang             *string  `json:"spellLang"`
@@ -317,8 +345,20 @@ func Load(root string) Settings {
 	if raw.VersionMinIntervalSec != nil {
 		out.VersionMinIntervalSec = normalizeInterval(*raw.VersionMinIntervalSec)
 	}
+	if raw.VersionBudgetBytes != nil {
+		out.VersionBudgetBytes = normalizeBudgetBytes(*raw.VersionBudgetBytes)
+	}
 	if raw.TrashRetentionDays != nil {
 		out.TrashRetentionDays = normalizeTrashDays(*raw.TrashRetentionDays)
+	}
+	if raw.NoteFolder != nil {
+		out.NoteFolder = normalizeNoteFolder(*raw.NoteFolder)
+	}
+	if raw.NoteTemplate != nil {
+		out.NoteTemplate = normalizeNoteTemplate(*raw.NoteTemplate)
+	}
+	if raw.NoteClearAttachments != nil {
+		out.NoteClearAttachments = *raw.NoteClearAttachments
 	}
 	if raw.Author != nil {
 		out.Author = strings.TrimSpace(*raw.Author)
@@ -427,7 +467,11 @@ func (s Settings) Normalize() Settings {
 		HighlightFollowTheme:  s.HighlightFollowTheme,
 		VersionRetention:      normalizeRetention(s.VersionRetention),
 		VersionMinIntervalSec: normalizeInterval(s.VersionMinIntervalSec),
+		VersionBudgetBytes:    normalizeBudgetBytes(s.VersionBudgetBytes),
 		TrashRetentionDays:    normalizeTrashDays(s.TrashRetentionDays),
+		NoteFolder:            normalizeNoteFolder(s.NoteFolder),
+		NoteTemplate:          normalizeNoteTemplate(s.NoteTemplate),
+		NoteClearAttachments:  s.NoteClearAttachments,
 		Author:                strings.TrimSpace(s.Author),
 		SpellCheck:            s.SpellCheck,
 		SpellLang:             normalizeSpellLang(s.SpellLang),
@@ -595,6 +639,40 @@ func normalizeRetention(v int) int {
 func normalizeInterval(v int) int {
 	if v < 0 || v > 3600 {
 		return 0
+	}
+	return v
+}
+
+// normalizeBudgetBytes clamps the snapshot library budget: 0 is unlimited,
+// anything negative falls back to unlimited, and the upper bound keeps one
+// library from exhausting the disk through history.
+func normalizeBudgetBytes(v int64) int64 {
+	if v < 0 {
+		return DefaultVersionBudgetBytes
+	}
+	if v > MaxVersionBudgetBytes {
+		return MaxVersionBudgetBytes
+	}
+	return v
+}
+
+// normalizeNoteFolder keeps a library-relative subfolder only when it cannot
+// escape the root; absolute paths and ".." segments fall back to the root.
+func normalizeNoteFolder(v string) string {
+	v = strings.TrimSpace(filepath.ToSlash(filepath.Clean(v)))
+	if v == "." || v == "" || filepath.IsAbs(v) || strings.HasPrefix(v, "../") ||
+		v == ".." || strings.ContainsAny(v, `\`) {
+		return ""
+	}
+	return v
+}
+
+// normalizeNoteTemplate trims and length-caps the note name template; the
+// placeholder syntax itself is validated when a note is written.
+func normalizeNoteTemplate(v string) string {
+	v = strings.TrimSpace(v)
+	if len([]rune(v)) > MaxNoteTemplateRunes {
+		v = string([]rune(v)[:MaxNoteTemplateRunes])
 	}
 	return v
 }

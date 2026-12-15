@@ -144,7 +144,7 @@ func (c *cli) tableAddRow(argv []string) int {
 	abs := c.joinRel(rel)
 	store := safety.Store{Root: c.root}
 	if old, err := os.ReadFile(abs); err == nil && string(old) != text {
-		_, _ = store.Snapshot(rel, old, 20)
+		_, _ = store.SnapshotPolicy(rel, old, c.snapshotPolicy())
 	}
 	if err := safety.WriteFileAtomic(abs, []byte(text)); err != nil {
 		return c.failBusiness("写入 %q 失败: %v", rel, err)

@@ -38,6 +38,14 @@ type WindowRecord struct {
 	SplitOn       bool       `json:"splitOn,omitempty"`
 	SplitVertical bool       `json:"splitVertical,omitempty"`
 	SplitRatio    float32    `json:"splitRatio,omitempty"`
+
+	// ID keeps the secondary window's StateKey stable across restarts, and
+	// X/Y/Width/Height restore its position and size when the session reloads.
+	ID     int `json:"id,omitempty"`
+	X      int `json:"x,omitempty"`
+	Y      int `json:"y,omitempty"`
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
 }
 
 // State is what Save writes and Load reads: the open tabs and the path of

@@ -1,0 +1,16 @@
+# Linux XDG association for Gedit. @GEDIT_EXEC@ is expanded by the packaging
+# step to the installed executable; nothing here is registered at build time.
+#
+# MimeType maps Markdown and XML documents to Gedit; the URL scheme entry lets
+# xdg-open hand a gedit://doc/<rel>?library=<id> link to the running app.
+[Desktop Entry]
+Type=Application
+Name=Gedit
+GenericName=Markdown Notes
+Exec=@GEDIT_EXEC@ %u
+Icon=gedit
+Terminal=false
+Categories=Office;TextEditor;
+Keywords=note;markdown;xml;writing;
+MimeType=text/markdown;text/plain;application/xml;text/xml;
+X-GNOME-URL-Schemes=gedit

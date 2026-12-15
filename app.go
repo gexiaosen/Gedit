@@ -356,19 +356,22 @@ type app struct {
 	// their own tabs and active document through paneState; the library lock
 	// is shared once through lockGuard and released only when the last window
 	// closes.
-	splitOn        bool
-	splitVertical  bool
-	splitRatio     float32
-	splitFocus     int
-	splitPane      paneState
-	windows        []*topWindow
-	pendingWindows []session.WindowRecord
-	quickNoteOpen  bool
-	quickDraft     string
-	noteStatus     string
-	tray           *mygo.Tray
-	nextWinID      int
-	lockGuard      lockGuard
+	splitOn          bool
+	splitVertical    bool
+	splitRatio       float32
+	splitFocus       int
+	splitPane        paneState
+	windows          []*topWindow
+	pendingWindows   []session.WindowRecord
+	quickNoteOpen    bool
+	quickDraft       string
+	quickAttachments []string
+	noteStatus       string
+	globalShortcutOK bool
+	urlRel           string
+	tray             *mygo.Tray
+	nextWinID        int
+	lockGuard        lockGuard
 
 	// Agent/MCP panel: the state and all panel UI live in agentpanel.go;
 	// app.go keeps only this embedded field, the toggle button and the
@@ -498,7 +501,9 @@ func (a *app) sessionState() session.State {
 	}
 	st := session.State{Windows: []session.WindowRecord{rec}}
 	for _, w := range a.windows {
-		st.Windows = append(st.Windows, session.WindowRecord{Main: paneRecord(&w.pane)})
+		st.Windows = append(st.Windows, session.WindowRecord{
+			Main: paneRecord(&w.pane), ID: w.id, X: w.x, Y: w.y, Width: w.w, Height: w.h,
+		})
 	}
 	st.Tabs, st.Active, st.Recent = rec.Main.Tabs, rec.Main.Active, rec.Main.Recent
 	return st
@@ -1270,7 +1275,7 @@ func (a *app) snapshotBeforeWrite(path, text string) {
 	if a.snapshotTooSoon(rel) {
 		return
 	}
-	if _, err := (safety.Store{Root: a.root}).Snapshot(rel, old, a.snapshotRetention()); err != nil {
+	if _, err := (safety.Store{Root: a.root}).SnapshotPolicy(rel, old, a.snapshotPolicy()); err != nil {
 		log.Printf("snapshot %s: %v", rel, err)
 	}
 }
@@ -1525,6 +1530,27 @@ func (a *app) confirmRestoreVersion(v safety.Version) {
 	a.restoreVersion(v)
 }
 
+// confirmDeleteVersion asks once before permanently removing a snapshot,
+// then deletes it through deleteVersion.
+func (a *app) confirmDeleteVersion(v safety.Version) {
+	res, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Type:               mygo.MessageQuestion,
+		Title:              i18n.T("versions.deleteTitle"),
+		Message:            i18n.T("versions.deleteConfirm"),
+		Buttons:            []string{i18n.T("ext.cancel"), i18n.T("versions.delete")},
+		DestructiveButtons: []int{1},
+		DefaultButton:      0,
+		CancelButton:       0,
+	})
+	if err != nil {
+		a.opErr = i18n.T("app.confirmFailed", map[string]any{"Error": err.Error()})
+		return
+	}
+	if res.Button == 1 {
+		a.deleteVersion(v)
+	}
+}
+
 // restoreVersion snapshots the current content, writes the snapshot back to
 // the open document, and reloads the page so every editor reflects it.
 func (a *app) restoreVersion(v safety.Version) {
@@ -1540,7 +1566,7 @@ func (a *app) restoreVersion(v safety.Version) {
 		return
 	}
 	if old, err := os.ReadFile(a.openPath); err == nil && string(old) != string(data) {
-		if _, err := (safety.Store{Root: a.root}).Snapshot(a.rel, old, 20); err != nil {
+		if _, err := (safety.Store{Root: a.root}).SnapshotPolicy(a.rel, old, a.snapshotPolicy()); err != nil {
 			log.Printf("snapshot before restore %s: %v", a.rel, err)
 		}
 	}
@@ -1566,6 +1592,16 @@ func (a *app) restoreVersion(v safety.Version) {
 		a.reload("")
 	}
 	a.status = i18n.T("versions.restored", map[string]any{"Time": v.At.Local().Format("2006-01-02 15:04:05")})
+}
+
+// deleteVersion permanently removes one snapshot from history. The document
+// itself and the other snapshots stay untouched; the versions modal refreshes.
+func (a *app) deleteVersion(v safety.Version) {
+	if err := (safety.Store{Root: a.root}).Delete(a.rel, v); err != nil {
+		a.opErr = i18n.T("hk.deleteFailed", map[string]any{"Error": err.Error()})
+		return
+	}
+	a.openVersions()
 }
 
 // versionPreviewOverlay shows one snapshot read-only; a click on the dimmed
@@ -1630,6 +1666,9 @@ func (a *app) versionsModal(c *ui.Context) {
 							}
 							if ui.Button(c, i18n.T("versions.saveAs")).Clicked() {
 								a.saveVersionAs(v)
+							}
+							if ui.Button(c, i18n.T("versions.delete")).Clicked() {
+								a.confirmDeleteVersion(v)
 							}
 							if ui.Button(c, i18n.T("tr.restore")).Clicked() {
 								a.confirmRestoreVersion(v)

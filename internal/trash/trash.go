@@ -57,7 +57,7 @@ func Load(root string) []Entry {
 	}
 	var out []Entry
 	for _, d := range entries {
-		if d.Name() == "index.json" || strings.HasPrefix(d.Name(), ".") {
+		if d.Name() == "index.json" || d.Name() == "purge.log" || strings.HasPrefix(d.Name(), ".") {
 			continue
 		}
 		m, ok := metas[d.Name()]
@@ -285,9 +285,35 @@ func uniqueDir(dir, base string) string {
 	}
 }
 
+// Expired lists the items deleted before cutoff without touching disk. It
+// backs both the dry-run preview and the real purge, so the CLI and GUI can
+// show exactly what would be deleted before committing.
+func Expired(root string, cutoff time.Time) []Entry {
+	var out []Entry
+	for _, e := range Load(root) {
+		if !e.DeletedAt.Before(cutoff) {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// DryRun reports the items a PurgeExpired call would remove, leaving every
+// file and the index untouched.
+func DryRun(root string, cutoff time.Time) []Entry {
+	return Expired(root, cutoff)
+}
+
+// PurgeLogPath returns the audit log recording automatic and manual purges.
+func PurgeLogPath(root string) string {
+	return filepath.Join(root, ".trash", "purge.log")
+}
+
 // PurgeExpired removes every trashed item deleted before cutoff and drops its
 // index entry. It returns the items it removed. A missing item on disk is
-// dropped from the index too, so the pane never lists a ghost.
+// dropped from the index too, so the pane never lists a ghost. Each purged
+// item is appended to the purge audit log before the index is rewritten.
 func PurgeExpired(root string, cutoff time.Time) ([]Entry, error) {
 	entries := Load(root)
 	if len(entries) == 0 {
@@ -310,5 +336,33 @@ func PurgeExpired(root string, cutoff time.Time) ([]Entry, error) {
 	if len(gone) == 0 {
 		return nil, nil
 	}
+	if err := appendPurgeLog(root, gone, cutoff); err != nil {
+		return gone, err
+	}
 	return gone, Save(root, keep)
+}
+
+// appendPurgeLog records purged items with their original location and when
+// they were deleted, so an automatic cleanup stays reviewable after the fact.
+func appendPurgeLog(root string, gone []Entry, at time.Time) error {
+	dir := filepath.Join(root, ".trash")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(PurgeLogPath(root), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	for _, e := range gone {
+		del := ""
+		if !e.DeletedAt.IsZero() {
+			del = e.DeletedAt.Format(time.RFC3339)
+		}
+		if _, err := fmt.Fprintf(f, "%s\tpurged_at=%s\tname=%q\toriginal=%q\tdeleted_at=%s\tdir=%t\n",
+			at.Format(time.RFC3339), at.Format(time.RFC3339), e.Name, e.Original, del, e.Dir); err != nil {
+			return err
+		}
+	}
+	return f.Sync()
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/appurl"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/prefs"
@@ -22,6 +23,23 @@ var bootAt = time.Now()
 func main() {
 	langFlag := langFromArgs(os.Args)
 	i18n.SetActive(i18n.ResolveEnv(langFlag, ""))
+	// A gedit://doc/<rel>?library=<id> link wins over the positional file
+	// scan. A parse failure is fatal with an explicit error rather than an
+	// empty window, so a broken OS association never looks like a blank app.
+	pendingURLRel := ""
+	for _, arg := range os.Args[1:] {
+		if appurl.IsAppURL(arg) {
+			act, err := appurl.Parse(arg)
+			if err != nil {
+				log.Fatalf("gedit: 无法解析链接: %v", err)
+			}
+			if act.Library != "" {
+				os.Setenv("GEDIT_LIBRARY", act.Library)
+			}
+			pendingURLRel = act.Rel
+			break
+		}
+	}
 	if ext := externalTarget(); ext != "" {
 		runExternal(langFlag, ext)
 		return
@@ -52,6 +70,15 @@ func main() {
 	// newApp's bootLibrary ran before langFlag was assigned; resolve the
 	// locale again so an explicit --lang flag wins over preferences/env.
 	i18n.SetActive(i18n.ResolveEnv(a.langFlag, a.prefs.Language))
+	if pendingURLRel != "" {
+		a.urlRel = pendingURLRel
+		for _, f := range a.visible {
+			if f.Rel == a.urlRel {
+				a.open(f)
+				break
+			}
+		}
+	}
 	// Reconcile the login-launch registration with the persisted preference.
 	// Tests and headless hooks set GEDIT_NO_AUTOSTART to skip real writes.
 	if os.Getenv("GEDIT_NO_AUTOSTART") == "" {
@@ -263,8 +290,8 @@ func main() {
 		}
 		// Reopen the secondary windows persisted in the session.
 		for _, rec := range a.pendingWindows {
-			w := a.openNewWindow("")
-			a.applyPaneRecord(&w.pane, rec.Main, func(path string) { _ = a.openInPane(&w.pane, path) })
+			w := a.openNewWindowRecord("", &rec)
+			_ = w
 		}
 		a.pendingWindows = nil
 		a.setupTrayAndShortcuts()

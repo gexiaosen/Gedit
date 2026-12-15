@@ -1,0 +1,42 @@
+Windows Registry Editor Version 5.00
+;
+; Windows association template. Replace @GEDIT_EXEC@ with the absolute path
+; to gedit.exe before importing (double-click or `reg import`). The build and
+; tests never write to the registry; this file is a declaration only.
+;
+; URL scheme: gedit://doc/<relative-path>?library=<id-or-path>
+[HKEY_CURRENT_USER\Software\Classes\gedit]
+@="URL: Gedit Document"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\gedit\DefaultIcon]
+@="@GEDIT_EXEC@,0"
+
+[HKEY_CURRENT_USER\Software\Classes\gedit\shell\open\command]
+@="\"@GEDIT_EXEC@\" \"%1\""
+
+; Markdown file association
+[HKEY_CURRENT_USER\Software\Classes\.md]
+@="GeditMarkdown"
+
+[HKEY_CURRENT_USER\Software\Classes\GeditMarkdown]
+@="Markdown Document"
+
+[HKEY_CURRENT_USER\Software\Classes\GeditMarkdown\DefaultIcon]
+@="@GEDIT_EXEC@,0"
+
+[HKEY_CURRENT_USER\Software\Classes\GeditMarkdown\shell\open\command]
+@="\"@GEDIT_EXEC@\" \"%1\""
+
+; XML file association
+[HKEY_CURRENT_USER\Software\Classes\.xml]
+@="GeditXml"
+
+[HKEY_CURRENT_USER\Software\Classes\GeditXml]
+@="XML Document"
+
+[HKEY_CURRENT_USER\Software\Classes\GeditXml\DefaultIcon]
+@="@GEDIT_EXEC@,0"
+
+[HKEY_CURRENT_USER\Software\Classes\GeditXml\shell\open\command]
+@="\"@GEDIT_EXEC@\" \"%1\""
