@@ -30,19 +30,22 @@ import (
 type FieldType string
 
 const (
-	TypeText     FieldType = "text"
-	TypeNumber   FieldType = "number"
-	TypeDate     FieldType = "date"
-	TypeCheckbox FieldType = "checkbox"
-	TypeSelect   FieldType = "select"
-	TypeFormula  FieldType = "formula"
-	TypeRelation FieldType = "relation"
+	TypeText        FieldType = "text"
+	TypeNumber      FieldType = "number"
+	TypeDate        FieldType = "date"
+	TypeCheckbox    FieldType = "checkbox"
+	TypeSelect      FieldType = "select"
+	TypeMultiSelect FieldType = "multiselect"
+	TypeURL         FieldType = "url"
+	TypeRelation    FieldType = "relation"
+	TypeFormula     FieldType = "formula"
 )
 
 // ValidType reports whether t is a recognised field type.
 func ValidType(t string) bool {
 	switch FieldType(t) {
-	case TypeText, TypeNumber, TypeDate, TypeCheckbox, TypeSelect, TypeFormula, TypeRelation:
+	case TypeText, TypeNumber, TypeDate, TypeCheckbox, TypeSelect, TypeMultiSelect,
+		TypeURL, TypeFormula, TypeRelation:
 		return true
 	}
 	return false
@@ -51,7 +54,7 @@ func ValidType(t string) bool {
 // Sortable reports whether a column of this type can be compared for sorting.
 func (t FieldType) Sortable() bool {
 	switch t {
-	case TypeNumber, TypeDate, TypeText, TypeFormula:
+	case TypeNumber, TypeDate, TypeText, TypeURL, TypeFormula:
 		return true
 	}
 	return false

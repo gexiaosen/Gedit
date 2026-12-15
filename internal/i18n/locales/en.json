@@ -679,5 +679,16 @@
   "rb.remoteClosed": "Remote image disabled",
   "rb.remoteLoadOnce": "Load once",
   "rb.remoteLoadFailed": "Failed to load remote image",
-  "rb.tableColWidths": "Column widths (comma separated)"
+  "rb.tableColWidths": "Column widths (comma separated)",
+  "dt.typeMultiSelect": "Multi-select",
+  "dt.typeURL": "URL",
+  "dt.viewTable": "Table",
+  "dt.viewBoard": "Board",
+  "dt.viewCalendar": "Calendar",
+  "dt.viewGantt": "Gantt",
+  "dt.viewForm": "Form",
+  "dt.formNew": "New record",
+  "dt.cellRejected": "Rejected: {{.Err}}",
+  "dt.ganttEmpty": "No dated records to draw time bars for",
+  "cli.help.datatable": "datatable subcommands: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types; writes are dry-run unless --apply"
 }

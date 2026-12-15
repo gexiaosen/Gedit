@@ -679,5 +679,16 @@
   "rb.remoteClosed": "リモート画像は無効",
   "rb.remoteLoadOnce": "今回のみ読み込み",
   "rb.remoteLoadFailed": "リモート画像の読み込みに失敗",
-  "rb.tableColWidths": "列幅（カンマ区切り）"
+  "rb.tableColWidths": "列幅（カンマ区切り）",
+  "dt.typeMultiSelect": "複数選択",
+  "dt.typeURL": "URL",
+  "dt.viewTable": "表",
+  "dt.viewBoard": "カンバン",
+  "dt.viewCalendar": "カレンダー",
+  "dt.viewGantt": "ガント",
+  "dt.viewForm": "フォーム",
+  "dt.formNew": "新規レコード",
+  "dt.cellRejected": "入力を拒否: {{.Err}}",
+  "dt.ganttEmpty": "時間バーを描画する日付レコードがありません",
+  "cli.help.datatable": "datatable サブコマンド: list / show / rows / insert-row / update-cell / delete-row / add-col / set-view / migrate-schema / types；書き込みは --apply まで dry-run"
 }

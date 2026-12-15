@@ -18,16 +18,47 @@ import (
 // metadata keeps the stable datatable.FieldType identifiers; these Chinese
 // labels are only the UI side of that mapping.
 var tableTypeLabels = map[datatable.FieldType]string{
-	datatable.TypeText:     i18n.T("dt.typeText"),
-	datatable.TypeNumber:   i18n.T("dt.typeNumber"),
-	datatable.TypeDate:     i18n.T("dt.typeDate"),
-	datatable.TypeCheckbox: i18n.T("dt.typeCheckbox"),
-	datatable.TypeSelect:   i18n.T("ap.choose"),
-	datatable.TypeFormula:  i18n.T("dt.typeFormula"),
-	datatable.TypeRelation: i18n.T("dt.typeRelation"),
+	datatable.TypeText:        i18n.T("dt.typeText"),
+	datatable.TypeNumber:      i18n.T("dt.typeNumber"),
+	datatable.TypeDate:        i18n.T("dt.typeDate"),
+	datatable.TypeCheckbox:    i18n.T("dt.typeCheckbox"),
+	datatable.TypeSelect:      i18n.T("ap.choose"),
+	datatable.TypeMultiSelect: i18n.T("dt.typeMultiSelect"),
+	datatable.TypeURL:         i18n.T("dt.typeURL"),
+	datatable.TypeFormula:     i18n.T("dt.typeFormula"),
+	datatable.TypeRelation:    i18n.T("dt.typeRelation"),
 }
 
-var tableTypeLabelOrder = []string{i18n.T("dt.typeText"), i18n.T("dt.typeNumber"), i18n.T("dt.typeDate"), i18n.T("dt.typeCheckbox"), i18n.T("ap.choose"), i18n.T("dt.typeFormula"), i18n.T("dt.typeRelation")}
+var tableTypeLabelOrder = []string{
+	i18n.T("dt.typeText"), i18n.T("dt.typeNumber"), i18n.T("dt.typeDate"), i18n.T("dt.typeCheckbox"),
+	i18n.T("ap.choose"), i18n.T("dt.typeMultiSelect"), i18n.T("dt.typeURL"),
+	i18n.T("dt.typeFormula"), i18n.T("dt.typeRelation"),
+}
+
+// viewTypeLabels maps the saved view kind to its toolbar label.
+var viewTypeLabels = map[string]string{
+	datatable.ViewTable:    i18n.T("dt.viewTable"),
+	datatable.ViewBoard:    i18n.T("dt.viewBoard"),
+	datatable.ViewCalendar: i18n.T("dt.viewCalendar"),
+	datatable.ViewGantt:    i18n.T("dt.viewGantt"),
+	datatable.ViewForm:     i18n.T("dt.viewForm"),
+}
+
+func dtViewTypeLabel(vt string) string {
+	if label, ok := viewTypeLabels[vt]; ok {
+		return label
+	}
+	return viewTypeLabels[datatable.ViewTable]
+}
+
+func dtViewTypeFromLabel(label string) string {
+	for vt, l := range viewTypeLabels {
+		if l == label {
+			return vt
+		}
+	}
+	return datatable.ViewTable
+}
 
 func tableTypeLabel(t datatable.FieldType) string {
 	if label, ok := tableTypeLabels[t]; ok {
@@ -91,6 +122,8 @@ func (a *app) initDtViewState(t *datatable.Table) {
 	a.dtFormIdx = 0
 	a.dtRelCache = map[string]*datatable.Table{}
 	a.dtFilterDraft = map[string]string{}
+	a.dtSelCol = -1
+	a.dtEditDraft, a.dtEditErr = "", ""
 	a.dtWorking = t.LegacyView()
 	if last := t.MetaLastView(); last != "" {
 		if v, ok := t.ViewByName(last); ok {
@@ -145,6 +178,8 @@ func (a *app) datatableView(c *ui.Context) {
 			a.dtBoard(c)
 		case datatable.ViewCalendar:
 			a.dtCalendar(c)
+		case datatable.ViewGantt:
+			a.dtGantt(c)
 		case datatable.ViewForm:
 			a.dtForm(c)
 		default:
@@ -200,6 +235,22 @@ func (a *app) dtToolbar(c *ui.Context) {
 			a.invalidatePrepared()
 		}
 
+		if a.dtBasePick == "" {
+			typeLabel := dtViewTypeLabel(a.dtWorking.Type)
+			typeOpts := []string{
+				viewTypeLabels[datatable.ViewTable], viewTypeLabels[datatable.ViewBoard],
+				viewTypeLabels[datatable.ViewCalendar], viewTypeLabels[datatable.ViewGantt],
+				viewTypeLabels[datatable.ViewForm],
+			}
+			ui.Select(c, &typeLabel, typeOpts)
+			if next := dtViewTypeFromLabel(typeLabel); next != a.dtWorking.Type {
+				a.dtWorking.Type = next
+				a.dtFormIdx = 0
+				a.commitWorking()
+				a.invalidatePrepared()
+			}
+		}
+
 		if a.dtWorking.Type == "" || a.dtWorking.Type == datatable.ViewTable {
 			groupOpts := []string{i18n.T("dt.noGroup")}
 			for _, f := range a.dt.Fields {
@@ -251,6 +302,9 @@ func (a *app) dtToolbar(c *ui.Context) {
 		ui.Column(c).Grow(1)
 		if a.saveErr != "" {
 			ui.Text(c, a.saveErr).FontSize(11).TextColor(t.Danger).MaxLines(2)
+		}
+		if a.dtEditErr != "" {
+			ui.Text(c, a.dtEditErr).FontSize(11).TextColor(t.Danger).MaxLines(2)
 		}
 	})
 }
@@ -695,7 +749,10 @@ func (a *app) dtTextCell(c *ui.Context, rowIdx, col int, cell *string, f datatab
 	})
 	if box.Clicked() {
 		a.dtSelRow = rowIdx
+		a.dtSelCol = visiblePosition(a.dtVisibleColIndexes(), col)
 		a.dtEditRow, a.dtEditCol = rowIdx, col
+		a.dtEditDraft = *cell
+		a.dtEditErr = ""
 	}
 	a.dtMaybeEdit(c, r, col, cell, f)
 }
@@ -704,19 +761,172 @@ func (a *app) dtMaybeEdit(c *ui.Context, r datatable.ViewRow, ci int, cell *stri
 	if a.dtEditRow != r.Idx || a.dtEditCol != ci {
 		return
 	}
-	value := *cell
-	prev := value
+	if a.dtEditDraft == "" && *cell != "" {
+		a.dtEditDraft = *cell
+	}
+	value := a.dtEditDraft
 	input := ui.TextInput(c, &value).AutoFocus()
+	a.dtEditDraft = value
 	if input.Submitted() {
-		_ = a.dt.SetCell(r.Idx, ci, value)
-		a.tableDirty()
-		a.dtEditRow, a.dtEditCol = -1, -1
+		a.dtCommitCell(r.Idx, ci, value)
 		return
 	}
-	if value != prev {
-		_ = a.dt.SetCell(r.Idx, ci, value)
-		a.tableDirty()
+	if a.dtEditErr != "" {
+		ui.Text(c, a.dtEditErr).FontSize(10).TextColor(c.Theme().Danger).MaxLines(2)
 	}
+}
+
+// dtCommitCell validates and writes one committed cell. Invalid input keeps
+// the pending editor open and surfaces the type-specific reason; the original
+// stored value is untouched until a commit succeeds.
+func (a *app) dtCommitCell(rowIdx, ci int, value string) bool {
+	if a.dt == nil || rowIdx < 0 || ci < 0 || ci >= len(a.dt.Fields) {
+		return false
+	}
+	f := a.dt.Fields[ci]
+	if f.Type == datatable.TypeFormula {
+		return false
+	}
+	if err := datatable.ValidateCell(f, value); err != nil {
+		a.dtEditErr = i18n.T("dt.cellRejected", map[string]any{"Err": err.Error()})
+		return false
+	}
+	canon, _ := datatable.NormalizeCell(f.Type, f.Options, value)
+	if err := a.dt.SetCell(rowIdx, ci, canon); err != nil {
+		return false
+	}
+	a.dtEditErr, a.dtEditDraft = "", ""
+	a.dtEditRow, a.dtEditCol = -1, -1
+	a.tableDirty()
+	return true
+}
+
+func (a *app) dtCancelEdit() {
+	a.dtEditRow, a.dtEditCol = -1, -1
+	a.dtEditDraft, a.dtEditErr = "", ""
+}
+
+// dtCommitPending commits the in-place editor, matching Enter semantics.
+func (a *app) dtCommitPending() {
+	if a.dtEditRow >= 0 {
+		a.dtCommitCell(a.dtEditRow, a.dtEditCol, a.dtEditDraft)
+	}
+}
+
+func (a *app) dtVisibleColIndexes() []int {
+	if a.dt == nil {
+		return nil
+	}
+	return a.dt.VisibleIndexes(a.dtWorking)
+}
+
+// dtNav moves the active selection by a row/column delta. The pending editor
+// is cancelled on move, matching spreadsheet navigation; the selection wraps
+// at the visible row and column bounds.
+func (a *app) dtNav(dRow, dCol int) {
+	if a.dt == nil || a.dtWorking.Type != datatable.ViewTable {
+		return
+	}
+	pv := a.preparedView()
+	rows := pv.Len()
+	cols := len(a.dtVisibleColIndexes())
+	if rows == 0 || cols == 0 {
+		return
+	}
+	if a.dtEditRow >= 0 {
+		a.dtCancelEdit()
+	}
+	row, col := a.dtSelRow, a.dtSelCol
+	if row < 0 {
+		row = 0
+	}
+	if col < 0 {
+		col = 0
+	}
+	row = clampDt(row+dRow, 0, rows-1)
+	col = clampDt(col+dCol, 0, cols-1)
+	a.dtSelRow, a.dtSelCol = row, col
+}
+
+// dtBeginEditSelected opens the text editor on the selected cell. Formula and
+// relation cells are read-only and skipped.
+func (a *app) dtBeginEditSelected() {
+	if a.dt == nil || a.dtSelRow < 0 || a.dtSelCol < 0 {
+		return
+	}
+	vis := a.dtVisibleColIndexes()
+	if a.dtSelCol >= len(vis) {
+		return
+	}
+	ci := vis[a.dtSelCol]
+	out := a.dt.RenderView(a.dtWorking)
+	if a.dtSelRow >= len(out.Flat) {
+		return
+	}
+	r := out.Flat[a.dtSelRow]
+	f := a.dt.Fields[ci]
+	if f.Type == datatable.TypeFormula || f.Type == datatable.TypeRelation {
+		return
+	}
+	a.dtEditRow, a.dtEditCol = r.Idx, ci
+	a.dtEditDraft = ""
+	if ci < len(r.Raw) {
+		a.dtEditDraft = r.Raw[ci]
+	}
+	a.dtEditErr = ""
+}
+
+// dtHandleKeys wires spreadsheet-style navigation in the table view: arrows
+// and Tab move the selection, Enter opens or commits the editor, Esc cancels
+// the pending edit. It ignores everything while a modal or source view is up.
+func (a *app) dtHandleKeys(c *ui.Context) {
+	if a.dt == nil || a.dtFieldsOpen || a.dtSource || a.dtBasePick != "" {
+		return
+	}
+	if a.dtWorking.Type != datatable.ViewTable {
+		return
+	}
+	switch {
+	case c.Shortcut(0, ui.KeyLeft):
+		a.dtNav(0, -1)
+	case c.Shortcut(0, ui.KeyRight):
+		a.dtNav(0, 1)
+	case c.Shortcut(0, ui.KeyUp):
+		a.dtNav(-1, 0)
+	case c.Shortcut(0, ui.KeyDown):
+		a.dtNav(1, 0)
+	case c.Shortcut(0, ui.KeyTab):
+		a.dtNav(0, 1)
+	case c.Shortcut(ui.Shift, ui.KeyTab):
+		a.dtNav(0, -1)
+	case c.Shortcut(0, ui.KeyEnter):
+		if a.dtEditRow >= 0 {
+			a.dtCommitPending()
+		} else {
+			a.dtBeginEditSelected()
+		}
+	case c.Shortcut(0, ui.KeyEscape):
+		a.dtCancelEdit()
+	}
+}
+
+func clampDt(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func visiblePosition(vis []int, physical int) int {
+	for i, v := range vis {
+		if v == physical {
+			return i
+		}
+	}
+	return 0
 }
 
 // ---- board view ----
@@ -951,34 +1161,108 @@ func (a *app) defaultCalMonth(out datatable.ViewOutput) time.Time {
 
 // ---- form view ----
 
+// dtGantt lays the prepared rows out as time bars on a shared day axis. The
+// axis follows the earliest start and latest end in the view; rows without a
+// parseable start date were already dropped by the backend renderer.
+func (a *app) dtGantt(c *ui.Context) {
+	t := c.Theme()
+	out := a.dt.RenderView(a.dtWorking)
+	if len(out.Gantt) == 0 {
+		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
+			ui.Text(c, i18n.T("dt.ganttEmpty")).FontSize(12).TextColor(t.TextMuted)
+		})
+		return
+	}
+	minDay, maxDay := out.GanttSpan[0], out.GanttSpan[1]
+	minT, errMin := time.Parse("2006-01-02", minDay)
+	maxT, errMax := time.Parse("2006-01-02", maxDay)
+	if errMin != nil || errMax != nil {
+		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
+			ui.Text(c, i18n.T("dt.ganttEmpty")).FontSize(12).TextColor(t.TextMuted)
+		})
+		return
+	}
+	day := 24 * time.Hour
+	total := maxT.Sub(minT) + day
+	if total <= 0 {
+		total = day
+	}
+
+	ui.Scroll(c).Grow(1).Children(func() {
+		ui.Column(c).Gap(10).Padding(12).WidthPercent(100).Children(func() {
+			ui.Text(c, minDay+" → "+maxDay).FontSize(11).TextColor(t.TextMuted)
+			for _, bar := range out.Gantt {
+				startT, errS := time.Parse("2006-01-02", bar.Start)
+				endT, errE := time.Parse("2006-01-02", bar.End)
+				if errS != nil || errE != nil {
+					continue
+				}
+				left := clampPct(float32(startT.Sub(minT) / total))
+				width := clampPct(float32((endT.Sub(startT) + day) / total))
+				const trackW = 760
+				spacerW := left * trackW
+				barW := width * trackW
+				ui.Row(c).Height(30).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, bar.Title).Width(180).MaxLines(1)
+					ui.Row(c).Width(trackW).Height(18).Children(func() {
+						ui.Row(c).Width(spacerW)
+						barRow := ui.Row(c).Width(barW).Background(t.Accent).Radius(6).Padding(2, 8)
+						barRow.Children(func() {
+							ui.Text(c, bar.Start+" – "+bar.End).FontSize(10).TextColor(t.AccentText).MaxLines(1)
+						})
+					})
+				})
+			}
+		})
+	})
+}
+
+func clampPct(v float32) float32 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
 func (a *app) dtForm(c *ui.Context) {
 	t := c.Theme()
 	out := a.dt.RenderView(a.dtWorking)
 	n := len(out.Flat)
-	if n == 0 {
-		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("dt.emptyTable")).FontSize(12).TextColor(t.TextMuted)
-		})
-		return
-	}
-	if a.dtFormIdx < 0 || a.dtFormIdx >= n {
-		a.dtFormIdx = 0
-	}
-	r := out.Flat[a.dtFormIdx]
-	vis := a.dt.VisibleIndexes(a.dtWorking)
 
 	ui.Column(c).Fill().Padding(16, 28).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			prev := ui.Button(c, i18n.T("dt.formPrev")).Disabled(a.dtFormIdx == 0)
+			prev := ui.Button(c, i18n.T("dt.formPrev")).Disabled(n == 0 || a.dtFormIdx == 0)
 			if prev.Clicked() {
 				a.dtFormIdx--
 			}
 			ui.Text(c, i18n.T("dt.formIndex", map[string]any{"Index": a.dtFormIdx + 1, "Total": n})).FontSize(12).TextColor(t.TextMuted).Grow(1)
-			next := ui.Button(c, i18n.T("dt.formNext")).Disabled(a.dtFormIdx == n-1)
+			next := ui.Button(c, i18n.T("dt.formNext")).Disabled(n == 0 || a.dtFormIdx == n-1)
 			if next.Clicked() {
 				a.dtFormIdx++
 			}
+			add := ui.Button(c, i18n.T("dt.formNew"))
+			if add.Clicked() {
+				if i := a.dt.AddRow(); i >= 0 {
+					a.dtFormIdx = n
+					a.tableDirty()
+				}
+			}
 		})
+
+		if n == 0 {
+			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
+				ui.Text(c, i18n.T("dt.emptyTable")).FontSize(12).TextColor(t.TextMuted)
+			})
+			return
+		}
+		if a.dtFormIdx < 0 || a.dtFormIdx >= n {
+			a.dtFormIdx = 0
+		}
+		r := out.Flat[a.dtFormIdx]
+		vis := a.dt.VisibleIndexes(a.dtWorking)
 
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).Gap(14).WidthPercent(100).Children(func() {
@@ -1026,18 +1310,29 @@ func (a *app) formFieldControl(c *ui.Context, r datatable.ViewRow, ci int, raw s
 			}
 			return
 		}
-		a.formTextInput(c, r, ci, &raw)
+		a.formTextInput(c, r, ci, &raw, f)
 	default:
-		a.formTextInput(c, r, ci, &raw)
+		a.formTextInput(c, r, ci, &raw, f)
 	}
 }
 
-func (a *app) formTextInput(c *ui.Context, r datatable.ViewRow, ci int, raw *string) {
+// formTextInput commits on Enter only: a half-typed number or date must not
+// reach the row until the field validates. Invalid input keeps the previous
+// cell value and surfaces the reason through the toolbar error line.
+func (a *app) formTextInput(c *ui.Context, r datatable.ViewRow, ci int, raw *string, f datatable.Field) {
 	value := *raw
-	prev := value
-	if input := ui.TextInput(c, &value).Grow(1); input.Submitted() || value != prev {
-		_ = a.dt.SetCell(r.Idx, ci, value)
-		a.tableDirty()
+	input := ui.TextInput(c, &value).Grow(1)
+	if input.Submitted() {
+		if err := datatable.ValidateCell(f, value); err != nil {
+			a.dtEditErr = i18n.T("dt.cellRejected", map[string]any{"Err": err.Error()})
+			return
+		}
+		canon, _ := datatable.NormalizeCell(f.Type, f.Options, value)
+		if canon != *raw {
+			_ = a.dt.SetCell(r.Idx, ci, canon)
+			a.tableDirty()
+		}
+		a.dtEditErr = ""
 	}
 }
 

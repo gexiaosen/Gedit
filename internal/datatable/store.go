@@ -144,6 +144,10 @@ func backendOf(root, rel string) Backend {
 	return BackendCSV
 }
 
+// BackendOf resolves the configured row backend for rel, exporting the
+// internal marker/file check for the CLI and diagnostics.
+func BackendOf(root, rel string) Backend { return backendOf(root, rel) }
+
 // NewStore returns the store configured for rel. When the marker asks for
 // SQLite but this build was compiled without the sqlite tag, the CSV
 // read-only copy is used instead, so legacy libraries still open.

@@ -182,6 +182,9 @@ type app struct {
 	dtEditRow    int
 	dtEditCol    int
 	dtSelRow     int
+	dtSelCol     int
+	dtEditDraft  string
+	dtEditErr    string
 	dtSource     bool
 	dtFieldsOpen bool
 	dtReloadNote string
@@ -735,7 +738,8 @@ func (a *app) open(f library.File) {
 	a.dtSortCol, a.dtSortDesc = -1, false
 	a.dtFilter = ""
 	a.dtEditRow, a.dtEditCol = -1, -1
-	a.dtSelRow = -1
+	a.dtSelRow, a.dtSelCol = -1, -1
+	a.dtEditDraft, a.dtEditErr = "", ""
 	a.dtSource = false
 	a.dtFieldsOpen = false
 	a.dtReloadNote = ""
@@ -1343,7 +1347,8 @@ func (a *app) checkExternalChange() bool {
 		a.dtSortDesc = t.DefaultSortDesc()
 		a.initDtViewState(t)
 		a.dtEditRow, a.dtEditCol = -1, -1
-		a.dtSelRow = -1
+		a.dtSelRow, a.dtSelCol = -1, -1
+		a.dtEditDraft, a.dtEditErr = "", ""
 		a.dtReloadNote = i18n.T("app.dtReloaded")
 		if s, serr := t.SerializeCSV(); serr == nil {
 			a.content = s
@@ -1766,6 +1771,9 @@ func (a *app) view(c *ui.Context) {
 	}
 	if c.Shortcut(0, ui.KeyF2) {
 		a.openSpellMenu()
+	}
+	if a.dt != nil {
+		a.dtHandleKeys(c)
 	}
 	if c.Shortcut(ui.Cmd, ui.KeyZ) {
 		a.requestUndo()

@@ -116,7 +116,7 @@ func exportSQLiteFile(root, rel, out string) error {
 		return err
 	}
 	for i := range physical {
-		if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE rows ADD COLUMN %s TEXT", colName(i))); err != nil {
+		if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE rows ADD COLUMN %s %s", colName(i), SQLiteAffinity(physical[i].Type))); err != nil {
 			return err
 		}
 	}
@@ -443,7 +443,7 @@ func (s sqliteStore) Save(root, rel string, t *Table) error {
 	for i := range physical {
 		col := colName(i)
 		if !existingCols[col] {
-			if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE rows ADD COLUMN %s TEXT", col)); err != nil {
+			if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE rows ADD COLUMN %s %s", col, SQLiteAffinity(physical[i].Type))); err != nil {
 				return err
 			}
 		}
@@ -745,4 +745,211 @@ func (s sqliteStore) Count(filters []ColumnFilter) (int, error) {
 		return 0, err
 	}
 	return n, nil
+}
+
+// ---- schema v2: type-aligned columns and canonical encoding -------------
+
+const (
+	schemaVersionKey     = "schema_version"
+	schemaVersionCurrent = "2"
+)
+
+// SchemaReport describes one legacy SQLite schema migration plan or result.
+// Normalized counts cells rewritten to the canonical encoding; Fallback
+// counts legacy values that could not parse and were preserved verbatim so
+// the migration stays lossless.
+type SchemaReport struct {
+	Rel        string   `json:"rel"`
+	DryRun     bool     `json:"dryRun"`
+	Rows       int      `json:"rows"`
+	Columns    int      `json:"columns"`
+	Normalized int      `json:"normalized"`
+	Fallback   int      `json:"fallback"`
+	BackupDir  string   `json:"backupDir,omitempty"`
+	Plan       []string `json:"plan,omitempty"`
+}
+
+type schemaMigrator interface {
+	MigrateSchema(dryRun bool) (*SchemaReport, error)
+}
+
+// MigrateStoreSchema aligns an existing per-table SQLite database with the
+// current field-type storage mapping: it rebuilds the physical rows table
+// with the declared column affinities and rewrites legacy cell values to
+// their canonical encoding. Unparseable legacy values are kept verbatim.
+// The CSV backend has no database layer and reports a no-op plan.
+func MigrateStoreSchema(root, rel string, dryRun bool) (*SchemaReport, error) {
+	rel = filepath.ToSlash(filepath.Clean(rel))
+	store := NewStore(root, rel)
+	if m, ok := store.(schemaMigrator); ok {
+		return m.MigrateSchema(dryRun)
+	}
+	return &SchemaReport{Rel: rel, Plan: []string{"当前后端不支持 schema 迁移"}}, nil
+}
+
+func (s sqliteStore) MigrateSchema(dryRun bool) (*SchemaReport, error) {
+	db, err := s.open()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	if err := s.ensureTable(db, nil); err != nil {
+		return nil, err
+	}
+	physical, err := s.loadSchema(db)
+	if err != nil {
+		return nil, err
+	}
+	report := &SchemaReport{Rel: s.rel, DryRun: dryRun}
+	if len(physical) == 0 {
+		report.Plan = []string{"未找到物理列 schema，保留旧库不动（数据不受影响）"}
+		return report, nil
+	}
+	report.Columns = len(physical)
+
+	var version string
+	_ = db.QueryRow("SELECT v FROM meta WHERE k = ?", schemaVersionKey).Scan(&version)
+	if version == schemaVersionCurrent {
+		report.Plan = []string{"schema 已是 v2，列亲和与编码对齐，无需迁移"}
+		return report, nil
+	}
+
+	colNames := []string{"__id", "__created", "__updated"}
+	for i := range physical {
+		colNames = append(colNames, colName(i))
+	}
+	rows, err := db.Query("SELECT " + strings.Join(colNames, ", ") + " FROM rows ORDER BY __id ASC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	type oldRow struct {
+		id, created, updated string
+		cells                []string
+	}
+	var olds []oldRow
+	normalized, fallback := 0, 0
+	for rows.Next() {
+		var id, created, updated string
+		cells := make([]string, len(physical))
+		dest := []any{&id, &created, &updated}
+		for i := range cells {
+			dest = append(dest, &cells[i])
+		}
+		if err := rows.Scan(dest...); err != nil {
+			return nil, err
+		}
+		for i, f := range physical {
+			canon, _ := NormalizeCell(f.Type, f.Options, cells[i])
+			if canon != cells[i] {
+				normalized++
+			}
+			if legacyFallback(f.Type, cells[i]) {
+				fallback++
+			}
+			cells[i] = canon
+		}
+		olds = append(olds, oldRow{id: id, created: created, updated: updated, cells: cells})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	report.Rows = len(olds)
+	report.Normalized = normalized
+	report.Fallback = fallback
+	report.Plan = []string{
+		"备份旧数据库到 " + backupRoot(s.root, time.Now()),
+		"重建 rows 表：按字段类型声明列亲和（REAL / INTEGER / TEXT）",
+		fmt.Sprintf("规范化 %d 个单元格编码；%d 个无法解析的旧值原样保留", normalized, fallback),
+		"保留 __id、__created、__updated 与每一行数据，不删除任何记录",
+	}
+	if dryRun {
+		return report, nil
+	}
+
+	backup := backupRoot(s.root, time.Now())
+	if data, err := os.ReadFile(s.dbPath()); err == nil {
+		if err := os.MkdirAll(backup, 0o755); err != nil {
+			return nil, err
+		}
+		if err := writeBackupFile(filepath.Join(backup, TableID(s.rel)+".db"), data); err != nil {
+			return nil, err
+		}
+	}
+	report.BackupDir = backup
+
+	tx, err := db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+
+	newCols := []string{
+		"__id INTEGER PRIMARY KEY AUTOINCREMENT",
+		"__created TEXT NOT NULL",
+		"__updated TEXT NOT NULL",
+	}
+	for i, f := range physical {
+		newCols = append(newCols, colName(i)+" "+SQLiteAffinity(f.Type))
+	}
+	if _, err := tx.Exec("CREATE TABLE rows_new (" + strings.Join(newCols, ", ") + ")"); err != nil {
+		return nil, err
+	}
+	for _, o := range olds {
+		cols := []string{"__id", "__created", "__updated"}
+		marks := []string{"?", "?", "?"}
+		args := []any{o.id, o.created, o.updated}
+		for i := range physical {
+			cols = append(cols, colName(i))
+			marks = append(marks, "?")
+			args = append(args, o.cells[i])
+		}
+		if _, err := tx.Exec("INSERT INTO rows_new ("+strings.Join(cols, ", ")+") VALUES ("+strings.Join(marks, ", ")+")", args...); err != nil {
+			return nil, err
+		}
+	}
+	if _, err := tx.Exec("DROP TABLE rows"); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("ALTER TABLE rows_new RENAME TO rows"); err != nil {
+		return nil, err
+	}
+	if err := s.persistSchemaTx(tx, physical); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec("INSERT INTO meta(k, v) VALUES(?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", schemaVersionKey, schemaVersionCurrent); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	committed = true
+	_, _ = db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+	return report, nil
+}
+
+// legacyFallback reports whether a non-empty cell could not parse as its
+// declared type and was therefore preserved verbatim by the migration.
+func legacyFallback(typ FieldType, raw string) bool {
+	if IsEmptyValue(raw) {
+		return false
+	}
+	trimmed := strings.TrimSpace(raw)
+	switch typ {
+	case TypeNumber:
+		_, err := strconv.ParseFloat(trimmed, 64)
+		return err != nil
+	case TypeDate:
+		_, ok := parseDate(trimmed)
+		return !ok
+	case TypeURL:
+		return !validURLish(trimmed)
+	}
+	return false
 }
