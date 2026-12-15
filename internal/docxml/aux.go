@@ -1,6 +1,7 @@
 package docxml
 
 import (
+	"encoding/csv"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -52,6 +53,87 @@ func CountdownStatus(n *node, now time.Time) (days int, past bool, ok bool) {
 		return days, true, true
 	}
 	return days, false, true
+}
+
+// CountdownTarget resolves a countdown block's target instant from its
+// attributes. It mirrors countdownTarget but works on the attribute map so
+// the UI hook can reuse the same resolution without a parsed node.
+func CountdownTarget(attrs map[string]string, now time.Time) (time.Time, error) {
+	date := strings.TrimSpace(attrs["date"])
+	if date == "" {
+		return time.Time{}, fmt.Errorf("docxml: countdown has no date")
+	}
+	day, err := time.ParseInLocation("2006-01-02", date, now.Location())
+	if err != nil {
+		return time.Time{}, err
+	}
+	clock := strings.TrimSpace(attrs["time"])
+	if clock == "" {
+		clock = "23:59"
+	}
+	layout := "15:04"
+	if len(clock) >= 8 {
+		layout = "15:04:05"
+	}
+	hm, err := time.ParseInLocation(layout, clock, now.Location())
+	if err != nil {
+		return day, nil
+	}
+	return time.Date(day.Year(), day.Month(), day.Day(), hm.Hour(), hm.Minute(), hm.Second(), 0, now.Location()), nil
+}
+
+// CountdownRemaining renders the live countdown text and the adaptive repaint
+// cadence for an attribute map against now. ok is false when the block has no
+// usable target; interval is 0 in that case and once the countdown has passed,
+// so no timer keeps running for a finished block. The cadence follows the
+// remaining bucket: more than a day refreshes hourly (day granularity), more
+// than an hour refreshes each minute, otherwise once a second.
+func CountdownRemaining(attrs map[string]string, now time.Time) (text string, interval time.Duration, ok bool) {
+	if strings.TrimSpace(attrs["timing"]) == "date" {
+		t, err := CountdownTarget(attrs, now)
+		if err != nil {
+			return "", 0, false
+		}
+		if d := t.Sub(now); d > 0 {
+			return formatRemain(d), countdownInterval(d), true
+		}
+		return "已结束", 0, true
+	}
+	start, _ := strconv.ParseInt(strings.TrimSpace(attrs["start-time"]), 10, 64)
+	dur, _ := strconv.ParseFloat(strings.TrimSpace(attrs["duration"]), 64)
+	var rem time.Duration
+	if start > 0 {
+		end := time.UnixMilli(start).Add(time.Duration(dur * float64(time.Second)))
+		rem = end.Sub(now)
+	} else {
+		rem = time.Duration(dur * float64(time.Second))
+	}
+	if rem <= 0 {
+		return "已结束", 0, true
+	}
+	return formatRemain(rem), countdownInterval(rem), true
+}
+
+// countdownInterval picks the repaint cadence for a positive remaining gap.
+func countdownInterval(d time.Duration) time.Duration {
+	switch {
+	case d > 24*time.Hour:
+		return time.Hour
+	case d > time.Hour:
+		return time.Minute
+	default:
+		return time.Second
+	}
+}
+
+// CountdownColor returns the normalized countdown block color, or "" when the
+// block carries no valid color. It reuses the B13 shared color normalization so
+// the countdown picker and inline colors accept the same named / hex values.
+func CountdownColor(attrs map[string]string) string {
+	if v, ok := NormalizeColor(strings.TrimSpace(attrs["color"])); ok {
+		return v
+	}
+	return ""
 }
 
 // --- reminder (<time>) ------------------------------------------------------
@@ -541,4 +623,123 @@ func ColorHexValue(name string) (string, bool) {
 		return strings.ToLower(name), true
 	}
 	return "", false
+}
+
+// --- embedded data table editing (B12) -------------------------------------
+
+// EditDataCell sets one inline fence cell. Out-of-range row or column, or a
+// line-break value, is rejected with an error; a valid edit pads the row to
+// the header width first so a short row never shifts later cells.
+func EditDataCell(header []string, rows [][]string, row, col int, value string) error {
+	if row < 0 || row >= len(rows) {
+		return fmt.Errorf("docxml: row %d out of range", row)
+	}
+	if col < 0 || col >= len(header) {
+		return fmt.Errorf("docxml: column %d out of range", col)
+	}
+	if strings.ContainsAny(value, "\r\n") {
+		return fmt.Errorf("docxml: cell value must not contain a line break")
+	}
+	r := append([]string(nil), rows[row]...)
+	for len(r) < len(header) {
+		r = append(r, "")
+	}
+	r[col] = value
+	rows[row] = r
+	return nil
+}
+
+// AppendDataRow adds an empty row padded to the header width and returns the
+// slice with the new row appended.
+func AppendDataRow(header []string, rows [][]string) [][]string {
+	row := make([]string, len(header))
+	return append(rows, row)
+}
+
+// RemoveDataRow drops the given row; an out-of-range index is rejected.
+func RemoveDataRow(rows [][]string, row int) ([][]string, error) {
+	if row < 0 || row >= len(rows) {
+		return rows, fmt.Errorf("docxml: row %d out of range", row)
+	}
+	return append(rows[:row], rows[row+1:]...), nil
+}
+
+// EncodeInlineCSV serializes a header and rows back to CSV text. Rows are
+// padded to the header width; an empty header yields an empty string.
+func EncodeInlineCSV(header []string, rows [][]string) (string, error) {
+	if len(header) == 0 {
+		return "", nil
+	}
+	var buf strings.Builder
+	w := csv.NewWriter(&buf)
+	if err := w.Write(header); err != nil {
+		return "", err
+	}
+	for _, row := range rows {
+		r := append([]string(nil), row...)
+		for len(r) < len(header) {
+			r = append(r, "")
+		}
+		if err := w.Write(r[:len(header)]); err != nil {
+			return "", err
+		}
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
+}
+
+// PatchDataBlockFence replaces the body of the fenceIdx-th ```datatable fence
+// in src with body (CSV text). An existing `src:` first line is preserved so a
+// source-referencing fence keeps its reference. ok reports whether a fence was
+// replaced; src is returned unchanged otherwise.
+func PatchDataBlockFence(src string, fenceIdx int, body string) (string, bool) {
+	lines := strings.Split(src, "\n")
+	out := make([]string, 0, len(lines))
+	inFence := false
+	current := 0
+	var bodyLines []string
+	replaced := false
+	for _, ln := range lines {
+		if !inFence && strings.HasPrefix(strings.TrimSpace(ln), "```datatable") {
+			inFence = true
+			bodyLines = nil
+			out = append(out, ln)
+			continue
+		}
+		if inFence && strings.TrimSpace(ln) == "```" {
+			if current == fenceIdx {
+				var kept []string
+				for _, b := range bodyLines {
+					if strings.HasPrefix(strings.TrimSpace(b), "src:") {
+						kept = append(kept, b)
+					}
+				}
+				var fresh []string
+				for _, b := range strings.Split(strings.TrimSpace(body), "\n") {
+					fresh = append(fresh, b)
+				}
+				out = append(out, kept...)
+				out = append(out, fresh...)
+				replaced = true
+			} else {
+				out = append(out, bodyLines...)
+			}
+			out = append(out, ln)
+			inFence = false
+			current++
+			continue
+		}
+		if inFence {
+			bodyLines = append(bodyLines, ln)
+			continue
+		}
+		out = append(out, ln)
+	}
+	if !replaced {
+		return src, false
+	}
+	return strings.Join(out, "\n"), true
 }

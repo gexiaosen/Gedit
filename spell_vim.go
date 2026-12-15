@@ -482,6 +482,8 @@ func vimKey(key ui.Key, mods ui.Modifiers) (vim.Key, bool) {
 			return vim.Key{Name: "CtrlD"}, true
 		case ui.KeyU:
 			return vim.Key{Name: "CtrlU"}, true
+		case ui.KeyV:
+			return vim.Key{Name: "CtrlV"}, true
 		}
 	}
 	shift := mods&ui.Shift != 0

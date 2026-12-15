@@ -840,5 +840,14 @@
   "win.unsupportedInMain": "この種類はメインウィンドウで表示します",
   "xmltable.merged": "選択セルを結合しました",
   "xmltable.split": "セルを分割しました",
-  "zoom.hint": "拡大率 {{.Zoom}}%"
+  "zoom.hint": "拡大率 {{.Zoom}}%",
+  "rb.countdownColor": "カウントダウンの色",
+  "dt.cellSave": "保存",
+  "dt.cellInvalid": "セルが無効です：{{.Error}}",
+  "dt.rowAdd": "行を追加",
+  "dt.rowRemove": "行を削除",
+  "dt.rowInvalid": "行が無効です：{{.Error}}",
+  "dt.rowReadOnly": "読み取り専用ソースでは行を追加できません",
+  "fence.langTitle": "コード言語を選択",
+  "fence.langApply": "挿入"
 }

@@ -2,7 +2,6 @@ package docxml
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -87,53 +86,12 @@ func specialParagraph(n *node) richtext.Paragraph {
 // --- countdown -------------------------------------------------------------
 
 func countdownRemaining(n *node, now time.Time) (string, bool) {
-	if strings.TrimSpace(n.Attrs["timing"]) == "date" {
-		t, err := countdownTarget(n, now)
-		if err != nil {
-			return "", false
-		}
-		if d := t.Sub(now); d > 0 {
-			return formatRemain(d), true
-		}
-		return "已结束", true
-	}
-	start, _ := strconv.ParseInt(strings.TrimSpace(n.Attrs["start-time"]), 10, 64)
-	dur, _ := strconv.ParseFloat(strings.TrimSpace(n.Attrs["duration"]), 64)
-	var rem time.Duration
-	if start > 0 {
-		end := time.UnixMilli(start).Add(time.Duration(dur * float64(time.Second)))
-		rem = end.Sub(now)
-	} else {
-		rem = time.Duration(dur * float64(time.Second))
-	}
-	if rem <= 0 {
-		return "已结束", true
-	}
-	return formatRemain(rem), true
+	text, _, ok := CountdownRemaining(n.Attrs, now)
+	return text, ok
 }
 
 func countdownTarget(n *node, now time.Time) (time.Time, error) {
-	date := strings.TrimSpace(n.Attrs["date"])
-	if date == "" {
-		return time.Time{}, fmt.Errorf("docxml: countdown has no date")
-	}
-	day, err := time.ParseInLocation("2006-01-02", date, now.Location())
-	if err != nil {
-		return time.Time{}, err
-	}
-	clock := strings.TrimSpace(n.Attrs["time"])
-	if clock == "" {
-		clock = "23:59"
-	}
-	layout := "15:04"
-	if len(clock) >= 8 {
-		layout = "15:04:05"
-	}
-	hm, err := time.ParseInLocation(layout, clock, now.Location())
-	if err != nil {
-		return day, nil
-	}
-	return time.Date(day.Year(), day.Month(), day.Day(), hm.Hour(), hm.Minute(), hm.Second(), 0, now.Location()), nil
+	return CountdownTarget(n.Attrs, now)
 }
 
 func formatRemain(d time.Duration) string {
@@ -151,25 +109,34 @@ func formatRemain(d time.Duration) string {
 }
 
 func writeCountdown(n *node, out *strings.Builder, export bool) {
-	rem, ok := countdownRemaining(n, docNow())
-	if !ok {
-		rem = "--:--:--"
-	}
 	if export {
 		// The Markdown export keeps a plain text remaining-time line; no
 		// markup, no live timer.
+		rem, ok := countdownRemaining(n, docNow())
+		if !ok {
+			rem = "--:--:--"
+		}
 		fmt.Fprintf(out, "⏳ 倒计时：%s\n\n", rem)
 		return
 	}
-	line := "⏳ 倒计时：" + rem
-	if date := strings.TrimSpace(n.Attrs["date"]); date != "" {
-		clock := strings.TrimSpace(n.Attrs["time"])
-		if clock != "" {
-			date += " " + clock
+	// The reading-view hook renders a live countdown block; the body carries
+	// the target and color so the widget recomputes against the injected clock
+	// and reschedules on the adaptive cadence.
+	out.WriteString("```countdown\n")
+	for _, kv := range [][2]string{
+		{"timing", n.Attrs["timing"]},
+		{"date", n.Attrs["date"]},
+		{"time", n.Attrs["time"]},
+		{"duration", n.Attrs["duration"]},
+		{"start-time", n.Attrs["start-time"]},
+		{"color", n.Attrs["color"]},
+		{"title", strings.TrimSpace(textOf(n))},
+	} {
+		if v := strings.TrimSpace(kv[1]); v != "" {
+			fmt.Fprintf(out, "%s: %s\n", kv[0], v)
 		}
-		line += "（目标 " + date + "）"
 	}
-	out.WriteString(line + "\n\n")
+	out.WriteString("```\n\n")
 }
 
 // --- button ----------------------------------------------------------------

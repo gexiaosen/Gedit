@@ -292,3 +292,52 @@ func shortcutCategoryName(cat string) string {
 	}
 	return cat
 }
+
+// fenceCommonLangs is the B16 quick-pick list for the fence language picker.
+var fenceCommonLangs = []string{
+	"go", "python", "javascript", "typescript", "rust", "c", "cpp",
+	"java", "kotlin", "swift", "markdown", "json", "yaml", "bash",
+	"shell", "sql", "html", "css", "plaintext",
+}
+
+// fenceLangOverlay draws the B16 language picker shown right after a fence
+// skeleton is created: common languages plus a free-text entry, written into
+// the fence opening line on apply.
+func (a *app) fenceLangOverlay(c *ui.Context) {
+	if !a.fenceLangOpen {
+		return
+	}
+	ui.Modal(c, &a.fenceLangOpen, func() {
+		ui.Column(c).Width(380).Gap(10).Children(func() {
+			ui.Text(c, i18n.T("fence.langTitle")).FontSize(15).Bold()
+			ui.Row(c).Gap(6).Wrap().Children(func() {
+				for _, l := range fenceCommonLangs {
+					l := l
+					if ui.Button(c, l).Clicked() {
+						a.chooseFenceLang(l)
+					}
+				}
+			})
+			ui.Row(c).Gap(6).Children(func() {
+				ui.TextInput(c, &a.fenceLangDraft)
+				if ui.Button(c, i18n.T("fence.langApply")).Clicked() {
+					a.chooseFenceLang(strings.TrimSpace(a.fenceLangDraft))
+				}
+			})
+		})
+	})
+}
+
+func (a *app) chooseFenceLang(lang string) {
+	if lang == "" {
+		return
+	}
+	if s := a.activeSurface(); s != nil {
+		snap := s.plain()
+		_, head := s.caret()
+		if out, ok := InsertFenceLanguage(snap, head, lang); ok {
+			s.replace(0, len(snap), out)
+		}
+	}
+	a.fenceLangOpen = false
+}

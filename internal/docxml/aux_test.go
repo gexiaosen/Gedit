@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/gexiaosen/gedit/internal/datatable"
 )
 
 func fixedClock(t time.Time) func() time.Time { return func() time.Time { return t } }
@@ -236,5 +238,120 @@ func TestAuxBlocksMarkdownExport(t *testing.T) {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown missing %q\n---\n%s", want, md)
 		}
+	}
+}
+
+// TestCountdownRemainingAdvances pins the clock and advances it: the remaining
+// text changes as time passes, the repaint cadence follows the remaining
+// bucket, and a finished countdown stops scheduling repaints.
+func TestCountdownRemainingAdvances(t *testing.T) {
+	base := time.Date(2026, 12, 15, 10, 0, 0, 0, time.Local)
+	SetNow(fixedClock(base))
+	defer SetNow(time.Now)
+
+	attrs := map[string]string{"timing": "date", "date": "2026-12-15", "time": "11:00"}
+	first, interval, ok := CountdownRemaining(attrs, base)
+	if !ok || first == "" {
+		t.Fatalf("first remaining ok=%v text=%q", ok, first)
+	}
+	if interval != time.Second {
+		t.Errorf("under an hour should repaint each second, got %v", interval)
+	}
+
+	later := base.Add(30 * time.Minute)
+	second, _, ok := CountdownRemaining(attrs, later)
+	if !ok || second == first {
+		t.Errorf("remaining should advance: %q -> %q", first, second)
+	}
+
+	past := map[string]string{"timing": "date", "date": "2026-12-15", "time": "09:00"}
+	text, interval, ok := CountdownRemaining(past, base)
+	if !ok || text != "已结束" || interval != 0 {
+		t.Errorf("past countdown: text=%q interval=%v ok=%v", text, interval, ok)
+	}
+
+	// More than a day refreshes hourly; more than an hour refreshes each minute.
+	dayAhead := map[string]string{"timing": "date", "date": "2026-12-18", "time": "11:00"}
+	if _, iv, _ := CountdownRemaining(dayAhead, base); iv != time.Hour {
+		t.Errorf("day bucket interval = %v, want hour", iv)
+	}
+	hourAhead := map[string]string{"timing": "date", "date": "2026-12-15", "time": "12:30"}
+	if _, iv, _ := CountdownRemaining(hourAhead, base); iv != time.Minute {
+		t.Errorf("hour bucket interval = %v, want minute", iv)
+	}
+}
+
+func TestCountdownColorRoundTrip(t *testing.T) {
+	cases := map[string]string{
+		"":                    "",
+		"red":                 "red",
+		"#FF8800":             "#ff8800",
+		"#abc":                "#aabbcc",
+		"javascript:alert(1)": "",
+	}
+	for in, want := range cases {
+		if got := CountdownColor(map[string]string{"color": in}); got != want {
+			t.Errorf("CountdownColor(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDataBlockEditing(t *testing.T) {
+	header := []string{"名称", "金额"}
+	rows := [][]string{{"A", "1"}, {"B", "2"}}
+
+	if err := EditDataCell(header, rows, 0, 1, "10"); err != nil {
+		t.Fatal(err)
+	}
+	if rows[0][1] != "10" {
+		t.Errorf("cell not edited: %v", rows)
+	}
+	if err := EditDataCell(header, rows, 9, 0, "x"); err == nil {
+		t.Error("out-of-range row must be rejected")
+	}
+	if err := EditDataCell(header, rows, 0, 9, "x"); err == nil {
+		t.Error("out-of-range column must be rejected")
+	}
+	if err := EditDataCell(header, rows, 0, 0, "line\nbreak"); err == nil {
+		t.Error("newline in a cell must be rejected")
+	}
+
+	rows = AppendDataRow(header, rows)
+	if len(rows) != 3 || len(rows[2]) != 2 {
+		t.Errorf("appended row wrong: %v", rows)
+	}
+	rest, err := RemoveDataRow(rows, 1)
+	if err != nil || len(rest) != 2 {
+		t.Errorf("remove row: %v rest=%v", err, rest)
+	}
+	if _, err := RemoveDataRow(rows, 9); err == nil {
+		t.Error("out-of-range remove must be rejected")
+	}
+
+	csv, err := EncodeInlineCSV(header, rest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h2, r2, err := datatable.ParseCSV(csv)
+	if err != nil || len(h2) != 2 || len(r2) != 2 {
+		t.Errorf("CSV roundtrip: h=%v r=%v err=%v", h2, r2, err)
+	}
+
+	src := "# 表\n\n```datatable\nsrc: 项目清单.csv\n名称,金额\nA,1\n```\n\n```datatable\nx,y\n1,2\n```\n"
+	patched, ok := PatchDataBlockFence(src, 1, "x,y\n3,4\n")
+	if !ok {
+		t.Fatal("second fence should be replaced")
+	}
+	if !strings.Contains(patched, "src: 项目清单.csv") || !strings.Contains(patched, "名称,金额") {
+		t.Error("source reference and rows on the other fence must be preserved")
+	}
+	if !strings.Contains(patched, "3,4") {
+		t.Error("replacement body missing")
+	}
+	if strings.Contains(patched, "1,2") {
+		t.Error("old second fence row should be gone")
+	}
+	if _, ok := PatchDataBlockFence(src, 4, "x"); ok {
+		t.Error("missing fence must report false")
 	}
 }

@@ -322,7 +322,11 @@ func (a *app) specialPropsButton(c *ui.Context) {
 		specialProps.wholeDay = docxml.ReminderWholeDay(meta.Attrs)
 		specialProps.notify = docxml.ReminderShouldNotify(meta.Attrs)
 		specialProps.action = meta.Attrs["action"]
-		specialProps.color = meta.Attrs["background-color"]
+		colorAttr := "background-color"
+		if meta.Kind == "countdown" {
+			colorAttr = "color"
+		}
+		specialProps.color = meta.Attrs[colorAttr]
 		specialProps.open = !specialProps.open
 	}
 	ui.Popover(c, btn, &specialProps.open, func() {
@@ -359,6 +363,15 @@ func (a *app) specialPropsButton(c *ui.Context) {
 				ui.TextInput(c, &specialProps.date)
 				ui.Text(c, i18n.T("rb.targetTime")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.clock)
+				ui.Text(c, i18n.T("rb.countdownColor")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.TextInput(c, &specialProps.color)
+				ui.Row(c).Gap(6).Children(func() {
+					for _, n := range docxml.ColorNames() {
+						if ui.Button(c, n).FontSize(10).Clicked() {
+							specialProps.color = n
+						}
+					}
+				})
 			case "time":
 				ui.Text(c, i18n.T("rb.deadlineStamp")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.expire)
@@ -381,7 +394,15 @@ func (a *app) specialPropsButton(c *ui.Context) {
 		specialProps.meta.SetAttr("time", strings.TrimSpace(specialProps.clock))
 		specialProps.meta.SetAttr("expire-time", strings.TrimSpace(specialProps.expire))
 		specialProps.meta.SetAttr("action", strings.TrimSpace(specialProps.action))
-		specialProps.meta.SetAttr("background-color", strings.TrimSpace(specialProps.color))
+		if specialProps.meta.Kind == "countdown" {
+			if v, ok := docxml.NormalizeColor(strings.TrimSpace(specialProps.color)); ok {
+				specialProps.meta.SetAttr("color", v)
+			} else if strings.TrimSpace(specialProps.color) != "" {
+				a.status = i18n.T("rb.badColor", map[string]any{"Color": specialProps.color})
+			}
+		} else {
+			specialProps.meta.SetAttr("background-color", strings.TrimSpace(specialProps.color))
+		}
 		if specialProps.meta.Kind == "time" {
 			specialProps.meta.SetAttr("is-whole-day", onOffLabel(specialProps.wholeDay))
 			specialProps.meta.SetAttr("should-notify", onOffLabel(specialProps.notify))
@@ -553,8 +574,49 @@ func (a *app) blockAttachment(name, url string, meta *docxml.BlockMeta, data []b
 		}
 		return at
 	}
+	if meta.Kind == "countdown" {
+		a.countdownChip(at, meta)
+		return at
+	}
 	sourceChip(at, fmt.Sprintf("%s · %s", name, sizeText(int64(len(data)))))
 	return at
+}
+
+// countdownChip draws the live B09 countdown attachment: the remaining time is
+// recomputed against the injected clock on every paint and the chip reschedules
+// itself through Painter.After on the adaptive cadence, so it ticks without a
+// busy per-frame poll. The block color rides the normalized color attribute.
+func (a *app) countdownChip(at *richtext.Attachment, meta *docxml.BlockMeta) {
+	font := ui.Font{Size: 12}
+	summary := "⏳ " + meta.Text
+	if rem, _, ok := docxml.CountdownRemaining(meta.Attrs, docxml.Now()); ok && rem != "" {
+		summary += " · " + rem
+	}
+	w, _ := ui.ShapeText(summary, font, 0).Size()
+	if w < 24 {
+		w = float32(utf8.RuneCountInString(summary)) * 7.5
+	}
+	at.Width, at.Height = w+28, 20
+	at.Draw = func(p *ui.Painter, r ui.Rect) {
+		rem, interval, ok := docxml.CountdownRemaining(meta.Attrs, docxml.Now())
+		text := "⏳ " + meta.Text
+		if ok && rem != "" {
+			text += " · " + rem
+		}
+		t := p.Theme()
+		fg := t.Accent
+		if color := docxml.CountdownColor(meta.Attrs); color != "" {
+			fg = docxml.ColorOf(color)
+		}
+		p.Fill(r, t.Accent.Alpha(0.12), r.H/2)
+		p.Fill(ui.Rect{X: r.X + 8, Y: r.Y + 6, W: 7, H: 8}, fg, 1.5)
+		l := ui.ShapeText(text, font, 0)
+		_, lh := l.Size()
+		p.TextLayout(l, r.X+20, r.Y+(r.H-lh)/2, fg)
+		if ok && interval > 0 {
+			p.After(interval)
+		}
+	}
 }
 
 // sourceChip turns a source attachment into a file chip with its name and

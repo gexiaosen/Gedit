@@ -263,7 +263,7 @@ func TestSpecialNewBlocksExportDegradation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"⏳", "📅", "2099-01-01", "去下一步"} {
+	for _, want := range []string{"```countdown", "📅", "2099-01-01", "去下一步"} {
 		if !strings.Contains(reading.Markdown, want) {
 			t.Errorf("reading view missing %q:\n%s", want, reading.Markdown)
 		}

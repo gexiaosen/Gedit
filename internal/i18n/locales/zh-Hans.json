@@ -840,5 +840,14 @@
   "win.unsupportedInMain": "此类型在主窗口中查看",
   "xmltable.merged": "已合并选中单元格",
   "xmltable.split": "已拆分单元格",
-  "zoom.hint": "缩放 {{.Zoom}}%"
+  "zoom.hint": "缩放 {{.Zoom}}%",
+  "rb.countdownColor": "倒计时颜色",
+  "dt.cellSave": "保存",
+  "dt.cellInvalid": "单元格无效：{{.Error}}",
+  "dt.rowAdd": "添加行",
+  "dt.rowRemove": "删除行",
+  "dt.rowInvalid": "行无效：{{.Error}}",
+  "dt.rowReadOnly": "只读数据源，不能添加行",
+  "fence.langTitle": "选择代码语言",
+  "fence.langApply": "插入"
 }

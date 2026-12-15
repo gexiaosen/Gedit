@@ -840,5 +840,14 @@
   "win.unsupportedInMain": "اعرض هذا النوع في النافذة الرئيسية",
   "xmltable.merged": "تم دمج الخلايا المحددة",
   "xmltable.split": "تم تقسيم الخلية",
-  "zoom.hint": "التكبير {{.Zoom}}%"
+  "zoom.hint": "التكبير {{.Zoom}}%",
+  "rb.countdownColor": "لون العد التنازلي",
+  "dt.cellSave": "حفظ",
+  "dt.cellInvalid": "خلية غير صالحة: {{.Error}}",
+  "dt.rowAdd": "إضافة صف",
+  "dt.rowRemove": "حذف صف",
+  "dt.rowInvalid": "صف غير صالح: {{.Error}}",
+  "dt.rowReadOnly": "مصدر للقراءة فقط: لا يمكن إضافة صف",
+  "fence.langTitle": "اختر لغة التعليمات",
+  "fence.langApply": "إدراج"
 }

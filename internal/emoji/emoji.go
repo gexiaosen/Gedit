@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // RecentCap bounds the recently used list, matching the font recent list.
@@ -229,6 +230,49 @@ func Insert(style string, e Entry) string {
 		return ":" + e.Name + ":"
 	}
 	return e.Char
+}
+
+// charIndex maps every known glyph to its entry, built once for RenderText.
+var charIndex = func() map[string]Entry {
+	out := make(map[string]Entry, len(Entries))
+	for _, e := range Entries {
+		out[e.Char] = e
+	}
+	return out
+}()
+
+// RenderText converts display text according to the active style without
+// touching the document bytes: native leaves glyphs untouched; text replaces
+// every known emoji glyph with its ":shortcode:" form. Unknown glyphs and
+// plain text are preserved byte for byte. The conversion happens at render
+// time, so switching the style changes already-open documents' display
+// immediately, and reverting to native restores the glyphs in place.
+func RenderText(style, src string) string {
+	if style != "text" || src == "" {
+		return src
+	}
+	var b strings.Builder
+	for i := 0; i < len(src); {
+		var hit string
+		for ch := range charIndex {
+			if strings.HasPrefix(src[i:], ch) {
+				hit = ch
+				break
+			}
+		}
+		if hit == "" {
+			_, size := utf8.DecodeRuneInString(src[i:])
+			if size == 0 {
+				break
+			}
+			b.WriteString(src[i : i+size])
+			i += size
+			continue
+		}
+		b.WriteString(":" + charIndex[hit].Name + ":")
+		i += len(hit)
+	}
+	return b.String()
 }
 
 // Store persists the recently used emoji list beside the preferences.

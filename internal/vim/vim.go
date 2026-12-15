@@ -89,6 +89,28 @@ type Machine struct {
 	// Normal-mode operators still take their keys.
 	imeComposing bool
 
+	// Macros: q{reg} records, q stops, @{reg} plays, @@ repeats the last
+	// register. Registers are a-z plus the unnamed `"` register.
+	macros       map[rune][]Key
+	recReg       rune
+	recording    bool
+	recKeys      []Key
+	lastMacroReg rune
+	pendingReg   bool
+	pendingAt    bool
+
+	// replay drains a macro or the dot-repeat recipe one key at a time.
+	replay []Key
+	// lastRecipe is the key sequence that formed the last Normal-mode edit;
+	// "." replays it.
+	lastRecipe []Key
+	recipe     []Key
+
+	// blockPending records an unfinished block-wise Insert (`I` / `A` in
+	// Visual-Block) so the app glue can mirror the inserted text onto the
+	// other lines of the block when Insert ends.
+	blockPending *BlockInsert
+
 	// Command is the app-level command the machine requests after Handle,
 	// one of "w", "q", "noh"; the app reads and clears it.
 	Command string
@@ -97,13 +119,28 @@ type Machine struct {
 	Msg string
 }
 
-// MacroSupported reports whether q/@ record and replay a macro. The machine
-// keeps the keys reserved and shows a status message instead; the app greys
-// the binding in the shortcut sheet and documents the limitation.
-const MacroSupported = false
+// BlockInsert records an unfinished Visual-Block Insert: the anchor/head
+// offsets of the block when I/A was pressed, and whether it inserts before
+// (I) or after (A) each block line's selected span.
+type BlockInsert struct {
+	Kind         byte
+	Anchor, Head int
+}
 
-// macroDisabledMsg is the status message shown when the user presses q or @.
-const macroDisabledMsg = "宏录制暂未支持（q/@ 已置灰）"
+// BlockPending reports the unfinished block Insert, if any.
+func (m *Machine) BlockPending() *BlockInsert { return m.blockPending }
+
+// EnterBlockVisual starts Visual-Block mode from the buffer caret; the app
+// glue and tests use it to open a block selection without a Ctrl-V event.
+func (m *Machine) EnterBlockVisual(b Buffer) {
+	m.anchor = caret(b)
+	m.visualKind = 2
+	m.Mode = Visual
+}
+
+// ClearBlockPending drops the remembered block Insert after the app glue has
+// mirrored its inserted text onto the other block lines.
+func (m *Machine) ClearBlockPending() { m.blockPending = nil }
 
 // SetIMEComposing records whether the active input method is composing
 // text. It lets Escape cancel the composition before it returns to Normal,
@@ -150,6 +187,11 @@ func (m *Machine) Reset() {
 	m.Command = ""
 	m.Msg = ""
 	m.match = -1
+	m.recording = false
+	m.pendingReg = false
+	m.replay = nil
+	m.recipe = nil
+	m.blockPending = nil
 }
 
 // Label is the status-bar mode label, as Vim shows it: "-- NORMAL --".
@@ -161,6 +203,9 @@ func (m *Machine) Label() string {
 		if m.visualKind == 1 {
 			return "-- VISUAL LINE --"
 		}
+		if m.visualKind == 2 {
+			return "-- VISUAL BLOCK --"
+		}
 		return "-- VISUAL --"
 	case CmdLine:
 		return "-- CMDLINE --"
@@ -171,8 +216,28 @@ func (m *Machine) Label() string {
 
 // Handle feeds one key to the machine. It reports whether the machine took
 // the key: false lets the underlying editor act on it, as typed text does in
-// Insert mode.
+// Insert mode. Recorded macro and dot-repeat keys are drained through dispatch
+// directly, so they are not appended to the recording buffer.
 func (m *Machine) Handle(k Key, b Buffer) (took bool) {
+	if m.recording {
+		defer func() {
+			// The stop key (q) and the register-selection key are not part of
+			// the recorded sequence: dispatch flips recording off / on before
+			// this deferred append runs.
+			if m.recording {
+				m.recKeys = append(m.recKeys, k)
+			}
+		}()
+	}
+	if len(m.replay) > 0 {
+		kk := m.replay[0]
+		m.replay = m.replay[1:]
+		return m.dispatch(kk, b)
+	}
+	return m.dispatch(k, b)
+}
+
+func (m *Machine) dispatch(k Key, b Buffer) (took bool) {
 	m.Command = ""
 	switch m.Mode {
 	case Insert:
@@ -185,6 +250,7 @@ func (m *Machine) Handle(k Key, b Buffer) (took bool) {
 			}
 			m.Mode = Normal
 			m.pending = ""
+			m.blockPending = nil
 			return true
 		}
 		return false
@@ -204,6 +270,7 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	switch k.Name {
 	case "Escape":
 		m.pending = ""
+		m.recipe = nil
 		return true
 	case "CtrlR":
 		b.Redo()
@@ -214,21 +281,53 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	case "CtrlU":
 		m.scrollHalf(b, -1)
 		return true
+	case "CtrlV":
+		m.anchor = caret(b)
+		m.visualKind = 2
+		m.Mode = Visual
+		return true
 	}
 	r := k.Rune
 
-	// Operator + motion or doubled operator.
+	// Pending macro register: q{reg} records, @{reg} plays, @@ repeats the
+	// last register.
+	if m.pendingReg {
+		wasAt := m.pendingAt
+		reg := r
+		m.pendingReg, m.pendingAt = false, false
+		switch {
+		case r == '@' && wasAt:
+			m.playMacro(m.lastMacroReg, b)
+		case (r >= 'a' && r <= 'z') || r == '"':
+			if wasAt {
+				m.lastMacroReg = reg
+				m.playMacro(reg, b)
+			} else {
+				if m.macros == nil {
+					m.macros = map[rune][]Key{}
+				}
+				m.recReg = reg
+				m.recording = true
+				m.recKeys = nil
+			}
+		default:
+			m.Msg = "无效的宏寄存器"
+		}
+		return true
+	}
+
 	if m.pending != "" {
 		return m.operatorSecond(r, b)
 	}
 
+	m.recipe = nil
 	switch r {
 	case 'd', 'y', 'c':
 		m.pending = string(r)
-		return true
+		m.recipe = []Key{k}
 	case 'g':
 		m.pending = "g"
-		return true
+		m.recipe = []Key{k}
 	case 'h':
 		m.move(b, caret(b)-1, false)
 	case 'l':
@@ -262,14 +361,19 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 		m.Mode = Insert
 	case 'o':
 		m.openLine(b, false)
+		m.snapshotRecipe()
 	case 'O':
 		m.openLine(b, true)
+		m.snapshotRecipe()
 	case 'x':
 		m.deleteChar(b)
+		m.snapshotRecipe()
 	case 'p':
 		m.put(b, false)
+		m.snapshotRecipe()
 	case 'P':
 		m.put(b, true)
+		m.snapshotRecipe()
 	case 'u':
 		b.Undo()
 	case 'v':
@@ -282,20 +386,34 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 		m.searchWord(b, false)
 	case '#':
 		m.searchWord(b, true)
-	case 'q', '@':
-		// Macros are reserved but not implemented: the key is consumed and
-		// the status line explains, instead of falling through to the editor.
-		m.Msg = macroDisabledMsg
+	case 'q':
+		if m.recording {
+			m.macros[m.recReg] = m.recKeys
+			m.recording = false
+			m.pendingReg = false
+			return true
+		}
+		m.pendingReg, m.pendingAt = true, false
+	case '@':
+		if m.pendingReg {
+			m.playMacro(m.lastMacroReg, b)
+			return true
+		}
+		m.pendingReg, m.pendingAt = true, true
+	case '.':
+		m.replayRecipe(b)
 	case 'J':
 		m.joinLines(b)
+		m.snapshotRecipe()
 	case '~':
 		m.toggleCase(b)
+		m.snapshotRecipe()
 	case '>':
 		m.pending = ">"
-		return true
+		m.recipe = []Key{k}
 	case '<':
 		m.pending = "<"
-		return true
+		m.recipe = []Key{k}
 	case '/', '?':
 		m.startSearch(r, b)
 	case ':':
@@ -307,11 +425,52 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	case 'N':
 		m.repeatSearch(b, true)
 	default:
-		// An unmapped Normal key is left for the editor but the pending
-		// operator, if any, is cancelled so a stray key cannot stick.
 		m.pending = ""
 	}
 	return true
+}
+
+// snapshotRecipe copies the keys that formed the just-completed edit into the
+// dot-repeat recipe; an empty recipe stays empty so "." reports "no change".
+func (m *Machine) snapshotRecipe() {
+	if len(m.recipe) > 0 {
+		m.lastRecipe = append([]Key(nil), m.recipe...)
+	}
+	m.recipe = nil
+}
+
+// playMacro replays the recorded key sequence for register reg through
+// dispatch, so a recorded edit repeats as the same machine commands.
+func (m *Machine) playMacro(reg rune, b Buffer) {
+	if reg == 0 {
+		m.Msg = "宏为空"
+		return
+	}
+	keys := m.macros[reg]
+	if len(keys) == 0 {
+		m.Msg = "宏为空"
+		return
+	}
+	m.replay = append(m.replay, keys...)
+	m.drainReplay(b)
+}
+
+// replayRecipe repeats the last Normal-mode edit through the replay queue.
+func (m *Machine) replayRecipe(b Buffer) {
+	if len(m.lastRecipe) == 0 {
+		m.Msg = "无可重复修改"
+		return
+	}
+	m.replay = append(m.replay, m.lastRecipe...)
+	m.drainReplay(b)
+}
+
+func (m *Machine) drainReplay(b Buffer) {
+	for len(m.replay) > 0 {
+		kk := m.replay[0]
+		m.replay = m.replay[1:]
+		m.dispatch(kk, b)
+	}
 }
 
 // operatorSecond finishes a pending operator, digraph or doubled operator.
@@ -320,6 +479,8 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 func (m *Machine) operatorSecond(r rune, b Buffer) bool {
 	pending := m.pending
 	m.pending = ""
+	m.recipe = append(m.recipe, Key{Rune: r})
+	edited := false
 	switch pending {
 	case "g":
 		switch r {
@@ -332,21 +493,26 @@ func (m *Machine) operatorSecond(r rune, b Buffer) bool {
 	case ">":
 		if r == '>' {
 			m.indentLine(b, +1)
+			edited = true
 		}
-		return true
 	case "<":
 		if r == '<' {
 			m.indentLine(b, -1)
+			edited = true
 		}
-		return true
 	case "d", "y", "c":
 		if r == 'i' || r == 'a' {
 			m.pending = pending + string(r)
 			return true
 		}
 		m.motionOperator(pending, r, b)
+		edited = pending != "y"
 	case "di", "da", "ci", "ca":
 		m.objectOperator(pending, r, b)
+		edited = pending[0] != 'y'
+	}
+	if edited {
+		m.snapshotRecipe()
 	}
 	return true
 }
@@ -497,15 +663,42 @@ func (m *Machine) visual(k Key, b Buffer) bool {
 		m.Mode = Normal
 		return true
 	case 'y':
-		m.yankRange(b, m.anchor, head, m.visualKind == 1)
+		if m.visualKind == 2 {
+			m.yankBlock(b, m.anchor, head)
+		} else {
+			m.yankRange(b, m.anchor, head, m.visualKind == 1)
+		}
 		m.saveLastVisual(head)
 		m.Mode = Normal
 		return true
 	case 'd', 'x':
-		m.deleteRange(b, m.anchor, head, m.visualKind == 1)
+		if m.visualKind == 2 {
+			m.deleteBlock(b, m.anchor, head)
+		} else {
+			m.deleteRange(b, m.anchor, head, m.visualKind == 1)
+		}
 		m.saveLastVisual(head)
 		m.Mode = Normal
 		return true
+	case 'c':
+		if m.visualKind == 2 {
+			m.deleteBlock(b, m.anchor, head)
+			m.blockPending = &BlockInsert{Kind: 'c', Anchor: m.anchor, Head: head}
+			m.Mode = Insert
+			return true
+		}
+	case 'I':
+		if m.visualKind == 2 {
+			m.blockPending = &BlockInsert{Kind: 'I', Anchor: m.anchor, Head: head}
+			m.Mode = Insert
+			return true
+		}
+	case 'A':
+		if m.visualKind == 2 {
+			m.blockPending = &BlockInsert{Kind: 'A', Anchor: m.anchor, Head: head}
+			m.Mode = Insert
+			return true
+		}
 	}
 	head = clamp(head, 0, len([]rune(t)))
 	if m.visualKind == 1 {
@@ -740,6 +933,88 @@ func (m *Machine) deleteChar(b Buffer) {
 	}
 	m.setYank(slice(t, head, head+1), false)
 	b.Replace(head, head+1, "")
+}
+
+// blockSpan is one rectangle selection segment on a single line, rune offsets.
+type blockSpan struct{ start, end int }
+
+// blockSpans resolves the rectangle between anchor and head into per-line
+// spans. Columns are measured from each line's start; a short line is clamped
+// to its own end so the span never crosses a newline.
+func (m *Machine) blockSpans(b Buffer, anchor, head int) []blockSpan {
+	t := text(b)
+	r := []rune(t)
+	anchorLine := lineStart(t, anchor)
+	headLine := lineStart(t, head)
+	aCol := anchor - anchorLine
+	hCol := head - headLine
+	top, bottom := anchorLine, headLine
+	if top > bottom {
+		top, bottom = bottom, top
+	}
+	lo, hi := aCol, hCol
+	if lo > hi {
+		lo, hi = hi, lo
+	}
+	var out []blockSpan
+	for off := top; off <= bottom && off < len(r); {
+		ls := lineStart(t, off)
+		le := lineEnd(t, off)
+		end := ls + hi
+		if end > le {
+			end = le
+		}
+		start := ls + lo
+		if start > end {
+			start = end
+		}
+		if start < end {
+			out = append(out, blockSpan{start, end})
+		}
+		nl := strings.IndexByte(string(r[off:]), '\n')
+		if nl < 0 {
+			break
+		}
+		off += nl + 1
+	}
+	return out
+}
+
+// yankBlock copies the rectangle's per-line segments into the yank register,
+// joined by newlines, without changing the buffer.
+func (m *Machine) yankBlock(b Buffer, anchor, head int) {
+	spans := m.blockSpans(b, anchor, head)
+	t := text(b)
+	var yb strings.Builder
+	for i, s := range spans {
+		if i > 0 {
+			yb.WriteByte('\n')
+		}
+		yb.WriteString(slice(t, s.start, s.end))
+	}
+	m.setYank(yb.String(), false)
+}
+
+// deleteBlock removes the rectangle's per-line segments from bottom up so
+// earlier offsets stay valid, and yanks them the same way yankBlock does.
+func (m *Machine) deleteBlock(b Buffer, anchor, head int) {
+	spans := m.blockSpans(b, anchor, head)
+	if len(spans) == 0 {
+		return
+	}
+	t := text(b)
+	var yb strings.Builder
+	for i, s := range spans {
+		if i > 0 {
+			yb.WriteByte('\n')
+		}
+		yb.WriteString(slice(t, s.start, s.end))
+	}
+	m.setYank(yb.String(), false)
+	for i := len(spans) - 1; i >= 0; i-- {
+		b.Replace(spans[i].start, spans[i].end, "")
+	}
+	b.SetCaret(spans[0].start, spans[0].start)
 }
 
 // indentUnit is the spaces one >> / << moves. It matches the source editor's

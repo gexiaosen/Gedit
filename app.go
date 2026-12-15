@@ -408,6 +408,12 @@ type app struct {
 	emojiCategory    string
 	emojiStyleChoice int
 
+	// B16 fence-language picker transient state; fenceSeq counts datatable /
+	// fence hooks in render order so inline edits can target their own fence.
+	fenceSeq       int
+	fenceLangOpen  bool
+	fenceLangDraft string
+
 	// Split pane, secondary top-level windows and the quick-note overlay are
 	// wired in windows.go. The split pane and every secondary window keep
 	// their own tabs and active document through paneState; the library lock
@@ -783,6 +789,11 @@ func (a *app) open(f library.File) {
 	a.commentDeleteID = ""
 	a.commentErr = ""
 	a.commentThreads = nil
+
+	a.fenceSeq = 0
+	a.fenceLangOpen = false
+	a.fenceLangDraft = ""
+	fenceEdit = fenceEditState{}
 
 	a.dt = nil
 	a.dtSortCol, a.dtSortDesc = -1, false
@@ -1195,10 +1206,24 @@ func (a *app) srcInput(st *editor.State) func(ui.InputEvent) bool {
 				return true
 			}
 			if ev.Text == "`" && autoFenceCode(st) {
+				a.fenceLangOpen = true
+				a.fenceLangDraft = ""
 				return true
 			}
 			if ev.Text == " " && autoFormatSpace(st) {
 				return true
+			}
+		}
+		if ev.Kind == ui.InputKeyDown && ev.Mods&ui.Cmd != 0 {
+			switch ev.Key {
+			case ui.KeyB:
+				if wrapSelection(st, wrapMarkers["bold"]) {
+					return true
+				}
+			case ui.KeyI:
+				if wrapSelection(st, wrapMarkers["italic"]) {
+					return true
+				}
 			}
 		}
 		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyV && ev.Mods&ui.Cmd != 0 && a.pasteSourceHTML(st) {
@@ -1980,6 +2005,7 @@ func (a *app) view(c *ui.Context) {
 	a.paletteOverlay(c)
 	a.spellOverlay(c)
 	a.emojiOverlay(c)
+	a.fenceLangOverlay(c)
 	a.zoomHintOverlay(c)
 	if a.quickNoteOpen {
 		a.quickNoteOverlay(c)

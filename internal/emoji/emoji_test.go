@@ -1,6 +1,7 @@
 package emoji
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -78,5 +79,22 @@ func BenchmarkSearch(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		Search("face", nil, 60)
+	}
+}
+
+func TestRenderTextStyle(t *testing.T) {
+	e := Entries[0]
+	if got := RenderText("native", e.Char+" x"); got != e.Char+" x" {
+		t.Errorf("native style must keep glyphs: %q", got)
+	}
+	got := RenderText("text", e.Char+" plain "+Entries[1].Char)
+	if !strings.Contains(got, ":"+e.Name+":") {
+		t.Errorf("text style must render shortcode: %q", got)
+	}
+	if strings.Contains(got, e.Char) {
+		t.Errorf("text style must not keep the glyph: %q", got)
+	}
+	if got := RenderText("text", "plain 文字"); got != "plain 文字" {
+		t.Errorf("unknown text must be preserved: %q", got)
 	}
 }

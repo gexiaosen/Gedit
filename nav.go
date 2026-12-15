@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/emoji"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/recent"
@@ -65,6 +66,9 @@ func (a *app) markdownColumn(c *ui.Context, text string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
+	// A05: the text emoji style renders known glyphs as :shortcode: at render
+	// time; the document bytes themselves are never rewritten.
+	text = emoji.RenderText(a.prefs.EmojiStyle, text)
 	markdown.View(c, text, &a.md)
 }
 

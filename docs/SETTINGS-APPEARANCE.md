@@ -133,16 +133,19 @@
   `<库>/.gedit/emoji.json`），点击插入到当前光标处；
 - 风格：
   - `native`：插入平台 Emoji 字形；
-  - `text`：插入短码（如 `:grinning:`），由内置文本样式呈现；
+  - `text`：插入短码（如 `:grinning:`）；阅读视图在渲染期把已知字形转换为
+    `:shortcode:` 文本，文档字节不改，切换风格后已有文档的显示随之变化（`emoji.RenderText`
+    纯函数，渲染期转换）；
 - 内置数据集为常用子集，按 `smileys / people / animals / food / activities /
   travel / objects / symbols / hearts` 分类；搜索在名称、关键词、分类上匹配。
 
 ### 能力边界
 
 MyGo 桌面层不提供切换 Emoji 字形渲染引擎的接口，因此 `text` 风格不是“换一套
-Emoji 字体”，而是退化为短码文本；系统是否以彩色字形渲染 `native` 仍取决于
-平台字体。搜索性能预算：内置数据集单次搜索平均 < 20ms（见
-`internal/emoji` 基准与预算断言）。
+Emoji 字体”，而是在渲染期退化为短码文本；系统是否以彩色字形渲染 `native` 仍取决于
+平台字体。渲染期转换只覆盖阅读视图的 Markdown 渲染；源码 / 结构化编辑器内的既有字形
+不做逐 run 回退（richtext 无逐 run 渲染回调），代码围栏内的 emoji 也不单独豁免。
+搜索性能预算：内置数据集单次搜索平均 < 20ms（见 `internal/emoji` 基准与预算断言）。
 
 ## 6. 已知限制
 

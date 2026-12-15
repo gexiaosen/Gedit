@@ -1,6 +1,9 @@
 package vim
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func feed(b *memBuf, m *Machine, keys ...rune) {
 	for _, r := range keys {
@@ -262,26 +265,6 @@ func TestStarSearchCurrentWord(t *testing.T) {
 	}
 }
 
-func TestMacroKeysDisabledWithMessage(t *testing.T) {
-	b := &memBuf{text: "abc"}
-	m := &Machine{}
-	m.Reset()
-	if MacroSupported {
-		t.Fatal("macros are intentionally not implemented in this build")
-	}
-	for _, r := range []rune{'q', '@'} {
-		if !m.Handle(key(r), b) {
-			t.Fatalf("%q should be consumed while disabled", r)
-		}
-		if m.Msg == "" {
-			t.Fatalf("%q should explain the disabled status", r)
-		}
-	}
-	if b.text != "abc" {
-		t.Fatal("disabled macro keys must not edit the buffer")
-	}
-}
-
 func TestIMECompositionEscapeAndOperators(t *testing.T) {
 	b := &memBuf{text: "ab\ncd"}
 	m := &Machine{}
@@ -305,5 +288,119 @@ func TestIMECompositionEscapeAndOperators(t *testing.T) {
 	m.Handle(key('j'), b)
 	if b.anchor == caretBefore {
 		t.Fatal("Normal motion keys must work while an IME composition is active")
+	}
+}
+
+// TestMacroRecordReplay records an x-delete into register a, replays it with
+// @a, then repeats the register with @@: the buffer loses one character per
+// replay and the macro never records its own playback.
+func TestMacroRecordReplay(t *testing.T) {
+	b := &memBuf{text: "abcdef"}
+	m := &Machine{}
+	m.Reset()
+
+	m.Handle(key('q'), b)
+	m.Handle(key('a'), b)
+	m.Handle(key('x'), b)
+	m.Handle(key('q'), b)
+	if b.text != "bcdef" {
+		t.Fatalf("recorded delete should apply once: %q", b.text)
+	}
+
+	m.Handle(key('l'), b)
+	m.Handle(key('l'), b)
+	m.Handle(key('@'), b)
+	m.Handle(key('a'), b)
+	if b.text != "bcef" {
+		t.Fatalf("@a should replay the recorded delete: %q", b.text)
+	}
+
+	m.Handle(key('@'), b)
+	m.Handle(key('@'), b)
+	if b.text != "bcf" {
+		t.Fatalf("@@ should repeat the last macro register: %q", b.text)
+	}
+}
+
+// TestBlockVisualDelete selects a rectangle with Ctrl-V, moves down and right,
+// then deletes: only the selected column segment on each line is removed.
+func TestBlockVisualDelete(t *testing.T) {
+	b := &memBuf{text: "aaaa bbbb\ncccc dddd\neeee ffff"}
+	m := &Machine{}
+	m.Reset()
+
+	m.Handle(named("CtrlV"), b)
+	m.Handle(key('j'), b)
+	m.Handle(key('j'), b)
+	m.Handle(key('l'), b)
+	m.Handle(key('d'), b)
+
+	want := "aaa bbbb\nccc dddd\neee ffff"
+	if b.text != want {
+		t.Errorf("block delete = %q, want %q", b.text, want)
+	}
+	if m.Mode != Normal {
+		t.Errorf("after block delete mode = %d, want Normal", m.Mode)
+	}
+}
+
+// TestBlockPendingInsert records the unfinished block Insert spec: I and A
+// remember the anchor/head and leave the machine in Insert mode; c deletes
+// the block first and remembers the change.
+func TestBlockPendingInsert(t *testing.T) {
+	for _, spec := range []struct {
+		key  rune
+		want byte
+	}{
+		{'I', 'I'},
+		{'A', 'A'},
+	} {
+		b := &memBuf{text: "aaaa\ncccc"}
+		m := &Machine{}
+		m.Reset()
+		m.Handle(named("CtrlV"), b)
+		m.Handle(key('j'), b)
+		m.Handle(key(spec.key), b)
+		if m.Mode != Insert {
+			t.Errorf("%c: should enter Insert", spec.key)
+		}
+		pending := m.BlockPending()
+		if pending == nil || pending.Kind != spec.want {
+			t.Errorf("%c: pending = %+v", spec.key, pending)
+		}
+	}
+
+	b := &memBuf{text: "aaaa\ncccc"}
+	m := &Machine{}
+	m.Reset()
+	m.Handle(named("CtrlV"), b)
+	m.Handle(key('j'), b)
+	m.Handle(key('l'), b)
+	m.Handle(key('c'), b)
+	if m.Mode != Insert || m.BlockPending() == nil {
+		t.Error("block c should delete the block and enter Insert with a pending change")
+	}
+	if b.text == "aaaa\ncccc" {
+		t.Error("block c should delete the selected segments")
+	}
+}
+
+// TestDotRepeat replays the last Normal-mode edit: two dw commands remove the
+// first two words, and the undo history records both deletions.
+func TestDotRepeat(t *testing.T) {
+	b := &memBuf{text: "foo bar baz"}
+	m := &Machine{}
+	m.Reset()
+
+	m.Handle(key('d'), b)
+	m.Handle(key('w'), b)
+	first := b.text
+	m.Handle(key('.'), b)
+
+	if b.text == first || !strings.Contains(b.text, "baz") {
+		t.Errorf("dot repeat should repeat the word delete: first=%q now=%q", first, b.text)
+	}
+	if len(b.undo) < 2 {
+		t.Errorf("expected two recorded deletions, undo=%d", len(b.undo))
 	}
 }

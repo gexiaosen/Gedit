@@ -840,5 +840,14 @@
   "win.unsupportedInMain": "View this type in the main window",
   "xmltable.merged": "Selected cells merged",
   "xmltable.split": "Cell split",
-  "zoom.hint": "Zoom {{.Zoom}}%"
+  "zoom.hint": "Zoom {{.Zoom}}%",
+  "rb.countdownColor": "Countdown color",
+  "dt.cellSave": "Save",
+  "dt.cellInvalid": "Cell invalid: {{.Error}}",
+  "dt.rowAdd": "Add row",
+  "dt.rowRemove": "Delete row",
+  "dt.rowInvalid": "Row invalid: {{.Error}}",
+  "dt.rowReadOnly": "Read-only source: cannot add a row",
+  "fence.langTitle": "Code language",
+  "fence.langApply": "Insert"
 }
