@@ -484,7 +484,10 @@ func (a *app) vimTakeKey(key ui.Key, mods ui.Modifiers) bool {
 	}
 	k, ok := vimKey(key, mods)
 	if !ok {
-		return false
+		// Outside Insert mode the editor must not receive printable keys at
+		// all: a pending 'd' that fell through used to be typed into the
+		// line, so the second 'd' deleted the wrong one.
+		return m.Mode != vim.Insert
 	}
 	took := m.Handle(k, vimBuffer{s})
 	if a.prefs.VimClipboard && m.YankDirty() {

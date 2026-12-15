@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,12 +14,13 @@ import (
 // editor must be undone by ⌘Z through the document's own undo history. The
 // Markdown and the DocxXML structured editor share the same route.
 func TestRichEditorUndoRevertsLastInput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "note.md")
 	cases := []struct {
 		name string
 		app  *app
 	}{
-		{"markdown", &app{kind: library.Markdown, editing: true, rt: richtext.NewDocument(richtext.NewText("正文"))}},
-		{"docx", &app{kind: library.DocxXML, xmlEditing: true, xmlStructured: true, xmlRich: richtext.NewDocument(richtext.NewText("正文"))}},
+		{"markdown", &app{kind: library.Markdown, editing: true, openPath: path, rt: richtext.NewDocument(richtext.NewText("正文"))}},
+		{"docx", &app{kind: library.DocxXML, xmlEditing: true, xmlStructured: true, openPath: path, xmlRich: richtext.NewDocument(richtext.NewText("正文"))}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -43,6 +45,11 @@ func TestRichEditorUndoRevertsLastInput(t *testing.T) {
 			}
 			if doc.CanUndo() {
 				t.Error("撤销一步后不应再有撤销历史")
+			}
+			// A16 巡检 S1：撤销只改内存里的 buffer，必须置脏并排队保存，
+			// 否则关窗重开会把被撤销的内容又读回来。
+			if !tc.app.dirty {
+				t.Error("撤销后页面应为脏，等待自动保存")
 			}
 		})
 	}

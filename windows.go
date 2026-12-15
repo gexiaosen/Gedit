@@ -347,6 +347,12 @@ func (a *app) closeTopWindow(w *topWindow) {
 // out of the shared lock guard.
 func (a *app) closePrimaryWindow() {
 	a.lockGuard.close()
+	// Without a tray icon nothing can bring a window back, so a process that
+	// stayed alive would be invisible and unclosable. Quit with the last
+	// window; with a tray the app keeps running for the quick note.
+	if a.tray == nil && len(a.windows) == 0 {
+		mygo.App.Quit()
+	}
 }
 
 // focusPrimary brings the primary window forward from the tray menu.

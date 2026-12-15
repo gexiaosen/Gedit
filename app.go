@@ -731,7 +731,7 @@ func (a *app) open(f library.File) {
 		a.md = markdown.Options{
 			Theme:     a.markdownTheme(),
 			WrapCode:  false,
-			LoadImage: markdown.FileImages(a.root),
+			LoadImage: safeImages(a.root),
 			OnLink:    a.openDocLinkURL,
 			Code:      a.queryCodeHook(),
 		}
@@ -814,7 +814,7 @@ func (a *app) buildMarkdown(path string) {
 	a.md = markdown.Options{
 		Theme:      a.markdownTheme(),
 		WrapCode:   false,
-		LoadImage:  markdown.FileImages(filepath.Dir(path)),
+		LoadImage:  safeImages(filepath.Dir(path)),
 		Extensions: 0,
 		Code:       a.queryCodeHook(),
 	}
@@ -834,6 +834,31 @@ func (a *app) outputMarkdown() string {
 		front += "\n"
 	}
 	return front + body
+}
+
+// safeImages wraps the framework's file image loader. A picture that decodes
+// to a typed nil (a damaged file, an SVG the parser gave up on) looks
+// non-nil to the markdown renderer, which then reads its size and panics;
+// turning it into an ordinary failure lets the renderer draw its placeholder
+// instead of taking the window down with it.
+func safeImages(dir string) func(url string) (ui.ImageSource, error) {
+	load := markdown.FileImages(dir)
+	return func(url string) (ui.ImageSource, error) {
+		src, err := load(url)
+		if err != nil {
+			return nil, err
+		}
+		if b, ok := src.(*ui.Bitmap); ok && b == nil {
+			return nil, os.ErrInvalid
+		}
+		if v, ok := src.(*ui.SVG); ok && v == nil {
+			return nil, os.ErrInvalid
+		}
+		if src == nil {
+			return nil, os.ErrNotExist
+		}
+		return src, nil
+	}
 }
 
 // codeFenceLanguages records the language of each fenced block in a
@@ -1566,6 +1591,9 @@ func (a *app) view(c *ui.Context) {
 func (a *app) requestUndo() bool {
 	if d := a.activeRichDoc(); d != nil {
 		d.Undo()
+		// Undo rewrites the buffer only: without this the revert never
+		// reaches disk, and closing the window puts the undone text back.
+		a.markDirty()
 		return true
 	}
 	if a.canUndoFileOp() {
