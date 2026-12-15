@@ -13,9 +13,12 @@ import (
 	"github.com/egoist/mygo/ui/richtext"
 )
 
-// Appearance choice indexes shared by the prefs values and the Segmented
-// controls in the appearance panel.
-var themeChoices = []string{"light", "dark", "system"}
+// Appearance choice indexes shared by the prefs values and the controls in
+// the appearance panel. builtinThemes is the fixed palette the swatches
+// offer; "system" resolves against the desktop appearance at runtime.
+var themeChoices = []string{"light", "dark", "paper", "midnight", "system"}
+var builtinThemes = []string{themeLight, themeDark, themePaper, themeMidnight}
+var builtinThemeLabels = []string{"浅色", "深色", "纸感", "夜色"}
 var pageWidthChoices = []int{prefs.PageWidthUnlimited, 620, 720, 820}
 
 func themeIndex(theme string) int {
@@ -27,6 +30,16 @@ func themeIndex(theme string) int {
 	return 0
 }
 
+// builtinOrDefault returns a normalized built-in theme key; a system or
+// unknown preference keeps the last picked built-in, else light.
+func builtinOrDefault(theme string) string {
+	switch theme {
+	case themeLight, themeDark, themePaper, themeMidnight:
+		return theme
+	}
+	return themeLight
+}
+
 func pageWidthIndex(pageWidth int) int {
 	for i, v := range pageWidthChoices {
 		if v == pageWidth {
@@ -36,14 +49,11 @@ func pageWidthIndex(pageWidth int) int {
 	return 0
 }
 
-// resolveTheme builds the window theme for the current preferences: the
-// quiet light theme, its dark sibling, or whatever the desktop reports when
-// the preference is "system".
+// resolveTheme builds the window theme for the current preferences: one of
+// the four built-ins, or whatever the desktop reports when the preference
+// is "system".
 func (a *app) resolveTheme() *ui.Theme {
-	if a.prefs.Theme == "dark" || a.prefs.Theme == "system" && systemIsDark() {
-		return darkTheme()
-	}
-	return quietTheme()
+	return themeForID(a.prefs.Theme)
 }
 
 // systemIsDark reports the desktop appearance through mygo's Theme module.
@@ -63,10 +73,29 @@ func systemIsDark() (dark bool) {
 // theme or typography preferences changed, so the new values apply at once.
 func (a *app) refreshDerived() {
 	a.theme = a.resolveTheme()
+	a.theme.Font = resolveFamily(a.prefs.UIFont)
 	a.rtTheme = a.richtextTheme()
 	if a.md.Theme != nil {
 		a.md.Theme = a.markdownTheme()
 	}
+	a.styleSourceEditors()
+}
+
+// styleSourceEditors reapplies the monospaced font and code token theme to
+// the Markdown and DocxXML source editors after the preferences change.
+func (a *app) styleSourceEditors() {
+	a.styleSourceEditor(a.mdEditor)
+	a.styleSourceEditor(a.xmlEditor)
+}
+
+// styleSourceEditor applies the monospaced family and the active code
+// palette to one source editor; a nil editor or theme is left untouched.
+func (a *app) styleSourceEditor(st *editor.State) {
+	if st == nil || a.theme == nil {
+		return
+	}
+	st.Font.Family = resolveFamily(a.prefs.MonoFont)
+	st.Theme = codeTheme(a.theme, themeKey(a.prefs.Theme), a.prefs.HighlightFollowTheme)
 }
 
 // syncAppearance runs each frame: it applies a changed theme or system
@@ -76,10 +105,12 @@ func (a *app) syncAppearance() {
 	t := a.resolveTheme()
 	if a.appearanceDirty || a.theme == nil || t.Dark != a.theme.Dark {
 		a.theme = t
+		a.theme.Font = resolveFamily(a.prefs.UIFont)
 		a.rtTheme = a.richtextTheme()
 		if a.md.Theme != nil {
 			a.md.Theme = a.markdownTheme()
 		}
+		a.styleSourceEditors()
 		a.appearanceDirty = false
 	}
 	a.updateFocusPara()
@@ -102,9 +133,54 @@ func (a *app) commitAppearance() {
 func (a *app) appearancePanel(c *ui.Context) {
 	ui.Column(c).Width(272).Padding(14).Gap(12).Children(func() {
 		ui.Text(c, "主题").FontSize(12).Bold()
-		theme := ui.Segmented(c, &a.themeChoice, "浅色", "深色", "跟随系统").FillEqually()
-		if theme.Changed() {
-			a.prefs.Theme = themeChoices[a.themeChoice]
+		ui.Row(c).Gap(8).Children(func() {
+			for i, key := range builtinThemes {
+				tw := themeForID(key)
+				swatch := ui.Button(c, builtinThemeLabels[i]).
+					Background(tw.Surface).TextColor(tw.Text).Padding(8, 6)
+				if a.prefs.Theme == key {
+					swatch = swatch.Border(1.5, tw.Accent)
+				}
+				if swatch.Clicked() {
+					a.prefs.Theme = key
+					a.lastBuiltinTheme = key
+					a.commitAppearance()
+				}
+			}
+		})
+		systemOn := a.prefs.Theme == themeSystem
+		if system := ui.Switch(c, &systemOn).Label("跟随系统"); system.Changed() {
+			if systemOn {
+				a.prefs.Theme = themeSystem
+			} else {
+				a.prefs.Theme = a.lastBuiltinTheme
+			}
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "界面字体").FontSize(12).Bold()
+		uiFont := fontDisplay(a.prefs.UIFont)
+		if ui.Combobox(c, &uiFont, fontOptions(prefs.CommonFontsProportional)).Label("界面字体").Changed() {
+			a.prefs.UIFont = fontFromDisplay(uiFont)
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "正文字体").FontSize(12).Bold()
+		bodyFont := fontDisplay(a.prefs.BodyFont)
+		if ui.Combobox(c, &bodyFont, fontOptions(prefs.CommonFontsProportional)).Label("正文字体").Changed() {
+			a.prefs.BodyFont = fontFromDisplay(bodyFont)
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "等宽字体").FontSize(12).Bold()
+		monoFont := fontDisplay(a.prefs.MonoFont)
+		if ui.Combobox(c, &monoFont, fontOptions(prefs.CommonFontsMono)).Label("等宽字体").Changed() {
+			a.prefs.MonoFont = fontFromDisplay(monoFont)
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "代码高亮").FontSize(12).Bold()
+		if highlight := ui.Switch(c, &a.prefs.HighlightFollowTheme).Label("代码高亮跟随主题"); highlight.Changed() {
 			a.commitAppearance()
 		}
 
@@ -160,17 +236,34 @@ func (a *app) richtextTheme() *richtext.Theme {
 
 func buildMarkdownTheme(t *ui.Theme, s prefs.Settings) *markdown.Theme {
 	th := markdown.DefaultTheme(t)
+	key := themeKey(s.Theme)
 	th.FontSize = float32(s.FontSize)
 	th.LineHeight = float32(s.LineHeight)
 	th.CodeSize = 0.9
 	th.BlockSpacing = 0.9
-	if t.Dark {
+	th.Font = resolveFamily(s.BodyFont)
+	th.CodeFont = resolveFamily(s.MonoFont)
+	th.CodeColors = codeTheme(t, key, s.HighlightFollowTheme)
+	switch key {
+	case themePaper:
+		th.TableBorder = ui.Hex("#ddd2c4")
+		th.TableHeader = ui.Hex("#f4eee5")
+		th.TableStripe = ui.Transparent
+		th.CodeBlockBackground = ui.Hex("#f3ece1")
+		th.CodeBlockBorder = ui.Hex("#e3d8c8")
+	case themeMidnight:
+		th.TableBorder = ui.Hex("#2a3441")
+		th.TableHeader = ui.Hex("#212a34")
+		th.TableStripe = ui.Transparent
+		th.CodeBlockBackground = ui.Hex("#151b22")
+		th.CodeBlockBorder = ui.Hex("#2a3441")
+	case themeDark:
 		th.TableBorder = t.Border
 		th.TableHeader = t.SurfaceHover
 		th.TableStripe = ui.Transparent
 		th.CodeBlockBackground = ui.Hex("#262626")
 		th.CodeBlockBorder = t.Border
-	} else {
+	default:
 		th.TableBorder = ui.Hex("#e5e5e5")
 		th.TableHeader = ui.Hex("#f7f7f7")
 		th.TableStripe = ui.Transparent
@@ -196,6 +289,15 @@ func buildRichtextTheme(t *ui.Theme, s prefs.Settings) *richtext.Theme {
 	th.CodeBlockPadding = [2]float32{0.85, 0.55}
 	th.ParagraphSpacing = 0.55
 	th.Indent = 1.55
+	th.CodeFont = resolveFamily(s.MonoFont)
+	switch themeKey(s.Theme) {
+	case themePaper:
+		th.CodeBackground = ui.Hex("#f0e9de")
+		th.CodeBlockBackground = ui.Hex("#f3ece1")
+	case themeMidnight:
+		th.CodeBackground = t.Text.Alpha(0.08)
+		th.CodeBlockBackground = ui.Hex("#151b22")
+	}
 	if t.Dark {
 		th.CodeBackground = t.Text.Alpha(0.08)
 		th.CodeBlockBackground = t.Text.Alpha(0.06)
@@ -219,7 +321,11 @@ func buildRichtextTheme(t *ui.Theme, s prefs.Settings) *richtext.Theme {
 // editorFont applies the preferred body size and leading to a rich text
 // editor.
 func (a *app) editorFont() ui.Font {
-	return ui.Font{Size: float32(a.prefs.FontSize), LineHeight: float32(a.prefs.LineHeight)}
+	return ui.Font{
+		Family:     resolveFamily(a.prefs.BodyFont),
+		Size:       float32(a.prefs.FontSize),
+		LineHeight: float32(a.prefs.LineHeight),
+	}
 }
 
 // contentMax returns the body's maximum width: the preferred page width when
