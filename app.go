@@ -32,6 +32,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/prefs"
 	"github.com/gexiaosen/gedit/internal/recent"
+	"github.com/gexiaosen/gedit/internal/richmeta"
 	"github.com/gexiaosen/gedit/internal/safety"
 	"github.com/gexiaosen/gedit/internal/session"
 	"github.com/gexiaosen/gedit/internal/spell"
@@ -92,6 +93,10 @@ type app struct {
 	rtTheme       *richtext.Theme
 	frontmatter   string
 	codeLangs     []string
+	mdTableMetas  []richmeta.Table
+	mdCodeMetas   []richmeta.Code
+	mdImageMetas  []richmeta.Image
+	remoteOnce    map[string]bool
 	outlineOpen   bool
 	outlineWidth  float32
 	backlinks     []backlink
@@ -162,6 +167,7 @@ type app struct {
 	xmlTitleXML   string
 	xmlPropsXML   string
 	xmlPreLangs   []string
+	xmlPreMetas   []docxml.PreMeta
 	xmlExtras     []docxml.Extra
 	xmlRaw        []docxml.RawBlock
 	focusRich     bool
@@ -682,8 +688,24 @@ func (a *app) open(f library.File) {
 	a.xmlTitleXML = ""
 	a.xmlPropsXML = ""
 	a.xmlPreLangs = nil
+	a.xmlPreMetas = nil
 	a.xmlExtras = nil
 	a.xmlRaw = nil
+	a.mdTableMetas = nil
+	a.mdCodeMetas = nil
+	a.mdImageMetas = nil
+	a.remoteOnce = nil
+	mdTableProps.open = false
+	imgProps.open = false
+	imgProps.at = nil
+	imgProps.meta = nil
+	calloutProps.open = false
+	calloutProps.meta = nil
+	codeProps.open = false
+	codeProps.blockIdx = 0
+	specialProps.open = false
+	specialProps.meta = nil
+	specialProps.at = nil
 	a.dirty = false
 	a.saveErr = ""
 	a.savedAt = time.Time{}
@@ -873,8 +895,10 @@ func (a *app) buildMarkdown(path string) {
 	body, front := splitFrontmatter(a.content)
 	a.frontmatter = front
 	a.codeLangs = codeFenceLanguages(body)
+	a.mdTableMetas, a.mdCodeMetas, a.mdImageMetas = scanMarkdownMetas(body)
 	a.rt = richtext.NewDocument(richtext.ParseMarkdown(body))
 	a.rt.SetSelection(0, 0)
+	a.attachMarkdownImageMetas(a.rt, a.mdImageMetas)
 	a.loadRichImages(a.rt, path)
 	a.md = markdown.Options{
 		Theme:      a.markdownTheme(),
@@ -888,6 +912,8 @@ func (a *app) buildMarkdown(path string) {
 
 func (a *app) outputMarkdown() string {
 	body := restoreFenceLanguages(a.markdownBody(), a.codeLangs)
+	images := imageMetasFromDoc(a.rt)
+	body = injectMarkdownMetas(body, a.mdTableMetas, a.mdCodeMetas, images)
 	if !strings.HasSuffix(body, "\n") {
 		body += "\n"
 	}
@@ -998,6 +1024,7 @@ func (a *app) buildRichXML(src string) bool {
 	a.xmlTitleXML = rich.TitleXML
 	a.xmlPropsXML = rich.PropertiesXML
 	a.xmlPreLangs = rich.PreLangs
+	a.xmlPreMetas = rich.PreMetas
 	a.xmlExtras = rich.Extras
 	a.xmlRaw = rich.Raw
 	return true
@@ -1005,7 +1032,7 @@ func (a *app) buildRichXML(src string) bool {
 
 func (a *app) xmlCurrentText() (string, error) {
 	if a.xmlEditing && a.xmlStructured && a.xmlRich != nil {
-		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, a.xmlRaw, a.xmlExtras)
+		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, a.xmlPreMetas, a.xmlRaw, a.xmlExtras)
 		if err != nil {
 			return "", err
 		}
@@ -2785,11 +2812,10 @@ func (a *app) markdownEditor(c *ui.Context) {
 				if m.Item(i18n.T("table.convertToDataTable")).Chosen() {
 					a.convertTableToDataTable()
 				}
-				if m.Item(i18n.T("table.colWidth")).Chosen() {
-					a.tableColWidthUnsupported()
-				}
 			})
 		})
+		a.mdTablePropsButton(c)
+		a.imagePropsButton(c)
 		a.findBar(c)
 		if a.frontmatter != "" {
 			ui.Row(c).WidthPercent(100).Padding(18, 52, 0, 52).Children(func() {

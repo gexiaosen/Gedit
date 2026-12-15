@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
 // TableModel is the structured view of one <table> element: its occupancy
@@ -282,6 +284,75 @@ func (m *TableModel) CellAt(row, col int) (*TableCell, bool) {
 		Attrs: m.copyAttrs(el), Order: append([]string(nil), el.AttrOrder...),
 	}
 	return &cell, true
+}
+
+// Caption returns the table title kept in the table's caption attribute, ""
+// when the source had none.
+func (m *TableModel) Caption() string { return strings.TrimSpace(m.node.Attrs["caption"]) }
+
+// SetCaption records the table title; an empty caption removes the attribute
+// so an unset title never reappears on write-back.
+func (m *TableModel) SetCaption(caption string) error {
+	setAttrEl(m.node, "caption", strings.TrimSpace(caption))
+	m.modified = true
+	return nil
+}
+
+// HeaderRow reports whether the first row is a header row (th cells).
+func (m *TableModel) HeaderRow() bool {
+	if len(m.trs) == 0 {
+		return false
+	}
+	for _, el := range m.trs[0].Children {
+		if el.Name == "th" {
+			return true
+		}
+	}
+	return false
+}
+
+// SetHeaderRow marks the first row as header (th) or body (td) cells.
+func (m *TableModel) SetHeaderRow(on bool) error {
+	if len(m.trs) == 0 {
+		return errors.New("docxml: 表格没有行")
+	}
+	want := "td"
+	if on {
+		want = "th"
+	}
+	for _, el := range m.trs[0].Children {
+		if el.Name != "td" && el.Name != "th" {
+			continue
+		}
+		el.Name = want
+	}
+	m.modified = true
+	return nil
+}
+
+// SetCellBackground records one cell's background color; an empty color
+// removes the attribute.
+func (m *TableModel) SetCellBackground(row, col int, color string) error {
+	return m.setCellAttr(row, col, "background-color", strings.TrimSpace(color))
+}
+
+// SetCellVAlign records one cell's vertical alignment (top/middle/bottom).
+func (m *TableModel) SetCellVAlign(row, col int, vAlign string) error {
+	v := richmeta.NormalizeVAlign(vAlign)
+	if v == "" {
+		return errors.New("docxml: 垂直对齐只能是 top / middle / bottom")
+	}
+	return m.setCellAttr(row, col, "valign", v)
+}
+
+func (m *TableModel) setCellAttr(row, col int, key, value string) error {
+	el, ok := m.slotEl(row, col)
+	if !ok {
+		return errors.New("docxml: 单元格超出表格")
+	}
+	setAttrEl(el, key, value)
+	m.modified = true
+	return nil
 }
 
 // MergeCells merges the rectangle (r1,c1)-(r2,c2) into its top-left cell.

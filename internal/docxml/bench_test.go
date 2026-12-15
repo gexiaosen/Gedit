@@ -17,7 +17,7 @@ func BenchmarkRichRoundTrip(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
-		if _, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras); err != nil {
+		if _, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.PreMetas, rich.Raw, rich.Extras); err != nil {
 			b.Fatal(err)
 		}
 	}

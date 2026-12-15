@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
 // loadRichImages gives the attachments parsed from Markdown an Image, so
@@ -26,7 +29,7 @@ func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
 	text := doc.Text()
 	for _, r := range text.Runs(0, text.Len()) {
 		at := r.Attributes.Attachment
-		if at == nil || at.Image != nil || at.URL == "" {
+		if at == nil || at.URL == "" {
 			continue
 		}
 		if meta := docxml.AttachmentMeta(at); meta != nil && meta.Kind == "source" {
@@ -60,6 +63,23 @@ func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
 				changed = true
 				continue
 			}
+		}
+		meta := docxml.AttachmentMeta(at)
+		if richmeta.IsRemoteURL(at.URL) {
+			if a.remoteBlocked(at, meta) {
+				at.Image = nil
+				at.Width, at.Height = 0, 0
+				a.remotePlaceholder(at)
+				changed = true
+				continue
+			}
+			if at.Image == nil && a.loadRemoteImage(at, at.URL) {
+				changed = true
+			}
+			continue
+		}
+		if at.Image != nil {
+			continue
 		}
 		path, ok := a.localImagePath(docPath, at.URL)
 		if !ok {
@@ -279,6 +299,110 @@ func fitImage(img ui.ImageSource) (float32, float32) {
 		scale = 320 / h
 	}
 	return w * scale, h * scale
+}
+
+// remoteBlocked reports whether a remote attachment must stay a placeholder:
+// an explicit per-block override wins, then the session once-load flag, then
+// the global RemoteImages preference.
+func (a *app) remoteBlocked(at *richtext.Attachment, meta *docxml.BlockMeta) bool {
+	if a.remoteOnce != nil && a.remoteOnce[at.URL] {
+		return false
+	}
+	if meta != nil {
+		switch meta.Attrs["remote"] {
+		case "true":
+			return false
+		case "false":
+			return true
+		}
+	}
+	return !a.prefs.RemoteImages
+}
+
+// remotePlaceholder turns a blocked remote attachment into a chip that says
+// loading is disabled; the image popover's "load once" action releases it.
+func (a *app) remotePlaceholder(at *richtext.Attachment) {
+	label := i18n.T("rb.remoteClosed") + " · " + i18n.T("rb.remoteLoadOnce")
+	sourceChip(at, label)
+	at.Name = label
+}
+
+// loadRemoteImage fetches and decodes a remote image once, caching it by URL.
+// It reports whether the attachment now carries a decoded image.
+func (a *app) loadRemoteImage(at *richtext.Attachment, url string) bool {
+	if img, ok := a.imageCache[url]; ok {
+		at.Image = img
+		at.Width, at.Height = fitImage(img)
+		return true
+	}
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(url)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return false
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return false
+	}
+	img, err := ui.DecodeImage(data)
+	if err != nil {
+		return false
+	}
+	if a.imageCache == nil {
+		a.imageCache = map[string]ui.ImageSource{}
+	}
+	a.imageCache[url] = img
+	at.Image = img
+	at.Width, at.Height = fitImage(img)
+	return true
+}
+
+func (a *app) attachmentByURL(doc *richtext.Document, url string) *richtext.Attachment {
+	if doc == nil {
+		return nil
+	}
+	for _, r := range doc.Text().Runs(0, doc.Text().Len()) {
+		if at := r.Attributes.Attachment; at != nil && at.URL == url {
+			return at
+		}
+	}
+	return nil
+}
+
+// remoteLinkClicked releases one blocked remote image for this session and
+// fetches it; the block property popover can still pin "always load".
+func (a *app) remoteLinkClicked(url string) {
+	doc := a.activeRichDoc()
+	at := a.attachmentByURL(doc, url)
+	if at == nil {
+		return
+	}
+	if a.remoteOnce == nil {
+		a.remoteOnce = map[string]bool{}
+	}
+	a.remoteOnce[url] = true
+	if !a.loadRemoteImage(at, url) {
+		a.status = i18n.T("rb.remoteLoadFailed")
+		return
+	}
+	if doc != nil {
+		doc.SetText(doc.Text())
+		doc.SetSelection(0, 0)
+	}
+}
+
+// reloadRichImages re-runs attachment image resolution after a preference or
+// once-load change, without rebuilding the document.
+func (a *app) reloadRichImages() {
+	doc := a.activeRichDoc()
+	if doc == nil {
+		return
+	}
+	a.loadRichImages(doc, a.openPath)
 }
 
 func writeBytesFile(path string, data []byte) error {

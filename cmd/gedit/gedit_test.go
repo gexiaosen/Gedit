@@ -124,6 +124,64 @@ func TestCatXML(t *testing.T) {
 	}
 }
 
+func TestCatPlainStripsMetadata(t *testing.T) {
+	root := t.TempDir()
+	src := "<!-- gedit:table {\"caption\":\"清单\"} -->\n<!-- 保留注释 -->\n| A |\n| --- |\n"
+	writeDoc(t, root, "meta.md", src)
+
+	code, out, err := runCLI(t, root, "cat", "meta.md")
+	if code != 0 {
+		t.Fatalf("cat 退出码 = %d, stderr: %s", code, err)
+	}
+	if !strings.Contains(out, "gedit:table") || !strings.Contains(out, "保留注释") {
+		t.Errorf("默认应保留 Gedit 元数据与其它 HTML 注释: %q", out)
+	}
+
+	code, out, err = runCLI(t, root, "cat", "--plain", "meta.md")
+	if code != 0 {
+		t.Fatalf("cat --plain 退出码 = %d, stderr: %s", code, err)
+	}
+	if strings.Contains(out, "gedit:table") {
+		t.Errorf("--plain 应剥掉 Gedit 元数据注释: %q", out)
+	}
+	if !strings.Contains(out, "保留注释") {
+		t.Errorf("--plain 必须保留其它 HTML 注释: %q", out)
+	}
+}
+
+func TestCatTableMetadataKeepsGFM(t *testing.T) {
+	root := t.TempDir()
+	src := "<!-- gedit:table {\"caption\":\"清单\",\"header\":false,\"cols\":[\"120\",\"160\"]} -->\n" +
+		"| A | B |\n| --- | --- |\n| 1 | 2 |\n"
+	writeDoc(t, root, "table.md", src)
+
+	code, out, err := runCLI(t, root, "cat", "table.md")
+	if code != 0 {
+		t.Fatalf("cat 退出码 = %d, stderr: %s", code, err)
+	}
+	for _, want := range []string{
+		"gedit:table", `"header":false`, `"cols":["120","160"]`,
+		"| A | B |", "| --- | --- |", "| 1 | 2 |",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("默认 cat 缺少 %q:\n%s", want, out)
+		}
+	}
+
+	code, out, err = runCLI(t, root, "cat", "--plain", "table.md")
+	if code != 0 {
+		t.Fatalf("cat --plain 退出码 = %d, stderr: %s", code, err)
+	}
+	if strings.Contains(out, "gedit:table") {
+		t.Errorf("--plain 不应保留表格元数据: %q", out)
+	}
+	for _, row := range []string{"| A | B |", "| --- | --- |", "| 1 | 2 |"} {
+		if !strings.Contains(out, row) {
+			t.Errorf("--plain 必须保留合法 GFM 表格行 %q:\n%s", row, out)
+		}
+	}
+}
+
 func TestCatUnknownAndUnsupported(t *testing.T) {
 	root := seededLibrary(t)
 

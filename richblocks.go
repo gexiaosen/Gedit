@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/i18n"
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
 // This file holds the DocxXML rich-block toolbar: Callout insertion, image
@@ -21,6 +23,7 @@ import (
 
 type calloutPreset struct {
 	label  string
+	typ    string
 	emoji  string
 	bg     string
 	border string
@@ -28,18 +31,47 @@ type calloutPreset struct {
 }
 
 var calloutPresets = []calloutPreset{
-	{"提示", "💡", "light-orange", "orange", "orange"},
-	{"注意", "⚠️", "light-yellow", "yellow", "yellow"},
-	{"警告", "❗", "light-red", "red", "red"},
-	{i18n.T("dp.infoButton"), "ℹ️", "light-blue", "blue", "blue"},
+	{"提示", "tip", "💡", "light-orange", "orange", "orange"},
+	{"笔记", "note", "📝", "light-blue", "blue", "blue"},
+	{"信息", "info", "ℹ️", "light-blue", "blue", "blue"},
+	{"警告", "warning", "⚠️", "light-yellow", "yellow", "yellow"},
+	{"危险", "danger", "❗", "light-red", "red", "red"},
+	{"引用", "quote", "❝", "light-gray", "gray", "gray"},
 }
 
 // imgProps keeps the image-property popover's draft until it closes; only one
 // properties panel is open at a time.
 var imgProps = struct {
-	open    bool
-	caption string
-	meta    *docxml.BlockMeta
+	open                       bool
+	caption                    string
+	at                         *richtext.Attachment
+	meta                       *docxml.BlockMeta
+	cropL, cropT, cropR, cropB string
+	remoteSet                  bool
+	remoteOff                  bool
+}{}
+
+// calloutProps keeps the callout-property popover draft. The edited block is
+// the Extra whose paragraph range contains the caret.
+var calloutProps = struct {
+	open      bool
+	meta      *docxml.Extra
+	title     string
+	color     string
+	typ       string
+	collapsed bool
+}{}
+
+// codeProps keeps the code-block property popover draft. blockIdx is the
+// zero-based index of the caret code block in document order, aligned 1:1
+// with app.xmlPreMetas.
+var codeProps = struct {
+	open     bool
+	blockIdx int
+	caption  string
+	label    string
+	wrap     int // -1 off, 0 unset, 1 on
+	lines    int
 }{}
 
 // specialProps keeps the countdown / button / reminder block popover's draft.
@@ -66,6 +98,8 @@ func (a *app) richBlockBar(c *ui.Context) {
 	a.applyAttachmentLayouts()
 	ui.Row(c).WidthPercent(100).Padding(0, 52, 6, 52).Gap(6).Children(func() {
 		a.calloutButton(c)
+		a.calloutPropsButton(c)
+		a.codePropsButton(c)
 		a.imagePropsButton(c)
 		a.specialPropsButton(c)
 		a.attachButton(c)
@@ -97,6 +131,7 @@ func (a *app) insertCallout(p calloutPreset) {
 	paras = append(paras, richtext.Paragraph{Runs: []richtext.Run{{Text: "提示"}}})
 	a.xmlRich.SetText(richtext.TextOf(paras...))
 	attrs := map[string]string{
+		"type":             p.typ,
 		"emoji":            p.emoji,
 		"background-color": p.bg,
 		"border-color":     p.border,
@@ -107,7 +142,7 @@ func (a *app) insertCallout(p calloutPreset) {
 		After: count,
 		Body:  1,
 		Attrs: attrs,
-		Order: []string{"emoji", "background-color", "border-color", "text-color"},
+		Order: []string{"type", "emoji", "background-color", "border-color", "text-color"},
 	})
 	a.markXMLDirty()
 	a.status = i18n.T("rb.calloutInserted")
@@ -123,7 +158,17 @@ func (a *app) imagePropsButton(c *ui.Context) {
 	if btn.Clicked() {
 		if !disabled {
 			imgProps.meta = meta
+			imgProps.at = at
 			imgProps.caption = meta.Attrs["caption"]
+			imgProps.cropL, imgProps.cropT, imgProps.cropR, imgProps.cropB = cropPercentFields(meta.Attrs["crop"])
+			switch meta.Attrs["remote"] {
+			case "true":
+				imgProps.remoteSet, imgProps.remoteOff = true, false
+			case "false":
+				imgProps.remoteSet, imgProps.remoteOff = true, true
+			default:
+				imgProps.remoteSet, imgProps.remoteOff = false, false
+			}
 			imgProps.open = !imgProps.open
 		}
 	}
@@ -144,7 +189,7 @@ func (a *app) imagePropsButton(c *ui.Context) {
 			})
 			ui.Row(c).Gap(6).Children(func() {
 				for _, al := range []struct{ label, value string }{
-					{"左", "left"}, {"中", "center"}, {"右", "right"},
+					{"左", "left"}, {"中", "center"}, {"右", "right"}, {i18n.T("rb.imageFull"), "full"},
 				} {
 					if ui.Button(c, al.label).FontSize(11).Clicked() {
 						imgProps.meta.SetAttr("align", al.value)
@@ -152,11 +197,96 @@ func (a *app) imagePropsButton(c *ui.Context) {
 					}
 				}
 			})
+			ui.Text(c, i18n.T("rb.imageCrop")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.Row(c).Gap(6).Children(func() {
+				ui.TextInput(c, &imgProps.cropL)
+				ui.TextInput(c, &imgProps.cropT)
+				ui.TextInput(c, &imgProps.cropR)
+				ui.TextInput(c, &imgProps.cropB)
+			})
+			ui.Text(c, i18n.T("rb.remoteImages")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.Row(c).Gap(6).Children(func() {
+				if ui.Button(c, "默认").FontSize(11).Clicked() {
+					imgProps.remoteSet = false
+				}
+				if ui.Button(c, i18n.T("rb.remoteLoad")).FontSize(11).Clicked() {
+					imgProps.remoteSet, imgProps.remoteOff = true, false
+				}
+				if ui.Button(c, i18n.T("rb.remoteOff")).FontSize(11).Clicked() {
+					imgProps.remoteSet, imgProps.remoteOff = true, true
+				}
+			})
+			if imgProps.at != nil && richmeta.IsRemoteURL(imgProps.at.URL) {
+				if ui.Button(c, i18n.T("rb.remoteLoadOnce")).FontSize(11).Clicked() {
+					if a.remoteOnce == nil {
+						a.remoteOnce = map[string]bool{}
+					}
+					a.remoteOnce[imgProps.at.URL] = true
+					if a.loadRemoteImage(imgProps.at, imgProps.at.URL) {
+						a.reloadRichImages()
+					} else {
+						a.status = i18n.T("rb.remoteLoadFailed")
+					}
+				}
+			}
 		})
 	})
-	if imgProps.meta != nil {
+	if imgProps.open && imgProps.meta != nil {
 		imgProps.meta.SetAttr("caption", strings.TrimSpace(imgProps.caption))
+		imgProps.meta.SetAttr("crop", cropAttrFromFields(imgProps.cropL, imgProps.cropT, imgProps.cropR, imgProps.cropB))
+		if !imgProps.remoteSet {
+			imgProps.meta.SetAttr("remote", "")
+		} else if imgProps.remoteOff {
+			imgProps.meta.SetAttr("remote", "false")
+		} else {
+			imgProps.meta.SetAttr("remote", "true")
+		}
+		a.markDirty()
 	}
+}
+
+// cropPercentFields splits a fraction crop box into percent draft fields; an
+// empty or invalid crop leaves all four fields empty.
+func cropPercentFields(attr string) (l, t, r, b string) {
+	parts := strings.Split(attr, ",")
+	if len(parts) != 4 {
+		return "", "", "", ""
+	}
+	out := make([]string, 4)
+	for i, p := range parts {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil || v < 0 || v > 1 {
+			return "", "", "", ""
+		}
+		out[i] = strconv.Itoa(int(v*100 + 0.5))
+	}
+	return out[0], out[1], out[2], out[3]
+}
+
+// cropAttrFromFields turns percent draft fields back into the fraction crop
+// attribute; an all-zero or empty crop removes the attribute instead of
+// writing an all-zero box.
+func cropAttrFromFields(l, t, r, b string) string {
+	pct := []string{l, t, r, b}
+	vals := make([]float64, 4)
+	for i, p := range pct {
+		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
+		if err != nil {
+			v = 0
+		}
+		if v < 0 {
+			v = 0
+		}
+		if v > 100 {
+			v = 100
+		}
+		vals[i] = v / 100
+	}
+	crop := richmeta.NormalizeCrop(vals)
+	if crop == nil {
+		return ""
+	}
+	return fmt.Sprintf("%g,%g,%g,%g", crop[0], crop[1], crop[2], crop[3])
 }
 
 // specialPropsButton edits the label and recognized attributes of a
@@ -444,9 +574,221 @@ func (a *app) applyRichColor(name string, background, clear bool) {
 	a.markXMLDirty()
 }
 
+// caretParaIndex returns the paragraph index holding the caret, -1 when the
+// structured document is not open.
+func (a *app) caretParaIndex() int {
+	if a.xmlRich == nil {
+		return -1
+	}
+	text := a.xmlRich.Text()
+	_, caret := a.xmlRich.Selection()
+	var paras []richtext.Paragraph
+	for _, p := range text.Paragraphs() {
+		paras = append(paras, p)
+	}
+	off := 0
+	for i, p := range paras {
+		n := len([]rune(runsText(p.Runs)))
+		if caret >= off && caret <= off+n {
+			return i
+		}
+		off += n + 1
+	}
+	return len(paras) - 1
+}
+
+// extrasAtPara returns the structured extra whose paragraph range contains
+// paragraph idx, or nil when the caret sits in plain body text.
+func (a *app) extrasAtPara(idx int) *docxml.Extra {
+	for i := range a.xmlExtras {
+		ex := &a.xmlExtras[i]
+		if ex.After <= idx && idx < ex.After+ex.Body {
+			return ex
+		}
+	}
+	return nil
+}
+
+// calloutPropsButton edits the type, title, folded state and color of the
+// callout block the caret sits in. The attributes ride the Extra record and
+// are written back to the DocxXML block byte for byte.
+func (a *app) calloutPropsButton(c *ui.Context) {
+	disabled := true
+	var ex *docxml.Extra
+	if a.xmlRich != nil {
+		if e := a.extrasAtPara(a.caretParaIndex()); e != nil && e.Kind == "callout" {
+			ex, disabled = e, false
+		}
+	}
+	btn := ui.Button(c, i18n.T("rb.blockProps")).Label(i18n.T("rb.calloutType")).Tooltip(i18n.T("rb.calloutColor")).FontSize(12).Disabled(disabled)
+	if btn.Clicked() && !disabled {
+		calloutProps.meta = ex
+		calloutProps.title = ex.Attrs["title"]
+		calloutProps.color = ex.Attrs["color"]
+		calloutProps.typ = ex.Attrs["type"]
+		calloutProps.collapsed = ex.Attrs["collapsed"] == "true"
+		calloutProps.open = !calloutProps.open
+	}
+	ui.Popover(c, btn, &calloutProps.open, func() {
+		ui.Column(c).Padding(12).Gap(8).Children(func() {
+			ui.Text(c, i18n.T("rb.calloutTitle")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.TextInput(c, &calloutProps.title)
+			ui.Row(c).Gap(6).Children(func() {
+				for _, p := range calloutPresets {
+					if ui.Button(c, p.label).FontSize(11).Clicked() {
+						calloutProps.typ = p.typ
+					}
+				}
+			})
+			if ui.Button(c, i18n.T("rb.calloutCollapsed")).FontSize(11).Clicked() {
+				calloutProps.collapsed = !calloutProps.collapsed
+			}
+			ui.Text(c, i18n.T("rb.calloutColor")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.TextInput(c, &calloutProps.color)
+		})
+	})
+	if calloutProps.meta != nil {
+		m := calloutProps.meta
+		m.SetAttr("title", strings.TrimSpace(calloutProps.title))
+		m.SetAttr("type", richmeta.NormalizeCalloutType(calloutProps.typ))
+		m.SetAttr("color", strings.TrimSpace(calloutProps.color))
+		collapsed := "false"
+		if calloutProps.collapsed {
+			collapsed = "true"
+		}
+		m.SetAttr("collapsed", collapsed)
+		a.markXMLDirty()
+	}
+}
+
+// caretCodeBlockIndex returns the zero-based index of the caret code block
+// among the document's code blocks, aligned 1:1 with app.xmlPreMetas.
+func (a *app) caretCodeBlockIndex() (int, bool) {
+	if a.xmlRich == nil {
+		return -1, false
+	}
+	text := a.xmlRich.Text()
+	_, caret := a.xmlRich.Selection()
+	var paras []richtext.Paragraph
+	for _, p := range text.Paragraphs() {
+		paras = append(paras, p)
+	}
+	codeIdx := -1
+	off := 0
+	found := false
+	for _, p := range paras {
+		n := len([]rune(runsText(p.Runs)))
+		if p.Style.CodeBlock {
+			codeIdx++
+		}
+		if caret >= off && caret <= off+n {
+			found = p.Style.CodeBlock
+			break
+		}
+		off += n + 1
+	}
+	return codeIdx, found
+}
+
+func triStatePtr(v int) *bool {
+	switch v {
+	case 1:
+		b := true
+		return &b
+	case -1:
+		b := false
+		return &b
+	}
+	return nil
+}
+
+func triStateFromPtr(p *bool) int {
+	if p == nil {
+		return 0
+	}
+	if *p {
+		return 1
+	}
+	return -1
+}
+
+func triStateNext(v int) int {
+	switch v {
+	case 0:
+		return 1
+	case 1:
+		return -1
+	}
+	return 0
+}
+
+func triStateLabel(v int) string {
+	switch v {
+	case 1:
+		return i18n.T("rb.stateOn")
+	case -1:
+		return i18n.T("rb.stateOff")
+	}
+	return i18n.T("rb.stateDefault")
+}
+
+// codePropsButton edits the caret code block's caption, reference name, wrap
+// and line-number gutter. The metadata rides app.xmlPreMetas, aligned with the
+// code blocks in document order, and is written back to the <pre> element.
+func (a *app) codePropsButton(c *ui.Context) {
+	disabled := true
+	idx := -1
+	if a.xmlRich != nil {
+		if i, ok := a.caretCodeBlockIndex(); ok {
+			idx, disabled = i, false
+		}
+	}
+	btn := ui.Button(c, i18n.T("rb.codeProps")).Label(i18n.T("rb.codeProps")).Tooltip(i18n.T("rb.codePropsTooltip")).FontSize(12).Disabled(disabled)
+	if btn.Clicked() && !disabled {
+		codeProps.blockIdx = idx
+		var m docxml.PreMeta
+		if idx >= 0 && idx < len(a.xmlPreMetas) {
+			m = a.xmlPreMetas[idx]
+		}
+		codeProps.caption = m.Caption
+		codeProps.label = m.Label
+		codeProps.wrap = triStateFromPtr(m.Wrap)
+		codeProps.lines = triStateFromPtr(m.LineNumbers)
+		codeProps.open = !codeProps.open
+	}
+	ui.Popover(c, btn, &codeProps.open, func() {
+		ui.Column(c).Padding(12).Gap(8).Children(func() {
+			ui.Text(c, i18n.T("rb.codeCaption")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.TextInput(c, &codeProps.caption)
+			ui.Text(c, i18n.T("rb.codeLabel")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.TextInput(c, &codeProps.label)
+			ui.Row(c).Gap(6).Children(func() {
+				if ui.Button(c, i18n.T("rb.codeWrap")+": "+triStateLabel(codeProps.wrap)).FontSize(11).Clicked() {
+					codeProps.wrap = triStateNext(codeProps.wrap)
+				}
+				if ui.Button(c, i18n.T("rb.codeLines")+": "+triStateLabel(codeProps.lines)).FontSize(11).Clicked() {
+					codeProps.lines = triStateNext(codeProps.lines)
+				}
+			})
+		})
+	})
+	if codeProps.blockIdx >= 0 {
+		for len(a.xmlPreMetas) <= codeProps.blockIdx {
+			a.xmlPreMetas = append(a.xmlPreMetas, docxml.PreMeta{})
+		}
+		m := a.xmlPreMetas[codeProps.blockIdx]
+		m.Caption = strings.TrimSpace(codeProps.caption)
+		m.Label = strings.TrimSpace(codeProps.label)
+		m.Wrap = triStatePtr(codeProps.wrap)
+		m.LineNumbers = triStatePtr(codeProps.lines)
+		a.xmlPreMetas[codeProps.blockIdx] = m
+		a.markXMLDirty()
+	}
+}
+
 // caretAttachment returns the attachment at or before the caret, if any.
 func (a *app) caretAttachment() *richtext.Attachment {
-	doc := a.xmlRich
+	doc := a.activeRichDoc()
 	if doc == nil {
 		return nil
 	}

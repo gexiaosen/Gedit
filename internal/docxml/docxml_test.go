@@ -38,7 +38,7 @@ func TestToMarkdownCommonBlocks(t *testing.T) {
 		"```go", "func main()",
 		"---",
 		"> 提示",
-		"![图](.assets/a.png)",
+		"![图](.assets/a.png \"图\")",
 		"| A | B |", "| 1 | 2 |",
 		"画板未实现",
 	} {

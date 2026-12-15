@@ -31,7 +31,7 @@ func TestAllBlocksByteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras)
+	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.PreMetas, rich.Raw, rich.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestAllBlocksByteRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.Raw, rich2.Extras)
+	out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.PreMetas, rich2.Raw, rich2.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestFuzzRandomBlocksIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("round %d: ToRichPage(%q): %v", round, src, err)
 		}
-		out1, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras)
+		out1, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.PreMetas, rich.Raw, rich.Extras)
 		if err != nil {
 			t.Fatalf("round %d: write back: %v\n%s", round, err, src)
 		}
@@ -107,7 +107,7 @@ func TestFuzzRandomBlocksIdempotent(t *testing.T) {
 		if err != nil {
 			t.Fatalf("round %d: second read back: %v\n%s", round, err, out1)
 		}
-		out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.Raw, rich2.Extras)
+		out2, err := FromRichTextRaw(rich2.Text, rich2.TitleXML, rich2.PropertiesXML, rich2.PreLangs, rich2.PreMetas, rich2.Raw, rich2.Extras)
 		if err != nil {
 			t.Fatalf("round %d: second write back: %v\n%s", round, err, out1)
 		}

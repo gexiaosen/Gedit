@@ -66,6 +66,7 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		AutoPair:              DefaultAutoPair,
 		CodeWrapIndent:        DefaultCodeIndent,
 		BodyZoom:              DefaultZoom,
+		RemoteImages:          true,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)
@@ -100,6 +101,7 @@ func TestSaveNormalizesOutOfRange(t *testing.T) {
 	// a missing JSON key keeps the default true, an explicit false persists.
 	want.HighlightFollowTheme = false
 	want.ChildPages = false
+	want.RemoteImages = false
 	if got != want {
 		t.Errorf("normalized: got %+v, want %+v", got, want)
 	}

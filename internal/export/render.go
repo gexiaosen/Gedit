@@ -1,24 +1,57 @@
 package export
 
 import (
+	"encoding/json"
 	"html"
 	"strings"
+
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
-// writeBlocks renders the block-level Markdown in lines into b.
+// writeBlocks renders the block-level Markdown in lines into b. Gedit's own
+// block-metadata comments are consumed here instead of leaking into a
+// paragraph; an unrecognized HTML comment is skipped as well.
 func writeBlocks(b *strings.Builder, lines []string) {
 	i := 0
+	var pendingTable *richmeta.Table
+	var pendingCode *richmeta.Code
+	var pendingImage *richmeta.Image
 	for i < len(lines) {
 		trim := strings.TrimSpace(lines[i])
 		if trim == "" {
 			i++
 			continue
 		}
+		if strings.HasPrefix(trim, "<!--") {
+			if k, p, ok := richmeta.Parse(trim); ok {
+				switch k {
+				case richmeta.KindTable:
+					var tm richmeta.Table
+					if json.Unmarshal([]byte(p), &tm) == nil {
+						pendingTable = &tm
+					}
+				case richmeta.KindCode:
+					var cm richmeta.Code
+					if json.Unmarshal([]byte(p), &cm) == nil {
+						pendingCode = &cm
+					}
+				case richmeta.KindImage:
+					var im richmeta.Image
+					if json.Unmarshal([]byte(p), &im) == nil {
+						pendingImage = &im
+					}
+				}
+			}
+			i++
+			continue
+		}
 		switch {
 		case strings.HasPrefix(trim, "```"):
-			i = writeFence(b, lines, i)
+			i = writeFence(b, lines, i, pendingCode)
+			pendingCode = nil
 		case isTable(lines, i):
-			i = writeTable(b, lines, i)
+			i = writeTable(b, lines, i, pendingTable)
+			pendingTable = nil
 		case strings.HasPrefix(trim, "#"):
 			i = writeHeading(b, lines, i)
 		case strings.HasPrefix(trim, ">"):
@@ -26,13 +59,16 @@ func writeBlocks(b *strings.Builder, lines []string) {
 		case isListItem(trim):
 			writeListBlock(b, lines, &i)
 		default:
-			i = writeParagraph(b, lines, i)
+			i = writeParagraph(b, lines, i, pendingImage)
+			pendingImage = nil
 		}
 	}
 }
 
 // writeFence consumes a ``` ... ``` code block, marking the language if any.
-func writeFence(b *strings.Builder, lines []string, i int) int {
+// The pending code metadata renders an optional caption, long-line wrap and
+// the line-number gutter; an empty metadata block keeps the old markup.
+func writeFence(b *strings.Builder, lines []string, i int, meta *richmeta.Code) int {
 	open := strings.TrimSpace(lines[i])
 	lang := strings.TrimSpace(strings.TrimPrefix(open, "```"))
 	lang = strings.SplitN(lang, " ", 2)[0]
@@ -45,15 +81,35 @@ func writeFence(b *strings.Builder, lines []string, i int) int {
 		}
 		body = append(body, lines[j])
 	}
+	if meta != nil && meta.Caption != "" {
+		b.WriteString(`<div class="code-caption">` + html.EscapeString(meta.Caption) + "</div>")
+	}
 	if lang != "" {
 		b.WriteString(`<div class="code-lang">` + html.EscapeString(lang) + "</div>")
 	}
-	b.WriteString("<pre><code")
+	classes := []string{}
 	if lang != "" {
-		b.WriteString(` class="language-` + html.EscapeString(lang) + `"`)
+		classes = append(classes, "language-"+lang)
+	}
+	if meta != nil && meta.Wrap {
+		classes = append(classes, "code-wrap")
+	}
+	b.WriteString("<pre><code")
+	if len(classes) > 0 {
+		b.WriteString(` class="` + html.EscapeString(strings.Join(classes, " ")) + `"`)
 	}
 	b.WriteString(">")
-	b.WriteString(html.EscapeString(strings.Join(body, "\n")))
+	if meta != nil && meta.LineNumbers {
+		for k, line := range body {
+			if k > 0 {
+				b.WriteString("\n")
+			}
+			b.WriteString(`<span class="code-line"><span class="code-no">` + itoa(k+1) + "</span> " +
+				html.EscapeString(line) + "</span>")
+		}
+	} else {
+		b.WriteString(html.EscapeString(strings.Join(body, "\n")))
+	}
 	b.WriteString("</code></pre>")
 	return end + 1
 }
@@ -71,7 +127,7 @@ func writeHeading(b *strings.Builder, lines []string, i int) int {
 	text := strings.TrimSpace(trim[level+1:])
 	tag := "h" + itoa(level)
 	b.WriteString("<" + tag + ">")
-	writeInline(b, text)
+	writeInline(b, text, nil)
 	b.WriteString("</" + tag + ">")
 	return i + 1
 }
@@ -91,14 +147,14 @@ func writeQuote(b *strings.Builder, lines []string, i int) int {
 		if k > 0 {
 			b.WriteString("<br>")
 		}
-		writeInline(b, t)
+		writeInline(b, t, nil)
 	}
 	b.WriteString("</p></blockquote>")
 	return i
 }
 
 // writeParagraph collects consecutive plain lines into one paragraph.
-func writeParagraph(b *strings.Builder, lines []string, i int) int {
+func writeParagraph(b *strings.Builder, lines []string, i int, imgMeta *richmeta.Image) int {
 	var plain []string
 	for i < len(lines) {
 		trim := strings.TrimSpace(lines[i])
@@ -114,7 +170,7 @@ func writeParagraph(b *strings.Builder, lines []string, i int) int {
 		if k > 0 {
 			b.WriteString(" ")
 		}
-		writeInline(b, t)
+		writeInline(b, t, imgMeta)
 	}
 	b.WriteString("</p>")
 	return i
@@ -212,7 +268,7 @@ func writeListNodes(b *strings.Builder, nodes []*listNode) {
 				}
 				b.WriteString("> ")
 			}
-			writeInline(b, n.body)
+			writeInline(b, n.body, nil)
 			if len(n.kids) > 0 {
 				writeListNodes(b, n.kids)
 			}
@@ -254,7 +310,7 @@ func isTable(lines []string, i int) bool {
 	return true
 }
 
-func writeTable(b *strings.Builder, lines []string, i int) int {
+func writeTable(b *strings.Builder, lines []string, i int, meta *richmeta.Table) int {
 	header := splitRow(lines[i])
 	i += 2
 	var rows [][]string
@@ -262,24 +318,84 @@ func writeTable(b *strings.Builder, lines []string, i int) int {
 		rows = append(rows, splitRow(lines[i]))
 		i++
 	}
-	b.WriteString("<table><thead><tr>")
-	for _, c := range header {
-		b.WriteString("<th>")
-		writeInline(b, strings.TrimSpace(c))
-		b.WriteString("</th>")
+	headerRow := true
+	if meta != nil && meta.Header != nil && !*meta.Header {
+		headerRow = false
 	}
-	b.WriteString("</tr></thead><tbody>")
-	for _, row := range rows {
+	b.WriteString("<table>")
+	if meta != nil && meta.Caption != "" {
+		b.WriteString("<caption>" + html.EscapeString(meta.Caption) + "</caption>")
+	}
+	if meta != nil {
+		for _, w := range meta.Cols {
+			if w = strings.TrimSpace(w); w != "" {
+				b.WriteString(`<col style="width:` + html.EscapeString(w) + `">`)
+			}
+		}
+	}
+	body := rows
+	if !headerRow {
+		body = append([][]string{header}, rows...)
+	}
+	if headerRow {
+		b.WriteString("<thead><tr>")
+		for ci, c := range header {
+			b.WriteString("<th" + cellMetaAttrs(meta, 0, ci) + ">")
+			writeInline(b, strings.TrimSpace(c), nil)
+			b.WriteString("</th>")
+		}
+		b.WriteString("</tr></thead>")
+	}
+	b.WriteString("<tbody>")
+	for ri, row := range body {
+		xmlRow := ri
+		if headerRow {
+			xmlRow = ri + 1
+		}
 		b.WriteString("<tr>")
-		for _, c := range row {
-			b.WriteString("<td>")
-			writeInline(b, strings.TrimSpace(c))
+		for ci, c := range row {
+			b.WriteString("<td" + cellMetaAttrs(meta, xmlRow, ci) + ">")
+			writeInline(b, strings.TrimSpace(c), nil)
 			b.WriteString("</td>")
 		}
 		b.WriteString("</tr>")
 	}
 	b.WriteString("</tbody></table>")
 	return i
+}
+
+// cellMetaAttrs keeps a cell's background name and vertical alignment in
+// data attributes: the palette names are Gedit theme tokens, not CSS
+// colors, so the standalone HTML renderer must not fake a background style.
+func cellMetaAttrs(meta *richmeta.Table, row, col int) string {
+	if meta == nil {
+		return ""
+	}
+	cell, ok := meta.Cells[richmeta.CellKey(row, col)]
+	if !ok {
+		return ""
+	}
+	var attrs []string
+	var style []string
+	if cell.Bg != "" {
+		attrs = append(attrs, `data-cell-bg="`+html.EscapeString(cell.Bg)+`"`)
+		if css := richmeta.BackgroundCSS(cell.Bg); css != "" {
+			style = append(style, "background-color:"+css)
+		}
+	}
+	if cell.VAlign != "" {
+		attrs = append(attrs, `data-valign="`+html.EscapeString(cell.VAlign)+`"`)
+		if va := richmeta.NormalizeVAlign(cell.VAlign); va != "" {
+			style = append(style, "vertical-align:"+va)
+		}
+	}
+	if len(style) > 0 {
+		attrs = append(attrs, `style="`+html.EscapeString(strings.Join(style, ";"))+`"`)
+	}
+	if len(attrs) == 0 {
+		return ""
+	}
+	return " " + strings.Join(attrs, " ")
 }
 
 func splitRow(s string) []string {
@@ -293,7 +409,7 @@ func splitRow(s string) []string {
 
 // writeInline renders inline Markdown: code, images, links, bold, italic,
 // strikethrough, escaping every piece of text and attribute.
-func writeInline(b *strings.Builder, s string) {
+func writeInline(b *strings.Builder, s string, imgMeta *richmeta.Image) {
 	var plain strings.Builder
 	flush := func() {
 		if plain.Len() > 0 {
@@ -329,7 +445,23 @@ func writeInline(b *strings.Builder, s string) {
 				i += 2
 				continue
 			}
-			b.WriteString(`<img src="` + html.EscapeString(url) + `" alt="` + html.EscapeString(text) + `">`)
+			blocked := imgMeta != nil && imgMeta.Remote != nil && !*imgMeta.Remote && richmeta.IsRemoteURL(url)
+			if blocked {
+				b.WriteString(`<div class="remote-image" data-url="` + html.EscapeString(url) + `">`)
+				b.WriteString(`<div class="remote-image-closed">🖼 ` + html.EscapeString("远程图片已关闭") + `</div>`)
+				b.WriteString(`<button type="button" data-action="load-remote">` + html.EscapeString("加载此图") + `</button></div>`)
+			} else {
+				attrs := `<img src="` + html.EscapeString(url) + `" alt="` + html.EscapeString(text) + `"`
+				if imgMeta != nil {
+					if imgMeta.Width != "" {
+						attrs += ` style="width:` + html.EscapeString(imgMeta.Width) + `"`
+					}
+					if imgMeta.Align != "" {
+						attrs += ` class="align-` + html.EscapeString(imgMeta.Align) + `"`
+					}
+				}
+				b.WriteString(attrs + ">")
+			}
 			i += 2 + next
 		case rest[0] == '[':
 			flush()
@@ -340,7 +472,7 @@ func writeInline(b *strings.Builder, s string) {
 				continue
 			}
 			b.WriteString(`<a href="` + html.EscapeString(url) + `">`)
-			writeInline(b, text)
+			writeInline(b, text, imgMeta)
 			b.WriteString("</a>")
 			i += 1 + next
 		case strings.HasPrefix(rest, "~~"):
@@ -352,7 +484,7 @@ func writeInline(b *strings.Builder, s string) {
 				continue
 			}
 			b.WriteString("<del>")
-			writeInline(b, rest[2:2+end])
+			writeInline(b, rest[2:2+end], imgMeta)
 			b.WriteString("</del>")
 			i += 2 + end + 2
 		case strings.HasPrefix(rest, "**"):
@@ -364,7 +496,7 @@ func writeInline(b *strings.Builder, s string) {
 				continue
 			}
 			b.WriteString("<strong>")
-			writeInline(b, rest[2:2+end])
+			writeInline(b, rest[2:2+end], imgMeta)
 			b.WriteString("</strong>")
 			i += 2 + end + 2
 		case rest[0] == '*' || rest[0] == '_':
@@ -377,7 +509,7 @@ func writeInline(b *strings.Builder, s string) {
 			}
 			flush()
 			b.WriteString("<em>")
-			writeInline(b, rest[1:1+end])
+			writeInline(b, rest[1:1+end], imgMeta)
 			b.WriteString("</em>")
 			i += 1 + end + 1
 		default:
