@@ -20,7 +20,7 @@ import (
 // offer; "system" resolves against the desktop appearance at runtime.
 var themeChoices = []string{"light", "dark", "paper", "midnight", "system"}
 var builtinThemes = []string{themeLight, themeDark, themePaper, themeMidnight}
-var builtinThemeLabels = []string{i18n.T("gal.themeLight"), i18n.T("gal.themeDark"), "纸感", "夜色"}
+var builtinThemeLabels = []string{i18n.T("gal.themeLight"), i18n.T("gal.themeDark"), i18n.T("ap.themePaper"), i18n.T("ap.themeNight")}
 var pageWidthChoices = []int{prefs.PageWidthUnlimited, 620, 720, 820}
 var autoSaveChoices = []int{300, 700, 1500, 3000}
 var tabWidthChoices = []int{2, 4, 8}
@@ -275,7 +275,7 @@ func (a *app) appearancePanel(c *ui.Context) {
 			ui.Text(c, a.fontStatus).FontSize(10.5).TextColor(c.Theme().TextMuted)
 		}
 
-		ui.Text(c, "代码高亮").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.codeHighlight")).FontSize(12).Bold()
 		if highlight := ui.Switch(c, &a.prefs.HighlightFollowTheme).Label(i18n.T("ap.highlightFollowTheme")); highlight.Changed() {
 			a.commitAppearance()
 		}

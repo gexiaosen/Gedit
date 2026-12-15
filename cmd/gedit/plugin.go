@@ -11,22 +11,9 @@ import (
 	"github.com/gexiaosen/gedit/internal/mcp"
 )
 
-const pluginHelp = `用法: gedit plugin install <claude|codex> [--print|--write]
-
-把 Gedit 注册为外部客户端的 MCP 服务器：
-  plugin install claude [--config .mcp.json] [--print]
-                                合并写入 .mcp.json（保留其它服务器）；
-                                --print 只打印片段，不写文件。
-  plugin install codex [--write]
-                                打印 ~/.codex/config.toml 片段与 AGENTS.md
-                                建议块；--write 才落盘，默认只打印。
-
-注册后重启对应客户端即可看到 Gedit 工具。
-`
-
 func (c *cli) cmdPlugin(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, pluginHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.plugin"))
 		if len(argv) == 0 {
 			return exitUsage
 		}
@@ -42,10 +29,10 @@ func (c *cli) cmdPlugin(argv []string) int {
 
 func (c *cli) cmdPluginInstall(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, pluginHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.plugin"))
 		return exitOK
 	}
-	fs := newFlagSet("plugin install", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, pluginHelp) })
+	fs := newFlagSet("plugin install", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.plugin")) })
 	print := fs.Bool("print", false, "只打印配置片段，不写文件")
 	write := fs.Bool("write", false, "写入配置（Codex 默认只打印）")
 	config := fs.String("config", "", "Claude .mcp.json 路径（默认 ./.mcp.json）")

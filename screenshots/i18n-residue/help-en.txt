@@ -1,0 +1,48 @@
+gedit — command-line tool for the Gedit note library v2
+
+Usage:
+ gedit [--library <dir>] [--json] [--lang <locale>] <command> [args]
+
+Commands:
+ ls [--all] [path]            List notes (relative paths, sorted); --all shows unsupported types
+ cat <rel>                    Print note content: .md as-is, .xml converted to Markdown
+ new <rel> [--title T]       Create a Markdown note; fails if it already exists
+ search <keyword> [--regex] [--pinyin]
+                             Search title / path / body (case-insensitive)
+ outline <rel>                Print the heading outline (indent + line number)
+ recent [--json]             List recently opened notes (across libraries)
+ backlinks <rel>             List notes in the library linking to this one
+ tags [--list] [rel]         Read note tags; --list aggregates library-wide tag counts
+ props <rel>                 Read front matter (tags / aliases / icon / cover / date)
+ mv <src> <dst>              Rename or move a note, keeping its extension; fails if dst exists
+ rm <rel> [--permanent]       Move to the library trash; --permanent deletes for good
+ trash list | restore | purge  List trash items / restore / delete permanently
+ export <rel> --format html|md --out <file>
+                             Export a standalone HTML or a normalized Markdown copy
+ version list | restore       List snapshots; restore from snapshot N
+ open <rel>                  Print the absolute path and hint to open it in the GUI
+ table <sub> <rel>            Table list / view / page / import-export / query
+ migrate [--dry-run|--apply]  Inspect the old library layout and print the migration plan
+ mcp list | call | serve      List servers and tools, call a tool, or run an MCP stdio server
+ agent run <action>          Run a built-in Agent action (dry-run preview by default)
+ attachments unused|clean|undo|list
+                             Preview / clean / undo / list unreferenced attachments
+ import siyuan <workspace> --dest <library> [--dry-run|--apply]
+                             Import a SiYuan workspace as Markdown notes
+ font list | download        List curated fonts; download a Chinese font
+ plugin install claude|codex  Register Gedit as an MCP server for an external client
+ backup mirror | git         Incremental mirror backup; git snapshot and status
+ template list | save | new  List templates / save as template / new from template
+ prefs get | set            Read or write an interface preference
+ theme list | apply | path   List / apply a custom theme; print the theme directory
+ comment list|add|reply|resolve|reopen|delete|react
+                             List / add / reply / resolve / reopen / delete / react to comments
+
+Global flags:
+ --library <dir>, -L <dir>   Note library folder (or GEDIT_LIBRARY)
+ --json                      Machine-readable output: success JSON on stdout, errors on stderr
+ --lang <locale>             Interface language: zh-Hans / en / ja / ar
+ -h, --help                  Print this help
+
+Exit codes: 0 success; 1 business failure; 2 usage error. stdout carries output, stderr carries errors.
+Run "gedit <command> -h" for subcommand help.

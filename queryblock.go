@@ -18,14 +18,14 @@ func (a *app) queryCodeHook() map[string]func(*ui.Context, *markdown.CodeBlockVi
 			spec, err := datatable.ParseQueryBlock(b.Code())
 			if err != nil {
 				ui.Column(c).Padding(8).Children(func() {
-					ui.Text(c, "查询块错误: "+err.Error())
+					ui.Text(c, i18n.T("qb.error", map[string]any{"Error": err.Error()}))
 				})
 				return
 			}
 			res, err := datatable.RunQuery(a.root, spec)
 			if err != nil {
 				ui.Column(c).Padding(8).Children(func() {
-					ui.Text(c, "查询失败: "+err.Error())
+					ui.Text(c, i18n.T("qb.failed", map[string]any{"Error": err.Error()}))
 				})
 				return
 			}

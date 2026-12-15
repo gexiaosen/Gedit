@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -135,12 +134,12 @@ func (a *app) restoreEntry(e trashEntry) (string, error) {
 func (a *app) restoreTrash(e trashEntry) {
 	target, err := a.restoreEntry(e)
 	if err != nil {
-		a.trashErr = "恢复失败：" + err.Error()
+		a.trashErr = i18n.T("trash.restoreFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	a.undo.Push(safety.UndoEntry{Kind: safety.KindRestore, From: target, To: e.Path, At: time.Now()})
 	a.trashErr = ""
-	a.trashNote = "已恢复 " + e.Name
+	a.trashNote = i18n.T("trash.restoredNote", map[string]any{"Name": e.Name})
 	a.refreshTrash()
 	a.rescan()
 	if !e.Dir {
@@ -169,12 +168,12 @@ func (a *app) askPurgeAll() {
 func (a *app) applyPurge() {
 	if a.purgeAll {
 		if err := trashpkg.PurgeAll(a.root); err != nil {
-			a.purgeErr = "清空失败：" + err.Error()
+			a.purgeErr = i18n.T("trash.purgeAllFailed", map[string]any{"Error": err.Error()})
 			return
 		}
 	} else {
 		if err := trashpkg.Purge(a.root, a.purgeTrash); err != nil {
-			a.purgeErr = "删除失败：" + err.Error()
+			a.purgeErr = i18n.T("trash.purgeFailed", map[string]any{"Error": err.Error()})
 			return
 		}
 	}
@@ -197,15 +196,15 @@ func (a *app) trashHeader(c *ui.Context) {
 	ui.Row(c).Height(58).Padding(0, 24).Children(func() {
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
 			ui.Text(c, i18n.T("app.trashLabel")).FontSize(16).Bold()
-			note := fmt.Sprintf("%d 项 · 删除的文档和文件夹会保留在回收站", len(a.trashItems))
+			note := i18n.T("tr.note", map[string]any{"Count": len(a.trashItems)})
 			if a.prefs.TrashRetentionDays > 0 {
-				note = fmt.Sprintf("%d 项 · 超过 %d 天的条目会在下次启动时清理", len(a.trashItems), a.prefs.TrashRetentionDays)
+				note = i18n.T("tr.noteExpired", map[string]any{"Count": len(a.trashItems), "Days": a.prefs.TrashRetentionDays})
 			}
 			ui.Text(c, note).FontSize(11).TextColor(t.TextMuted)
 		})
 		keep := i18n.T("tr.keepForever")
 		if a.prefs.TrashRetentionDays > 0 {
-			keep = fmt.Sprintf("保留 %d 天", a.prefs.TrashRetentionDays)
+			keep = i18n.T("tr.keepDays", map[string]any{"Days": a.prefs.TrashRetentionDays})
 		}
 		ret := ui.Button(c, keep).Label(i18n.T("tr.keepLabel"))
 		ret.PopoverMenuButton(a.trashRetentionMenu)

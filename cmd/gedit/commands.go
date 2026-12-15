@@ -169,13 +169,6 @@ func stripFrontMatter(src string) string {
 
 // ---- ls ----
 
-const lsHelp = `用法: gedit ls [--all] [路径]
-
-列出库内文档，按相对路径升序，每行: 相对路径	类型	大小（字节）。
-默认隐藏不支持的类型；--all 一并列出。
-可选路径只列出该目录（含子目录）下的文档。
-`
-
 type lsRow struct {
 	Rel  string `json:"rel"`
 	Kind string `json:"kind"`
@@ -184,10 +177,10 @@ type lsRow struct {
 
 func (c *cli) cmdLs(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, lsHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.ls"))
 		return exitOK
 	}
-	fs := newFlagSet("ls", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, lsHelp) })
+	fs := newFlagSet("ls", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.ls")) })
 	all := fs.Bool("all", false, "显示不支持类型")
 	if err := fs.Parse(reorderArgs(argv, []string{"all"}, nil)); err != nil {
 		return c.failUsage("解析 ls 参数: %v", err)
@@ -224,18 +217,12 @@ func (c *cli) cmdLs(argv []string) int {
 
 // ---- cat ----
 
-const catHelp = `用法: gedit cat <相对路径>
-
-输出文档内容: .md / .markdown 原样输出；.xml 输出 docxml.ToMarkdown
-得到的 Markdown。文档未找到退出 1。
-`
-
 func (c *cli) cmdCat(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, catHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.cat"))
 		return exitOK
 	}
-	fs := newFlagSet("cat", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, catHelp) })
+	fs := newFlagSet("cat", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.cat")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 cat 参数: %v", err)
 	}
@@ -280,19 +267,12 @@ func (c *cli) cmdCat(argv []string) int {
 
 // ---- new ----
 
-const newHelp = `用法: gedit new <相对路径> [--title T]
-
-创建新 Markdown 文档。未给扩展名时补 .md；默认标题为文件名，正文:
-# <标题>
-文档已存在退出 1；路径包含 .. 或为绝对路径视为用法错误退出 2。
-`
-
 func (c *cli) cmdNew(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, newHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.new"))
 		return exitOK
 	}
-	fs := newFlagSet("new", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, newHelp) })
+	fs := newFlagSet("new", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.new")) })
 	title := fs.String("title", "", "文档标题")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"title"})); err != nil {
 		return c.failUsage("解析 new 参数: %v", err)
@@ -338,15 +318,6 @@ func (c *cli) cmdNew(argv []string) int {
 
 // ---- search ----
 
-const searchHelp = `用法: gedit search <关键词> [--regex] [--pinyin] [--lines]
-
-在标题、路径、正文中搜索，忽略大小写。默认子串匹配（空格分词、全部词
-命中）；--regex 使用 Go 正则；--pinyin 让中文同时匹配全拼与首字母。
---lines 输出逐行命中元信息：标题、文件名、相对路径、命中行号、命中行
-片段与字节偏移、命中总数；同一文件只列前 3 行，其余计入 more。
-输出: 相对路径: 摘要；--lines 时附带逐行明细。
-`
-
 type searchLineRow struct {
 	Line   int    `json:"line"`
 	Start  int    `json:"start"`
@@ -367,10 +338,10 @@ type searchRow struct {
 
 func (c *cli) cmdSearch(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, searchHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.search"))
 		return exitOK
 	}
-	fs := newFlagSet("search", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, searchHelp) })
+	fs := newFlagSet("search", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.search")) })
 	useRegex := fs.Bool("regex", false, "按正则表达式搜索")
 	pinyin := fs.Bool("pinyin", false, "拼音搜索（暂未支持）")
 	lines := fs.Bool("lines", false, "输出逐行命中元信息（行号、片段、偏移、总数）")
@@ -451,19 +422,12 @@ func (c *cli) cmdSearch(argv []string) int {
 
 // ---- recent ----
 
-const recentHelp = `用法: gedit recent [--json]
-
-列出最近打开的文档（跨库，最近 20 条，最新在前）。
---json 输出数组，字段: id / title / library / path / openedAt（RFC3339）。
-纯文本输出: 标题	库名 · 相对路径 · 相对时间。
-`
-
 func (c *cli) cmdRecent(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, recentHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.recent"))
 		return exitOK
 	}
-	fs := newFlagSet("recent", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, recentHelp) })
+	fs := newFlagSet("recent", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.recent")) })
 	if err := fs.Parse(reorderArgs(argv, nil, nil)); err != nil {
 		return c.failUsage("解析 recent 参数: %v", err)
 	}

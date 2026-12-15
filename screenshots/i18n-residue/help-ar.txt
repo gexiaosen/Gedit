@@ -1,0 +1,48 @@
+gedit — أداة سطر الأوامر لمكتبة ملاحظات Gedit v2
+
+الاستخدام:
+ gedit [--library <مجلد>] [--json] [--lang <locale>] <الأمر> [وسائط]
+
+الأوامر:
+ ls [--all] [مسار]            عرض الملاحظات (مرتبة بالمسار النسبي)؛ --all يعرض الأنواع غير المدعومة
+ cat <rel>                    طباعة محتوى الملاحظة: .md كما هو، .xml محوّل إلى Markdown
+ new <rel> [--title T]       إنشاء ملاحظة Markdown؛ يفشل إذا كانت موجودة
+ search <كلمة> [--regex] [--pinyin]
+                             بحث في العنوان / المسار / النص (بدون تمييز حالة الأحرف)
+ outline <rel>                طباقة مخطط العناوين (مسافة بادئة + رقم السطر)
+ recent [--json]             عرض المستندات المفتوحة مؤخرًا (عبر المكتبات)
+ backlinks <rel>             عرض الملاحظات التي ترتبط بهذه الملاحظة
+ tags [--list] [rel]         قراءة وسوم الملاحظة؛ --list يجمع عدادات الوسوم عبر المكتبة
+ props <rel>                 قراءة front matter (وسوم / أسماء مستعارة / أيقونة / غلاف / تاريخ)
+ mv <src> <dst>              إعادة تسمية أو نقل ملاحظة مع الاحتفاظ بالامتداد؛ يفشل إذا كان الهدف موجودًا
+ rm <rel> [--permanent]      نقل إلى محذوفات المكتبة؛ --permanent حذف نهائي
+ trash list | restore | purge  عرض عناصر المحذوفات / استعادة / حذف نهائي
+ export <rel> --format html|md --out <file>
+                             تصدير HTML مستقل أو نسخة Markdown منسقة
+ version list | restore       عرض اللقطات؛ الاستعادة من اللقطة N
+ open <rel>                  طباعة المسار المطلق وتلميح فتحها في الواجهة الرسومية
+ table <sub> <rel>            قائمة الجدول / عرض / ترقيم صفحات / استيراد-تصدير / استعلام
+ migrate [--dry-run|--apply]  فحص بنية المكتبة القديمة وطباعة خطة الترحيل
+ mcp list | call | serve      عرض الخوادم والأدوات، استدعاء أداة، أو تشغيل خادم MCP عبر stdio
+ agent run <action>          تشغيل إجراء Agent مدمج (معاينة dry-run افتراضيًا)
+ attachments unused|clean|undo|list
+                             معاينة / تنظيف / تراجع / سجل المرفقات غير المرجعية
+ import siyuan <workspace> --dest <library> [--dry-run|--apply]
+                             استيراد مساحة عمل SiYuan كملاحظات Markdown
+ font list | download        عرض الخطوط المنتقاة؛ تنزيل خط صيني
+ plugin install claude|codex  تسجيل Gedit كخادم MCP لعميل خارجي
+ backup mirror | git         نسخ مرآة تدريجي؛ لقطة git وحالتها
+ template list | save | new  عرض القوالب / حفظ كقالب / جديد من قالب
+ prefs get | set            قراءة أو كتابة تفضيل واجهة
+ theme list | apply | path   عرض / تطبيق سمة مخصصة؛ طباعة دليل السمات
+ comment list|add|reply|resolve|reopen|delete|react
+                             عرض / إضافة / رد / حل / إعادة فتح / حذف / تفاعل التعليقات
+
+المعلمات العامة:
+ --library <مجلد>, -L <مجلد>  مجلد مكتبة الملاحظات (أو GEDIT_LIBRARY)
+ --json                       مخرجات مقروءة آليًا: JSON للنجاح على stdout، والأخطاء على stderr
+ --lang <locale>             لغة الواجهة: zh-Hans / en / ja / ar
+ -h, --help                   طباعة هذه المساعدة
+
+رموز الخروج: 0 نجاح؛ 1 فشل تجاري؛ 2 خطأ في الاستخدام. المخرجات العادية على stdout والأخطاء على stderr.
+شغّل "gedit <command> -h" لمساعدة الأوامر الفرعية.

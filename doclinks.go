@@ -94,7 +94,7 @@ func (a *app) openDocLinkURL(raw string) {
 		a.open(*f)
 		return
 	}
-	a.status = "未找到子文档：" + target
+	a.status = i18n.T("dl.missingChild", map[string]any{"Target": target})
 }
 
 // insertDocLinkMenu is the header "插入" entry: it lists the library's other
@@ -147,13 +147,13 @@ func (a *app) insertDocLink(f library.File) {
 		sourceChip(at, "📄 "+title+" · "+href)
 		a.appendRichAttachment(at)
 		a.markXMLDirty()
-		a.status = "已插入子文档链接：" + title
+		a.status = i18n.T("dl.inserted", map[string]any{"Title": title})
 		return
 	}
 	snippet := fmt.Sprintf(`<cite type="doc" href="%s" file-type="docx">%s</cite>`,
 		xmlAttrEscape(href), xmlTextEscape(title))
 	a.insertXMLSnippet(snippet)
-	a.status = "已插入子文档链接：" + title
+	a.status = i18n.T("dl.inserted", map[string]any{"Title": title})
 }
 
 // insertXMLSnippet splices an element into the current source text, refreshes

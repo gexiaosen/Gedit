@@ -14,25 +14,6 @@ import (
 
 // ---- datatable ----
 
-const tableHelp = `用法: gedit table <子命令> <相对路径>
-
-子命令:
-  list <相对路径>          打印数据表表头与前 10 行；--json 输出结构化结果
-  add-row <相对路径>       追加一行空记录（原子写回 CSV，写前保留一份版本快照）
-  views <相对路径>         列出已保存的视图（--json 输出视图定义）
-  view <相对路径> <名称>    按视图输出记录，含分组、排序与公式计算值；--json 结构化输出
-  page <相对路径> [--view 名称] [--offset N] [--limit M]
-                           分页输出当前视图的一个窗口，配合虚拟化按需取行；--json 结构化
-  export-csv <相对路径> <输出.csv>   把数据表导出为 CSV（输出路径可在库外）
-  export-xlsx <相对路径> <输出.xlsx> 用 inlineStr 导出单表 xlsx（无第三方依赖）
-  import-xlsx <文件.xlsx> <目标.csv> 读取第一个工作表（共享字符串/数值/日期/布尔），写入库内 CSV
-  migrate-sqlite <路径>    把 CSV 数据表迁移到 SQLite 后端；--dry-run 只出计划，--revert 回退到 CSV
-  sql <路径> "<SELECT>"    在 SQLite 后端上执行只读 SELECT（白名单校验，禁止写操作与多语句）
-  export-sqlite <路径> --out <文件>
-                           把数据表导出为独立的 SQLite 数据库文件
-  query <文档路径>         执行 Markdown 文档中的 query 查询块并输出只读结果表
-`
-
 type tableColumnOut struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
@@ -48,7 +29,7 @@ type tableListOut struct {
 
 func (c *cli) cmdTable(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, tableHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.table"))
 		return exitOK
 	}
 	if len(argv) == 0 {
@@ -86,7 +67,7 @@ func (c *cli) cmdTable(argv []string) int {
 }
 
 func (c *cli) tableList(argv []string) int {
-	fs := newFlagSet("table list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table list 参数: %v", err)
 	}
@@ -139,7 +120,7 @@ func (c *cli) tableList(argv []string) int {
 }
 
 func (c *cli) tableAddRow(argv []string) int {
-	fs := newFlagSet("table add-row", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table add-row", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table add-row 参数: %v", err)
 	}
@@ -196,7 +177,7 @@ type tableViewsOut struct {
 }
 
 func (c *cli) tableViews(argv []string) int {
-	fs := newFlagSet("table views", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table views", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table views 参数: %v", err)
 	}
@@ -260,7 +241,7 @@ type tableViewOut struct {
 }
 
 func (c *cli) tableView(argv []string) int {
-	fs := newFlagSet("table view", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table view", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table view 参数: %v", err)
 	}
@@ -388,7 +369,7 @@ type tablePageOut struct {
 }
 
 func (c *cli) tablePage(argv []string) int {
-	fs := newFlagSet("table page", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table page", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	viewName := fs.String("view", "", "已保存视图名称")
 	offset := fs.Int("offset", 0, "窗口起始行")
 	limit := fs.Int("limit", 20, "窗口行数")
@@ -467,7 +448,7 @@ func clampOffset(offset, total int) int {
 }
 
 func (c *cli) tableExportCSV(argv []string) int {
-	fs := newFlagSet("table export-csv", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table export-csv", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table export-csv 参数: %v", err)
 	}
@@ -498,7 +479,7 @@ func (c *cli) tableExportCSV(argv []string) int {
 }
 
 func (c *cli) tableExportXLSX(argv []string) int {
-	fs := newFlagSet("table export-xlsx", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table export-xlsx", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table export-xlsx 参数: %v", err)
 	}
@@ -526,7 +507,7 @@ func (c *cli) tableExportXLSX(argv []string) int {
 }
 
 func (c *cli) tableImportXLSX(argv []string) int {
-	fs := newFlagSet("table import-xlsx", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table import-xlsx", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table import-xlsx 参数: %v", err)
 	}
@@ -605,7 +586,7 @@ type tableMigrateOut struct {
 }
 
 func (c *cli) tableMigrateSQLite(argv []string) int {
-	fs := newFlagSet("table migrate-sqlite", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table migrate-sqlite", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	dryRun := fs.Bool("dry-run", false, "只输出迁移计划，不写盘")
 	revert := fs.Bool("revert", false, "从 SQLite 后端回退到 CSV 后端")
 	if err := fs.Parse(argv); err != nil {
@@ -660,7 +641,7 @@ type tableSQLOut struct {
 }
 
 func (c *cli) tableSQL(argv []string) int {
-	fs := newFlagSet("table sql", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table sql", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table sql 参数: %v", err)
 	}
@@ -694,7 +675,7 @@ func (c *cli) tableSQL(argv []string) int {
 }
 
 func (c *cli) tableExportSQLite(argv []string) int {
-	fs := newFlagSet("table export-sqlite", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table export-sqlite", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	outPath := fs.String("out", "", "导出的 SQLite 数据库文件路径")
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table export-sqlite 参数: %v", err)
@@ -718,7 +699,7 @@ func (c *cli) tableExportSQLite(argv []string) int {
 }
 
 func (c *cli) tableQuery(argv []string) int {
-	fs := newFlagSet("table query", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	fs := newFlagSet("table query", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.table")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 table query 参数: %v", err)
 	}

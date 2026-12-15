@@ -14,24 +14,13 @@ import (
 	"github.com/gexiaosen/gedit/internal/safety"
 )
 
-const templateHelp = `用法: gedit template <子命令>
-
-子命令:
- list [--json]                    列出库内 .gedit/templates 下的模板名
- save <文档路径> [--name 名字] [--overwrite]
-                                  把文档正文存为模板；Markdown 原样保留，
-                                  DocxXML 先转为 Markdown；重名默认另存副本
- new <模板名> <目标路径> [--title T]
-                                  用模板占位符替换后写入目标文档；已存在则报错
-`
-
 func (c *cli) cmdTemplate(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, templateHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.template"))
 		return exitOK
 	}
 	if len(argv) == 0 {
-		fmt.Fprint(c.stderr, templateHelp)
+		fmt.Fprint(c.stderr, c.helpText("cli.help.template"))
 		return exitUsage
 	}
 	sub, rest := argv[0], argv[1:]
@@ -48,7 +37,7 @@ func (c *cli) cmdTemplate(argv []string) int {
 }
 
 func (c *cli) cmdTemplateList(argv []string) int {
-	fs := newFlagSet("template list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, templateHelp) })
+	fs := newFlagSet("template list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.template")) })
 	if err := fs.Parse(reorderArgs(argv, nil, nil)); err != nil {
 		return c.failUsage("解析 template list 参数: %v", err)
 	}
@@ -69,7 +58,7 @@ func (c *cli) cmdTemplateList(argv []string) int {
 }
 
 func (c *cli) cmdTemplateSave(argv []string) int {
-	fs := newFlagSet("template save", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, templateHelp) })
+	fs := newFlagSet("template save", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.template")) })
 	name := fs.String("name", "", "模板名（默认取文档标题）")
 	overwrite := fs.Bool("overwrite", false, "覆盖同名模板；默认另存为带序号的副本")
 	if err := fs.Parse(reorderArgs(argv, []string{"overwrite"}, []string{"name"})); err != nil {
@@ -134,7 +123,7 @@ func (c *cli) cmdTemplateSave(argv []string) int {
 }
 
 func (c *cli) cmdTemplateNew(argv []string) int {
-	fs := newFlagSet("template new", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, templateHelp) })
+	fs := newFlagSet("template new", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.template")) })
 	title := fs.String("title", "", "文档标题（替换 {{title}} 占位符）")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"title"})); err != nil {
 		return c.failUsage("解析 template new 参数: %v", err)

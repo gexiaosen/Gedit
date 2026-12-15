@@ -51,7 +51,7 @@ func (a *app) applyProps() {
 	}
 	a.snapshotBeforeWrite(a.openPath, src)
 	if err := writeFileAtomic(a.openPath, src); err != nil {
-		a.propsErr = "保存失败：" + err.Error()
+		a.propsErr = i18n.T("dp.propsSaveFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	a.content = src
@@ -67,7 +67,7 @@ func (a *app) applyProps() {
 	a.buildMarkdown(a.openPath)
 	a.backlinks = a.findBacklinks(a.currentFile())
 	a.propsOpen = false
-	a.status = "属性已保存"
+	a.status = i18n.T("dp.propsSaved")
 }
 
 // propsModal draws the tag / alias / icon / cover editor over the window.
@@ -245,7 +245,7 @@ func (a *app) importSiyuan() {
 		DefaultPath: a.root,
 	})
 	if err != nil {
-		a.opErr = "导入失败：" + err.Error()
+		a.opErr = i18n.T("dp.importFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if len(paths) == 0 {
@@ -253,7 +253,7 @@ func (a *app) importSiyuan() {
 	}
 	rep, err := importer.ImportSiyuan(paths[0], a.root, true)
 	if err != nil {
-		a.opErr = "导入失败：" + err.Error()
+		a.opErr = i18n.T("dp.importFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if !a.rescan() {
@@ -271,7 +271,7 @@ func (a *app) importSource(kind importer.Source) {
 		DefaultPath: a.root,
 	})
 	if err != nil {
-		a.opErr = "导入失败：" + err.Error()
+		a.opErr = i18n.T("dp.importFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if len(paths) == 0 {
@@ -279,7 +279,7 @@ func (a *app) importSource(kind importer.Source) {
 	}
 	rep, err := importer.Import(paths[0], a.root, kind)
 	if err != nil {
-		a.opErr = "导入失败：" + err.Error()
+		a.opErr = i18n.T("dp.importFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if !a.rescan() {
@@ -297,16 +297,16 @@ func (a *app) exportMarkdown() {
 		return
 	}
 	def := filepath.Join(a.root, strings.TrimSuffix(filepath.Base(a.rel), filepath.Ext(a.rel))+".md")
-	out, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: "导出 Markdown", DefaultPath: def})
+	out, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: i18n.T("dp.exportMDTitle"), DefaultPath: def})
 	if err != nil {
-		a.opErr = "导出失败：" + err.Error()
+		a.opErr = i18n.T("dp.exportFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if out == "" {
 		return
 	}
 	if err := export.ExportMarkdown(a.root, a.rel, out); err != nil {
-		a.opErr = "导出失败：" + err.Error()
+		a.opErr = i18n.T("dp.exportFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	a.status = i18n.T("dp.exportedMD")

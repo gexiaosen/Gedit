@@ -7,18 +7,10 @@ import (
 	"github.com/gexiaosen/gedit/internal/importer"
 )
 
-const importHelp = `用法: gedit import <来源> [参数]
-
-子命令:
-  import siyuan <思源工作空间> --dest <库> [--dry-run|--apply] [--json]
-                                把 .sy 块树转换为 Markdown 导入目标库；
-                                默认 dry-run 只统计预览，--apply 才写盘并生成报告。
-`
-
 // cmdImport dispatches a note-app import command.
 func (c *cli) cmdImport(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, importHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.import"))
 		return exitOK
 	}
 	if len(argv) == 0 {
@@ -34,10 +26,10 @@ func (c *cli) cmdImport(argv []string) int {
 
 func (c *cli) cmdImportSiyuan(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, importHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.import"))
 		return exitOK
 	}
-	fs := newFlagSet("import siyuan", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, importHelp) })
+	fs := newFlagSet("import siyuan", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.import")) })
 	dest := fs.String("dest", "", "目标库目录（默认当前库）")
 	dryRun := fs.Bool("dry-run", false, "只统计预览，不写盘（默认）")
 	apply := fs.Bool("apply", false, "执行导入并写盘")

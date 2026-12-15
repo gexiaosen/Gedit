@@ -516,7 +516,7 @@ func (a *app) submitQuickNote(text string) {
 		return
 	}
 	if _, err := inbox.Append(a.root, text, time.Now()); err != nil {
-		a.noteStatus = "记录失败：" + err.Error()
+		a.noteStatus = i18n.T("win.noteSaveFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	a.quickDraft = ""
@@ -541,7 +541,7 @@ func (a *app) quickNoteOverlay(c *ui.Context) {
 				Background(t.Surface).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.SpaceBetween).Children(func() {
 					ui.Text(c, i18n.T("palette.cmd.quicknote")).FontSize(15).Bold()
-					ui.Text(c, "追加到 "+inbox.FileName).FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("win.noteAppendix", map[string]any{"File": inbox.FileName})).FontSize(11).TextColor(t.TextMuted)
 				})
 				ui.TextArea(c, &a.quickDraft).Height(80).FillWidth()
 				if a.noteStatus != "" {

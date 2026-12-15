@@ -275,7 +275,7 @@ func (e *extDoc) topbar(c *ui.Context) {
 		} else if e.status != "" {
 			ui.Text(c, e.status).FontSize(11).TextColor(t.TextMuted).MaxWidth(280)
 		}
-		if ui.Button(c, "打开文件…").Clicked() {
+		if ui.Button(c, i18n.T("ext.openFileTitle")+"…").Clicked() {
 			e.pickFile()
 		}
 		toggle := i18n.T("ext.togglePreview")
@@ -394,7 +394,7 @@ func (e *extDoc) saveToLibrary() {
 			Parent:  e.win,
 			Type:    mygo.MessageQuestion,
 			Title:   i18n.T("ext.overwriteTitle"),
-			Message: "库内已存在 " + rel + "，是否覆盖？",
+			Message: i18n.T("ext.overwriteMessage", map[string]any{"Rel": rel}),
 			Buttons: []string{i18n.T("ext.overwrite"), i18n.T("ext.cancel")},
 		})
 		if res.Button != 0 {

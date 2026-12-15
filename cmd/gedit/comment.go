@@ -30,27 +30,6 @@ import (
 //	gedit comment delete <文档> <评论id> [--yes]
 //	gedit comment react <文档> <评论id> <emoji>
 
-const commentHelp = `用法:
-  gedit comment list <文档> [--state open|resolved|all] [--json]
-      列出评论；--state 筛选未解决 / 已解决 / 全部（默认 open）。
-  gedit comment add <文档> --body "文本" [--author 名字] [--quote "原文"] [--block N]
-      新建评论。--quote 引用原文（复用块索引 + 引文 + QuoteHash 的
-      Hit / Relocated / Orphan 三级锚点）；--block N 直接给定块索引；
-      都不给则为全文评论。
-  gedit comment reply <文档> <评论id> --body "文本" [--author 名字]
-      回复一条已有评论。
-  gedit comment resolve <文档> <评论id>
-      把评论标记为已解决。
-  gedit comment reopen <文档> <评论id>
-      重新打开一条已解决的评论。
-  gedit comment delete <文档> <评论id> [--yes]
-      删除评论；不加 --yes 只预览将删除什么并以退出码 1 结束。
-  gedit comment react <文档> <评论id> <emoji>
-      切换当前读者对该评论的表情反应（再次点击取消）。
-
-评论 id 与 GUI、sidecar / XML 中的 id 完全一致；写盘走原子写与版本快照。
-`
-
 // cliReply is one thread message in the JSON output.
 type cliReply struct {
 	ID        string             `json:"id"`
@@ -88,7 +67,7 @@ type commentDoc struct {
 
 func (c *cli) cmdComment(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, commentHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.comment"))
 		if len(argv) == 0 {
 			return c.failUsage("comment 需要子命令: list / add / reply / resolve / reopen / delete / react")
 		}
@@ -263,7 +242,7 @@ func truncateRunesCLI(s string, n int) string {
 }
 
 func (c *cli) commentList(argv []string) int {
-	fs := newFlagSet("comment list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, commentHelp) })
+	fs := newFlagSet("comment list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.comment")) })
 	state := fs.String("state", "open", "筛选: open / resolved / all")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"state"})); err != nil {
 		return c.failUsage("解析 comment list 参数: %v", err)
@@ -327,7 +306,7 @@ func (c *cli) commentList(argv []string) int {
 }
 
 func (c *cli) commentAdd(argv []string) int {
-	fs := newFlagSet("comment add", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, commentHelp) })
+	fs := newFlagSet("comment add", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.comment")) })
 	body := fs.String("body", "", "评论正文")
 	author := fs.String("author", "", "评论作者（默认取偏好或 USER）")
 	quote := fs.String("quote", "", "引用的原文")
@@ -408,7 +387,7 @@ func (c *cli) commentAdd(argv []string) int {
 }
 
 func (c *cli) commentReply(argv []string) int {
-	fs := newFlagSet("comment reply", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, commentHelp) })
+	fs := newFlagSet("comment reply", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.comment")) })
 	body := fs.String("body", "", "回复正文")
 	author := fs.String("author", "", "回复作者（默认取偏好或 USER）")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"body", "author"})); err != nil {
@@ -454,7 +433,7 @@ func (c *cli) commentReply(argv []string) int {
 }
 
 func (c *cli) commentSetSolved(argv []string, solved bool) int {
-	fs := newFlagSet("comment resolve", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, commentHelp) })
+	fs := newFlagSet("comment resolve", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.comment")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 comment 参数: %v", err)
 	}
@@ -501,7 +480,7 @@ func (c *cli) commentSetSolved(argv []string, solved bool) int {
 }
 
 func (c *cli) commentDelete(argv []string) int {
-	fs := newFlagSet("comment delete", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, commentHelp) })
+	fs := newFlagSet("comment delete", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.comment")) })
 	yes := fs.Bool("yes", false, "确认删除（不加则只预览并以退出码 1 结束）")
 	if err := fs.Parse(reorderArgs(argv, []string{"yes"}, nil)); err != nil {
 		return c.failUsage("解析 comment delete 参数: %v", err)
@@ -558,7 +537,7 @@ func (c *cli) commentDelete(argv []string) int {
 }
 
 func (c *cli) commentReact(argv []string) int {
-	fs := newFlagSet("comment react", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, commentHelp) })
+	fs := newFlagSet("comment react", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.comment")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 comment react 参数: %v", err)
 	}

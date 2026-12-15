@@ -20,12 +20,6 @@ import (
 
 // ---- outline ----
 
-const outlineHelp = `用法: gedit outline <相对路径>
-
-按标题层级输出大纲：缩进反映层级，行号为源文件中的 1-based 行号。
-Markdown 跳过 front matter 与代码块；DocxXML 识别 h1–h6。
-`
-
 type outlineRow struct {
 	Index int    `json:"index"`
 	Level int    `json:"level"`
@@ -35,10 +29,10 @@ type outlineRow struct {
 
 func (c *cli) cmdOutline(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, outlineHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.outline"))
 		return exitOK
 	}
-	fs := newFlagSet("outline", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, outlineHelp) })
+	fs := newFlagSet("outline", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.outline")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 outline 参数: %v", err)
 	}
@@ -80,12 +74,6 @@ func (c *cli) cmdOutline(argv []string) int {
 
 // ---- backlinks ----
 
-const backlinksHelp = `用法: gedit backlinks <相对路径>
-
-列出库内引用该文档的来源文档，复用 [[标题]]、[[路径]]、[[标题|别名]]
-链接规则。每行: 来源相对路径: 上下文摘要。
-`
-
 type backlinkRow struct {
 	Rel     string `json:"rel"`
 	Context string `json:"context"`
@@ -93,10 +81,10 @@ type backlinkRow struct {
 
 func (c *cli) cmdBacklinks(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, backlinksHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.backlinks"))
 		return exitOK
 	}
-	fs := newFlagSet("backlinks", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, backlinksHelp) })
+	fs := newFlagSet("backlinks", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.backlinks")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 backlinks 参数: %v", err)
 	}
@@ -127,12 +115,6 @@ func (c *cli) cmdBacklinks(argv []string) int {
 
 // ---- tags ----
 
-const tagsHelp = `用法: gedit tags [--list] [相对路径]
-
-不带 --list 时输出该文档的标签；--list 汇总全库标签及计数，按计数
-降序、标签升序排列。
-`
-
 type tagCountRow struct {
 	Tag   string `json:"tag"`
 	Count int    `json:"count"`
@@ -140,10 +122,10 @@ type tagCountRow struct {
 
 func (c *cli) cmdTags(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, tagsHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.tags"))
 		return exitOK
 	}
-	fs := newFlagSet("tags", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tagsHelp) })
+	fs := newFlagSet("tags", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.tags")) })
 	list := fs.Bool("list", false, "汇总全库标签及计数")
 	if err := fs.Parse(reorderArgs(argv, []string{"list"}, nil)); err != nil {
 		return c.failUsage("解析 tags 参数: %v", err)
@@ -210,11 +192,6 @@ func (c *cli) cmdTags(argv []string) int {
 
 // ---- props ----
 
-const propsHelp = `用法: gedit props <相对路径>
-
-读取文档 front matter 的 tags、aliases、icon、cover、date 等属性。
-`
-
 type propsOut struct {
 	Tags    []string `json:"tags"`
 	Aliases []string `json:"aliases"`
@@ -225,10 +202,10 @@ type propsOut struct {
 
 func (c *cli) cmdProps(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, propsHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.props"))
 		return exitOK
 	}
-	fs := newFlagSet("props", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, propsHelp) })
+	fs := newFlagSet("props", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.props")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 props 参数: %v", err)
 	}
@@ -260,18 +237,12 @@ func (c *cli) cmdProps(argv []string) int {
 
 // ---- mv ----
 
-const mvHelp = `用法: gedit mv <来源> <目标>
-
-重命名或移动库内文档。目标未给扩展名时保留来源扩展名；目标已存在
-报错且不覆盖；路径包含 .. 或为绝对路径视为用法错误退出 2。
-`
-
 func (c *cli) cmdMv(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, mvHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.mv"))
 		return exitOK
 	}
-	fs := newFlagSet("mv", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, mvHelp) })
+	fs := newFlagSet("mv", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.mv")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 mv 参数: %v", err)
 	}
@@ -324,18 +295,12 @@ func (c *cli) cmdMv(argv []string) int {
 
 // ---- rm ----
 
-const rmHelp = `用法: gedit rm <相对路径> [--permanent]
-
-默认把文档移到库内 .trash（与 GUI 回收站同一份 index.json）；
---permanent 彻底删除，不进回收站。
-`
-
 func (c *cli) cmdRm(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, rmHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.rm"))
 		return exitOK
 	}
-	fs := newFlagSet("rm", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, rmHelp) })
+	fs := newFlagSet("rm", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.rm")) })
 	permanent := fs.Bool("permanent", false, "彻底删除，不进回收站")
 	if err := fs.Parse(reorderArgs(argv, []string{"permanent"}, nil)); err != nil {
 		return c.failUsage("解析 rm 参数: %v", err)
@@ -377,14 +342,6 @@ func (c *cli) cmdRm(argv []string) int {
 
 // ---- trash ----
 
-const trashHelp = `用法:
-  gedit trash list                  列出回收站项目
-  gedit trash restore <id|路径>     按回收站 id 或原始路径恢复
-  gedit trash purge [--all] [id]    彻底删除一个项目，或 --all 清空回收站
-
-回收站与 GUI 使用同一份 .trash/index.json 数据。
-`
-
 type trashRow struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -395,7 +352,7 @@ type trashRow struct {
 
 func (c *cli) cmdTrash(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, trashHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.trash"))
 		if len(argv) == 0 {
 			return c.failUsage("trash 需要子命令: list / restore / purge")
 		}
@@ -415,7 +372,7 @@ func (c *cli) cmdTrash(argv []string) int {
 }
 
 func (c *cli) trashList(argv []string) int {
-	fs := newFlagSet("trash list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, trashHelp) })
+	fs := newFlagSet("trash list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.trash")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 trash list 参数: %v", err)
 	}
@@ -440,7 +397,7 @@ func (c *cli) trashList(argv []string) int {
 }
 
 func (c *cli) trashRestore(argv []string) int {
-	fs := newFlagSet("trash restore", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, trashHelp) })
+	fs := newFlagSet("trash restore", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.trash")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 trash restore 参数: %v", err)
 	}
@@ -473,7 +430,7 @@ func (c *cli) trashRestore(argv []string) int {
 }
 
 func (c *cli) trashPurge(argv []string) int {
-	fs := newFlagSet("trash purge", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, trashHelp) })
+	fs := newFlagSet("trash purge", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.trash")) })
 	all := fs.Bool("all", false, "清空整个回收站")
 	if err := fs.Parse(reorderArgs(argv, []string{"all"}, nil)); err != nil {
 		return c.failUsage("解析 trash purge 参数: %v", err)
@@ -518,18 +475,12 @@ func (c *cli) trashPurge(argv []string) int {
 
 // ---- export ----
 
-const exportHelp = `用法: gedit export <相对路径> --format html|md --out <文件>
-
-html 导出独立 HTML 文档（复用 internal/export）；md 导出规范化 Markdown
-副本：.xml 先转为 Markdown，.md 统一换行符。--out 必填。
-`
-
 func (c *cli) cmdExport(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, exportHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.export"))
 		return exitOK
 	}
-	fs := newFlagSet("export", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, exportHelp) })
+	fs := newFlagSet("export", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.export")) })
 	format := fs.String("format", "", "导出格式: html 或 md")
 	out := fs.String("out", "", "导出目标文件路径")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"format", "out"})); err != nil {
@@ -577,14 +528,6 @@ func (c *cli) cmdExport(argv []string) int {
 
 // ---- version ----
 
-const versionHelp = `用法:
-  gedit version list <相对路径>        列出版本快照，序号 0 为最新
-  gedit version restore <相对路径> --index N
-                                      用第 N 份快照恢复文档内容
-
-快照规则与 GUI 一致：写入前先快照，最多保留 20 份。
-`
-
 type versionRow struct {
 	Index int    `json:"index"`
 	At    string `json:"at"`
@@ -593,7 +536,7 @@ type versionRow struct {
 
 func (c *cli) cmdVersion(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, versionHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.version"))
 		if len(argv) == 0 {
 			return c.failUsage("version 需要子命令: list / restore")
 		}
@@ -611,7 +554,7 @@ func (c *cli) cmdVersion(argv []string) int {
 }
 
 func (c *cli) versionList(argv []string) int {
-	fs := newFlagSet("version list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, versionHelp) })
+	fs := newFlagSet("version list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.version")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 version list 参数: %v", err)
 	}
@@ -643,7 +586,7 @@ func (c *cli) versionList(argv []string) int {
 }
 
 func (c *cli) versionRestore(argv []string) int {
-	fs := newFlagSet("version restore", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, versionHelp) })
+	fs := newFlagSet("version restore", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.version")) })
 	index := fs.Int("index", -1, "快照序号（0 为最新）")
 	if err := fs.Parse(reorderArgs(argv, nil, []string{"index"})); err != nil {
 		return c.failUsage("解析 version restore 参数: %v", err)
@@ -711,17 +654,12 @@ func (c *cli) docRel(arg string) (string, int) {
 
 // ---- open ----
 
-const openHelp = `用法: gedit open <相对路径>
-
-打印文档绝对路径，并提示用 GUI 打开；命令本身不启动图形界面。
-`
-
 func (c *cli) cmdOpen(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, openHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.open"))
 		return exitOK
 	}
-	fs := newFlagSet("open", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, openHelp) })
+	fs := newFlagSet("open", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.open")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 open 参数: %v", err)
 	}

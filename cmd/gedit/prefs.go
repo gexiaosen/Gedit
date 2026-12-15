@@ -9,22 +9,6 @@ import (
 	"github.com/gexiaosen/gedit/internal/prefs"
 )
 
-const prefsHelp = `用法: gedit prefs [子命令] [参数]
-
- prefs                          列出全部偏好（--json 输出对象）
- prefs get <key>                读取一个偏好的当前值
- prefs set <key> <value>        写入一个偏好；非法值回退到默认值
-
-键名与 settings.json 字段一一对应：
- theme fontSize lineHeight pageWidth typewriter paragraphFocus
- uiFont bodyFont monoFont highlightFollowTheme versionRetention
- versionMinIntervalSec trashRetentionDays author spellCheck spellLang
- vimKeys vimClipboard childPages language
- autoSaveMs smartPunctuation tabWidth softWrap pastePlainText
- autoPair codeWrapIndent bodyZoom
- customTheme folderLayout folderSort folderSortDesc autostart
-`
-
 // prefAccessor reads or writes one Settings field. The setters only parse the
 // raw string; normalization and range clamping happen through Settings.Save.
 type prefAccessor struct {
@@ -81,7 +65,7 @@ var prefRegistry = map[string]prefAccessor{
 
 func (c *cli) cmdPrefs(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, prefsHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.prefs"))
 		return exitOK
 	}
 	if len(argv) == 0 {

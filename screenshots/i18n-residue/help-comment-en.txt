@@ -1,0 +1,19 @@
+Usage:
+  gedit comment list <doc> [--state open|resolved|all] [--json]
+      List comments; --state filters open / resolved / all (default open).
+  gedit comment add <doc> --body "text" [--author name] [--quote "quote"] [--block N]
+      Add a comment. --quote references the original text (reuses block index +
+      quote + QuoteHash Hit / Relocated / Orphan anchors); --block N sets the block
+      index directly; neither means a whole-page comment.
+  gedit comment reply <doc> <comment-id> --body "text" [--author name]
+      Reply to an existing comment.
+  gedit comment resolve <doc> <comment-id>
+      Mark a comment resolved.
+  gedit comment reopen <doc> <comment-id>
+      Reopen a resolved comment.
+  gedit comment delete <doc> <comment-id> [--yes]
+      Delete a comment; without --yes only previews what would be deleted and exits 1.
+  gedit comment react <doc> <comment-id> <emoji>
+      Toggle the current reader's emoji reaction (click again to cancel).
+
+Comment ids match the GUI, sidecar and XML ids; writes go through atomic save and version snapshots.

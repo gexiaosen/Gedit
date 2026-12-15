@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -150,10 +151,10 @@ func (a *app) tabBar(c *ui.Context) {
 						}).Clicked() {
 							a.openTab(path)
 						}
-						tooltip := "固定"
+						tooltip := i18n.T("tabs.pin")
 						glyph := "○"
 						if tabState.Pinned {
-							tooltip = "取消固定"
+							tooltip = i18n.T("tabs.unpin")
 							glyph = "●"
 						}
 						if ui.Box(c).Width(14).Height(24).Tooltip(tooltip).Children(func() {

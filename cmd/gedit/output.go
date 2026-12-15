@@ -51,6 +51,11 @@ func (c *cli) failBusiness(format string, args ...any) int {
 	return c.fail(exitBusiness, format, args...)
 }
 
+// helpText returns the localized subcommand help for a locale-bound key.
+func (c *cli) helpText(key string) string {
+	return i18n.In(c.locale, key)
+}
+
 // t localizes a message for the resolved CLI locale.
 func (c *cli) t(key string, args map[string]any) string {
 	return i18n.In(c.locale, key, args)

@@ -775,7 +775,7 @@ func (a *app) open(f library.File) {
 		a.buildRichXML(a.content)
 		doc, err := docxml.ToMarkdown(a.content)
 		if err != nil {
-			a.err = "DocxXML 解析失败：" + err.Error()
+			a.err = i18n.T("app.xmlParseFailed", map[string]any{"Error": err.Error()})
 			a.shown = a.content
 			a.xmlSource = true
 		} else {
@@ -792,7 +792,7 @@ func (a *app) open(f library.File) {
 	case library.DataTable:
 		t, err := datatable.Open(a.root, f.Rel)
 		if err != nil {
-			a.err = "数据表读取失败：" + err.Error()
+			a.err = i18n.T("app.dtOpenFailed", map[string]any{"Error": err.Error()})
 			a.shown = a.content
 			a.recordDiskSig(f.Path)
 			break
@@ -1312,7 +1312,7 @@ func (a *app) checkExternalChange() bool {
 		a.initDtViewState(t)
 		a.dtEditRow, a.dtEditCol = -1, -1
 		a.dtSelRow = -1
-		a.dtReloadNote = "外部已修改 CSV，已按磁盘内容重新加载"
+		a.dtReloadNote = i18n.T("app.dtReloaded")
 		if s, serr := t.SerializeCSV(); serr == nil {
 			a.content = s
 		}
@@ -1395,7 +1395,7 @@ func (a *app) applySaved(text string) {
 func (a *app) refreshXML(text string) {
 	doc, err := docxml.ToMarkdown(text)
 	if err != nil {
-		a.err = "DocxXML 解析失败：" + err.Error()
+		a.err = i18n.T("app.xmlParseFailed", map[string]any{"Error": err.Error()})
 		a.shown = text
 		return
 	}
@@ -1478,7 +1478,7 @@ func (a *app) openVersions() {
 	}
 	items, err := (safety.Store{Root: a.root}).Versions(a.rel)
 	if err != nil {
-		a.opErr = "读取历史失败：" + err.Error()
+		a.opErr = i18n.T("app.historyLoadFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	a.versionItems = items
@@ -1493,7 +1493,7 @@ func (a *app) openVersions() {
 func (a *app) previewVersion(v safety.Version) {
 	data, err := (safety.Store{Root: a.root}).Read(v)
 	if err != nil {
-		a.opErr = "读取快照失败：" + err.Error()
+		a.opErr = i18n.T("app.snapshotReadFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	a.versionPreview = string(data)
@@ -1508,7 +1508,7 @@ func (a *app) confirmRestoreVersion(v safety.Version) {
 	res, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Type:               mygo.MessageQuestion,
 		Title:              i18n.T("versions.restoreTitle"),
-		Message:            "当前内容会先保存为一个历史快照，然后被这个版本覆盖。",
+		Message:            i18n.T("app.restoreConfirmMessage"),
 		Buttons:            []string{i18n.T("ext.cancel"), i18n.T("tr.restore")},
 		DestructiveButtons: []int{1},
 		DefaultButton:      0,
@@ -1516,7 +1516,7 @@ func (a *app) confirmRestoreVersion(v safety.Version) {
 	})
 	a.versionAsk = false
 	if err != nil {
-		a.opErr = "确认失败：" + err.Error()
+		a.opErr = i18n.T("app.confirmFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if res.Button != 1 {
@@ -1531,12 +1531,12 @@ func (a *app) restoreVersion(v safety.Version) {
 	// Unsaved edits are part of "the current content" too: save them
 	// first so the snapshot below keeps them, not just what is on disk.
 	if !a.saveNow() {
-		a.opErr = "当前内容保存失败，未恢复"
+		a.opErr = i18n.T("app.restoreSaveFailed")
 		return
 	}
 	data, err := (safety.Store{Root: a.root}).Read(v)
 	if err != nil {
-		a.opErr = "读取快照失败：" + err.Error()
+		a.opErr = i18n.T("app.snapshotReadFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if old, err := os.ReadFile(a.openPath); err == nil && string(old) != string(data) {
@@ -1545,7 +1545,7 @@ func (a *app) restoreVersion(v safety.Version) {
 		}
 	}
 	if err := writeFileAtomic(a.openPath, string(data)); err != nil {
-		a.opErr = "恢复失败：" + err.Error()
+		a.opErr = i18n.T("app.restoreFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if a.saveTimer != nil {
@@ -1565,7 +1565,7 @@ func (a *app) restoreVersion(v safety.Version) {
 	} else {
 		a.reload("")
 	}
-	a.status = "已恢复到 " + v.At.Local().Format("2006-01-02 15:04:05") + " 版本"
+	a.status = i18n.T("versions.restored", map[string]any{"Time": v.At.Local().Format("2006-01-02 15:04:05")})
 }
 
 // versionPreviewOverlay shows one snapshot read-only; a click on the dimmed
@@ -1886,9 +1886,9 @@ func (a *app) topbar(c *ui.Context) {
 
 func (a *app) pickFolder() {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Title:       "打开文件夹",
+		Title:       i18n.T("app.openFolderTitle"),
 		DefaultPath: a.root,
-		ButtonLabel: "打开",
+		ButtonLabel: i18n.T("app.openButton"),
 		Directory:   true,
 	})
 	if err != nil {
@@ -1914,19 +1914,19 @@ func (a *app) exportFile(rel string) {
 		return
 	}
 	def := filepath.Join(a.root, strings.TrimSuffix(filepath.Base(rel), filepath.Ext(rel))+".html")
-	out, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: "导出 HTML", DefaultPath: def})
+	out, err := mygo.Dialog.Save(mygo.SaveDialogOptions{Title: i18n.T("app.exportHTMLTitle"), DefaultPath: def})
 	if err != nil {
-		a.opErr = "导出失败：" + err.Error()
+		a.opErr = i18n.T("dp.exportFailed", map[string]any{"Error": err.Error()})
 		return
 	}
 	if out == "" {
 		return
 	}
 	if err := export.ExportHTML(a.root, rel, out); err != nil {
-		a.opErr = "导出失败：" + err.Error()
+		a.opErr = i18n.T("dp.exportFailed", map[string]any{"Error": err.Error()})
 		return
 	}
-	a.status = "已导出 HTML"
+	a.status = i18n.T("app.exportedHTML")
 }
 
 func (a *app) sidebarView(c *ui.Context) {
@@ -1942,9 +1942,9 @@ func (a *app) sidebarView(c *ui.Context) {
 			a.openFirstSearchHit()
 		}
 		ui.Row(c).PaddingX(0).Children(func() {
-			count := fmt.Sprintf("%d 篇文档", a.fileCount)
+			count := i18n.T("app.countDocs", map[string]any{"Count": a.fileCount})
 			if a.searching() {
-				count = fmt.Sprintf("%d 个结果", len(a.searchHits))
+				count = i18n.T("app.countResults", map[string]any{"Count": len(a.searchHits)})
 			}
 			ui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Grow(1)
 			re := ui.Button(c, ".*").Label(i18n.T("app.searchRegex")).Tooltip(i18n.T("app.searchRegex")).FontSize(11).Width(24).Height(22).Padding(0, 0)
@@ -2339,17 +2339,17 @@ func (a *app) docxEditorView(c *ui.Context) {
 			ui.Text(c, i18n.T("app.xmlEditHint")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 			btn := ui.Button(c, i18n.T("app.tableBtn")).Label(i18n.T("app.tableBtn")).Tooltip(i18n.T("app.tableTooltip")).FontSize(12)
 			btn.PopoverMenuButton(func(m *ui.Menu) {
-				if m.Item("合并单元格").Disabled(!a.xmlTableReady()).Chosen() {
+				if m.Item(i18n.T("table.mergeCells")).Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableMerge()
 				}
-				if m.Item("拆分单元格").Disabled(!a.xmlTableReady()).Chosen() {
+				if m.Item(i18n.T("table.splitCells")).Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableSplit()
 				}
 				m.Separator()
-				if m.Item("列宽 +20").Disabled(!a.xmlTableReady()).Chosen() {
+				if m.Item(i18n.T("table.colWidthPlus")).Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableColWidth(20)
 				}
-				if m.Item("列宽 -20").Disabled(!a.xmlTableReady()).Chosen() {
+				if m.Item(i18n.T("table.colWidthMinus")).Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableColWidth(-20)
 				}
 			})
@@ -2383,13 +2383,13 @@ func (a *app) activeRichDoc() *richtext.Document {
 // structured editing has no table model and never reaches this path.
 func (a *app) applyTableOp(op tableOp) {
 	if a.kind != library.Markdown || a.rt == nil {
-		a.status = "光标不在表格中"
+		a.status = i18n.T("table.noTable")
 		return
 	}
 	caret, _ := a.rt.Selection()
 	next, caret2, ok := editTable(a.rt.Text(), caret, op)
 	if !ok {
-		a.status = "光标不在表格中"
+		a.status = i18n.T("table.noTable")
 		return
 	}
 	a.rt.Edit(func(e *richtext.Edit) {
@@ -2399,13 +2399,13 @@ func (a *app) applyTableOp(op tableOp) {
 	a.markDirty()
 	switch op {
 	case tableRowBelow:
-		a.status = "表格：已插入行"
+		a.status = i18n.T("table.rowInserted")
 	case tableRowDelete:
-		a.status = "表格：已删除行"
+		a.status = i18n.T("table.rowDeleted")
 	case tableColumnRight:
-		a.status = "表格：已插入列"
+		a.status = i18n.T("table.colInserted")
 	case tableColumnDelete:
-		a.status = "表格：已删除列"
+		a.status = i18n.T("table.colDeleted")
 	}
 }
 
@@ -2472,7 +2472,7 @@ func (a *app) findNext(forward bool) {
 		}
 	}
 	if at < 0 {
-		a.findErr = "没有匹配"
+		a.findErr = i18n.T("app.noMatch")
 		return
 	}
 	a.findErr = ""
@@ -2511,7 +2511,7 @@ func (a *app) replaceFind() {
 func (a *app) compileFindRegex() (*regexp.Regexp, bool) {
 	re, err := regexp.Compile("(?i)" + a.findQuery)
 	if err != nil {
-		a.findErr = "正则错误：" + err.Error()
+		a.findErr = i18n.T("app.regexError", map[string]any{"Error": err.Error()})
 		return nil, false
 	}
 	a.findErr = ""
@@ -2536,12 +2536,12 @@ func (a *app) findNextRegex(doc *richtext.Document, forward bool) {
 	}
 	full := doc.Text().String()
 	if full == "" {
-		a.findErr = "没有匹配"
+		a.findErr = i18n.T("app.noMatch")
 		return
 	}
 	matches := re.FindAllStringIndex(full, -1)
 	if len(matches) == 0 {
-		a.findErr = "没有匹配"
+		a.findErr = i18n.T("app.noMatch")
 		return
 	}
 	anchor, caret := doc.Selection()
@@ -2620,7 +2620,7 @@ func (a *app) findBar(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Row(c).WidthPercent(100).Padding(10, 52, 0, 52).Gap(6).Children(func() {
-		q := ui.SearchField(c, &a.findQuery).Placeholder("查找").Width(180)
+		q := ui.SearchField(c, &a.findQuery).Placeholder(i18n.T("app.findPlaceholder")).Width(180)
 		if a.findFocus {
 			q.Focus()
 			a.findFocus = false
@@ -2628,7 +2628,7 @@ func (a *app) findBar(c *ui.Context) {
 		if q.Changed() {
 			a.findNext(true)
 		}
-		reBtn := ui.Button(c, ".*").Label("正则查找").Tooltip("正则查找").FontSize(11).Width(24).Height(22).Padding(0, 0)
+		reBtn := ui.Button(c, ".*").Label(i18n.T("app.findRegexLabel")).Tooltip(i18n.T("app.findRegexLabel")).FontSize(11).Width(24).Height(22).Padding(0, 0)
 		if a.findRegex {
 			reBtn.Background(rowSelected(t))
 		}
@@ -2642,7 +2642,7 @@ func (a *app) findBar(c *ui.Context) {
 		if ui.Button(c, i18n.T("app.findNext")).Clicked() {
 			a.findNext(true)
 		}
-		ui.SearchField(c, &a.findReplace).Placeholder("替换为").Width(160)
+		ui.SearchField(c, &a.findReplace).Placeholder(i18n.T("app.replacePlaceholder")).Width(160)
 		if ui.Button(c, i18n.T("app.findReplace")).Clicked() {
 			a.replaceFind()
 		}
@@ -2666,9 +2666,9 @@ func (a *app) markdownSourceView(c *ui.Context, editing bool) {
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
 			ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
-				label := "Markdown 源码 · 只读；切到编辑可无损修改"
+				label := i18n.T("app.mdSourceReadonly")
 				if editing {
-					label = "Markdown 源码编辑 · 直接写回原文，不做富文本规范化"
+					label = i18n.T("app.mdSourceEditing")
 				}
 				ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted)
 				if editing {
@@ -2730,16 +2730,16 @@ func (a *app) markdownEditor(c *ui.Context) {
 			}
 			table := ui.Button(c, "表格…").Label(i18n.T("app.tableBtn")).Tooltip(i18n.T("app.tableMenuTooltip")).FontSize(12)
 			table.PopoverMenuButton(func(m *ui.Menu) {
-				if m.Item("下插一行").Chosen() {
+				if m.Item(i18n.T("table.rowBelow")).Chosen() {
 					a.applyTableOp(tableRowBelow)
 				}
-				if m.Item("删除当前行").Chosen() {
+				if m.Item(i18n.T("table.rowDelete")).Chosen() {
 					a.applyTableOp(tableRowDelete)
 				}
-				if m.Item("右插一列").Chosen() {
+				if m.Item(i18n.T("table.colRight")).Chosen() {
 					a.applyTableOp(tableColumnRight)
 				}
-				if m.Item("删除当前列").Chosen() {
+				if m.Item(i18n.T("table.colDelete")).Chosen() {
 					a.applyTableOp(tableColumnDelete)
 				}
 				m.Separator()
@@ -2890,57 +2890,57 @@ func (a *app) stateLabel() string {
 	case library.Markdown:
 		if a.editing || a.mdCodeEditing {
 			if a.saveErr != "" {
-				return "保存失败"
+				return i18n.T("state.saveFailed")
 			}
 			if a.dirty {
-				return "未保存…"
+				return i18n.T("state.unsaved")
 			}
 			if a.mdCodeEditing {
-				return "源码编辑 · 已保存"
+				return i18n.T("state.sourceEditingSaved")
 			}
-			return "编辑中 · 已保存"
+			return i18n.T("state.editingSaved")
 		}
 		if a.saveErr != "" {
-			return "保存失败"
+			return i18n.T("state.saveFailed")
 		}
 		if a.mdSource {
 			return i18n.T("dt.source")
 		}
-		return "可编辑"
+		return i18n.T("state.editable")
 	case library.DocxXML:
 		if a.xmlEditing {
 			if a.saveErr != "" {
-				return "保存失败"
+				return i18n.T("state.saveFailed")
 			}
 			if a.dirty {
-				return "未保存…"
+				return i18n.T("state.unsaved")
 			}
 			if a.xmlStructured {
-				return "结构化编辑 · 已保存"
+				return i18n.T("state.structuredEditingSaved")
 			}
-			return "源码编辑 · 已保存"
+			return i18n.T("state.sourceEditingSaved")
 		}
 		if a.saveErr != "" {
-			return "保存失败"
+			return i18n.T("state.saveFailed")
 		}
 		if a.xmlSource {
 			return i18n.T("dt.source")
 		}
 		if a.xmlStructured {
-			return "结构化阅读"
+			return i18n.T("state.structuredReading")
 		}
-		return "阅读"
+		return i18n.T("state.reading")
 	case library.DataTable:
 		if a.saveErr != "" {
-			return "保存失败"
+			return i18n.T("state.saveFailed")
 		}
 		if a.dirty {
-			return "未保存…"
+			return i18n.T("state.unsaved")
 		}
 		if a.dtSource {
 			return i18n.T("dt.source")
 		}
-		return "数据表 · 已保存"
+		return i18n.T("state.dtSaved")
 	default:
 		return i18n.T("ap.badgeReadonly")
 	}
@@ -2978,14 +2978,14 @@ func (a *app) documentHeader(c *ui.Context) {
 		if a.kind == library.Markdown || a.kind == library.DocxXML {
 			label := i18n.T("ext.outlineTitle")
 			if a.outlineOpen {
-				label = "收起大纲"
+				label = i18n.T("app.outlineCollapse")
 			}
 			if ui.Button(c, label).Clicked() {
 				a.outlineOpen = !a.outlineOpen
 			}
 			open, solved, orphan := a.commentCounts()
-			badge := ui.Button(c, fmt.Sprintf("评论 · %d", open))
-			badge.Tooltip(fmt.Sprintf("未解决 %d / 已解决 %d / 已失效 %d", open, solved, orphan))
+			badge := ui.Button(c, i18n.T("cm.badge", map[string]any{"Open": open}))
+			badge.Tooltip(i18n.T("cm.summary", map[string]any{"Open": open, "Solved": solved, "Orphan": orphan}))
 			if badge.Clicked() {
 				a.toggleComments()
 			}
@@ -2998,19 +2998,19 @@ func (a *app) documentHeader(c *ui.Context) {
 			a.exportMenu(c)
 			a.infoButton(c)
 		}
-		splitLabel := "分屏"
+		splitLabel := i18n.T("split.toggle")
 		if a.splitOn {
-			splitLabel = "关闭分屏"
+			splitLabel = i18n.T("split.close")
 		}
-		if ui.Button(c, splitLabel).Tooltip("切换分屏（⌘\\）").Clicked() {
+		if ui.Button(c, splitLabel).Tooltip(i18n.T("split.tooltip")).Clicked() {
 			a.toggleSplit()
 		}
 		if a.splitOn {
-			orient := "上下"
+			orient := i18n.T("split.orientStacked")
 			if a.splitVertical {
-				orient = "左右"
+				orient = i18n.T("split.orientSide")
 			}
-			if ui.Button(c, orient).Tooltip("切换分屏方向").Clicked() {
+			if ui.Button(c, orient).Tooltip(i18n.T("split.orientTooltip")).Clicked() {
 				a.toggleSplitOrientation()
 			}
 		}
@@ -3036,9 +3036,9 @@ func (a *app) documentHeader(c *ui.Context) {
 		}
 		switch a.kind {
 		case library.Markdown:
-			label := "编辑"
+			label := i18n.T("app.edit")
 			if a.editing || a.mdCodeEditing {
-				label = "完成"
+				label = i18n.T("app.done")
 			}
 			if ui.Button(c, label).Clicked() {
 				a.toggleEdit()
@@ -3046,16 +3046,16 @@ func (a *app) documentHeader(c *ui.Context) {
 			if !a.editing && !a.mdCodeEditing {
 				sourceLabel := i18n.T("dt.source")
 				if a.mdSource {
-					sourceLabel = "阅读"
+					sourceLabel = i18n.T("state.reading")
 				}
 				if ui.Button(c, sourceLabel).Clicked() {
 					a.toggleMarkdownSource()
 				}
 			}
 		case library.DocxXML:
-			label := "编辑"
+			label := i18n.T("app.edit")
 			if a.xmlEditing {
-				label = "完成"
+				label = i18n.T("app.done")
 			}
 			if ui.Button(c, label).Clicked() {
 				a.toggleEdit()
@@ -3063,7 +3063,7 @@ func (a *app) documentHeader(c *ui.Context) {
 			if !a.xmlEditing {
 				sourceLabel := i18n.T("dt.source")
 				if a.xmlSource {
-					sourceLabel = "阅读"
+					sourceLabel = i18n.T("state.reading")
 				}
 				if ui.Button(c, sourceLabel).Clicked() {
 					a.xmlSource = !a.xmlSource

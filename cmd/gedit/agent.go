@@ -9,23 +9,9 @@ import (
 	"github.com/gexiaosen/gedit/internal/agent"
 )
 
-const agentHelp = `用法: gedit agent run <动作> [--dry-run|--apply] [--args '<json>']
-
-内置动作（不依赖外部模型 API）:
-  read-doc        读文档      参数: path
-  search-library  搜索库      参数: query
-  replace-text    替换文本    参数: path, old, new
-  new-doc         新建文档    参数: path, title, body
-  insert-block    插入块      参数: path, text
-  organize-tags   整理标签    参数: path
-
-默认 dry-run 只预览受影响文件与变更片段，不写盘；--apply 经原子写与
-版本快照落盘，并追加到 .gedit/agent-log.jsonl 历史。
-`
-
 func (c *cli) cmdAgent(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, agentHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.agent"))
 		return exitOK
 	}
 	if len(argv) == 0 || argv[0] != "run" {
@@ -35,7 +21,7 @@ func (c *cli) cmdAgent(argv []string) int {
 }
 
 func (c *cli) cmdAgentRun(argv []string) int {
-	fs := newFlagSet("agent run", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, agentHelp) })
+	fs := newFlagSet("agent run", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.agent")) })
 	dryRun := fs.Bool("dry-run", false, "只预览，不写盘（默认）")
 	apply := fs.Bool("apply", false, "应用计划：原子写 + 版本快照 + 写历史")
 	argsJSON := fs.String("args", "{}", "动作参数 JSON 对象")

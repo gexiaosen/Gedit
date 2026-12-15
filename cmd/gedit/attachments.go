@@ -16,18 +16,6 @@ import (
 // gedit attachments undo [回收站名称]           撤销最近一次（或指定）清理
 // gedit attachments list                        列出历史清理记录
 
-const attachmentsHelp = `用法:
-  gedit attachments unused [--json]
-      列出未被任何文档引用的附件：相对路径、大小、修改时间、引用它的文档。
-  gedit attachments clean [--apply] [--dry-run]
-      默认仅预览（dry-run）；--apply 把未引用附件移入 .gedit/trash/attachments-<时间戳>/，
-      写 manifest.json（原路径、大小、SHA-256），删除前先写一份安全快照；可撤销。
-  gedit attachments undo [回收站名称]
-      撤销最近一次（或指定名称）清理，把附件按 manifest 移回原处；目标已存在则拒绝覆盖。
-  gedit attachments list
-      列出历史清理记录：名称、文件数、字节数、时间。
-`
-
 type attachRow struct {
 	Rel          string   `json:"rel"`
 	Size         int64    `json:"size"`
@@ -37,7 +25,7 @@ type attachRow struct {
 
 func (c *cli) cmdAttachments(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, attachmentsHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.attachments"))
 		if len(argv) == 0 {
 			return c.failUsage("attachments 需要子命令: unused / clean / undo / list")
 		}
@@ -67,7 +55,7 @@ func (c *cli) attachPlan() (*attachclean.Plan, int) {
 }
 
 func (c *cli) attachUnused(argv []string) int {
-	fs := newFlagSet("attachments unused", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, attachmentsHelp) })
+	fs := newFlagSet("attachments unused", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.attachments")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 attachments unused 参数: %v", err)
 	}
@@ -99,7 +87,7 @@ func (c *cli) attachUnused(argv []string) int {
 }
 
 func (c *cli) attachClean(argv []string) int {
-	fs := newFlagSet("attachments clean", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, attachmentsHelp) })
+	fs := newFlagSet("attachments clean", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.attachments")) })
 	apply := fs.Bool("apply", false, "把未引用附件移入附件回收站（默认为预览）")
 	dryRun := fs.Bool("dry-run", false, "仅预览，不移动文件（默认行为）")
 	if err := fs.Parse(reorderArgs(argv, []string{"apply", "dry-run"}, nil)); err != nil {
@@ -136,7 +124,7 @@ func (c *cli) attachClean(argv []string) int {
 }
 
 func (c *cli) attachUndo(argv []string) int {
-	fs := newFlagSet("attachments undo", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, attachmentsHelp) })
+	fs := newFlagSet("attachments undo", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.attachments")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 attachments undo 参数: %v", err)
 	}
@@ -162,7 +150,7 @@ func (c *cli) attachUndo(argv []string) int {
 }
 
 func (c *cli) attachList(argv []string) int {
-	fs := newFlagSet("attachments list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, attachmentsHelp) })
+	fs := newFlagSet("attachments list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.attachments")) })
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 attachments list 参数: %v", err)
 	}
