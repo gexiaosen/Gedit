@@ -62,6 +62,16 @@ func parseComment(dec *xml.Decoder, start xml.StartElement) (*Thread, error) {
 	t.Solved = known["solved"] == "true" || known["solved-by"] != ""
 	t.SolvedBy = known["solved-by"]
 	t.SolvedAt = parseInt(known["solved-at"])
+	t.Orphaned = known["orphaned"] == "true"
+	if bi := known["block-index"]; bi != "" || known["quote-hash"] != "" {
+		t.Anchor = &Anchor{
+			BlockIndex: int(parseInt(bi)),
+			BlockTag:   known["block-tag"],
+			RangeStart: int(parseInt(known["range-start"])),
+			RangeEnd:   int(parseInt(known["range-end"])),
+			QuoteHash:  known["quote-hash"],
+		}
+	}
 	for _, a := range extra {
 		t.SetAttr(a.Name, a.Value)
 	}
@@ -75,13 +85,19 @@ func parseComment(dec *xml.Decoder, start xml.StartElement) (*Thread, error) {
 		}
 		switch v := tok.(type) {
 		case xml.StartElement:
-			if v.Name.Local == "reply" {
+			switch v.Name.Local {
+			case "reply":
 				r, err := parseReply(dec, v)
 				if err != nil {
 					return nil, err
 				}
 				t.Replies = append(t.Replies, r)
-			} else {
+			case "reaction":
+				t.Reactions = append(t.Reactions, Reaction{Emoji: attrOf(v, "emoji"), Who: attrOf(v, "who")})
+				if err := skipElement(dec, v.Name.Local); err != nil {
+					return nil, err
+				}
+			default:
 				if err := skipElement(dec, v.Name.Local); err != nil {
 					return nil, err
 				}
@@ -194,10 +210,24 @@ func RenderThreads(threads []*Thread) string {
 		if t.SolvedAt > 0 {
 			fmt.Fprintf(&b, ` solved-at="%d"`, t.SolvedAt)
 		}
+		if t.Anchor != nil {
+			fmt.Fprintf(&b, ` block-index="%d"`, t.Anchor.BlockIndex)
+			if t.Anchor.BlockTag != "" {
+				fmt.Fprintf(&b, ` block-tag="%s"`, escAttr(t.Anchor.BlockTag))
+			}
+			fmt.Fprintf(&b, ` range-start="%d" range-end="%d"`, t.Anchor.RangeStart, t.Anchor.RangeEnd)
+			fmt.Fprintf(&b, ` quote-hash="%s"`, t.Anchor.QuoteHash)
+		}
+		if t.Orphaned {
+			b.WriteString(` orphaned="true"`)
+		}
 		for _, a := range t.Extra {
 			fmt.Fprintf(&b, ` %s="%s"`, escAttr(a.Name), escAttr(a.Value))
 		}
 		b.WriteString(">\n")
+		for _, rx := range t.Reactions {
+			fmt.Fprintf(&b, `    <reaction emoji="%s" who="%s"/>`+"\n", escAttr(rx.Emoji), escAttr(rx.Who))
+		}
 		for _, r := range t.Replies {
 			fmt.Fprintf(&b, `    <reply id="%s" by="%s" at="%d"`, escAttr(r.ID), escAttr(r.Author), r.At)
 			if r.Edited > 0 {
