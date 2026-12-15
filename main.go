@@ -376,8 +376,27 @@ func initialRoot() (string, error) {
 	if p := os.Getenv("GEDIT_LIBRARY"); p != "" {
 		return p, nil
 	}
-	if len(os.Args) > 1 {
-		return os.Args[1], nil
+	// The CLI names the library with --library/-L; accept the same spelling
+	// here so a command carried over from the CLI does not turn "-library"
+	// into a folder path. A bare positional path still wins.
+	args := os.Args[1:]
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case (a == "--library" || a == "-library" || a == "-L") && i+1 < len(args):
+			if p := args[i+1]; p != "" {
+				return p, nil
+			}
+		case strings.HasPrefix(a, "--library="):
+			if p := strings.TrimPrefix(a, "--library="); p != "" {
+				return p, nil
+			}
+		}
+	}
+	for _, a := range args {
+		if a != "" && !strings.HasPrefix(a, "-") {
+			return a, nil
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {

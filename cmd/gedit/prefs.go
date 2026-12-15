@@ -22,6 +22,7 @@ const prefsHelp = `用法: gedit prefs [子命令] [参数]
  vimKeys vimClipboard childPages language
  autoSaveMs smartPunctuation tabWidth softWrap pastePlainText
  autoPair codeWrapIndent bodyZoom
+ customTheme folderLayout folderSort folderSortDesc autostart
 `
 
 // prefAccessor reads or writes one Settings field. The setters only parse the
@@ -39,6 +40,7 @@ var prefOrder = []string{
 	"vimKeys", "vimClipboard", "childPages", "language",
 	"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText",
 	"autoPair", "codeWrapIndent", "bodyZoom",
+	"customTheme", "folderLayout", "folderSort", "folderSortDesc", "autostart",
 }
 
 var prefRegistry = map[string]prefAccessor{
@@ -70,6 +72,11 @@ var prefRegistry = map[string]prefAccessor{
 	"autoPair":              {kind: "bool", get: func(p prefs.Settings) any { return p.AutoPair }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.AutoPair, v) }},
 	"codeWrapIndent":        {kind: "bool", get: func(p prefs.Settings) any { return p.CodeWrapIndent }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.CodeWrapIndent, v) }},
 	"bodyZoom":              {kind: "float", get: func(p prefs.Settings) any { return p.BodyZoom }, set: func(p *prefs.Settings, v string) error { return parseFloatPref(&p.BodyZoom, v) }},
+	"customTheme":           {kind: "string", get: func(p prefs.Settings) any { return p.CustomTheme }, set: func(p *prefs.Settings, v string) error { p.CustomTheme = v; return nil }},
+	"folderLayout":          {kind: "string", get: func(p prefs.Settings) any { return p.FolderLayout }, set: func(p *prefs.Settings, v string) error { p.FolderLayout = v; return nil }},
+	"folderSort":            {kind: "string", get: func(p prefs.Settings) any { return p.FolderSort }, set: func(p *prefs.Settings, v string) error { p.FolderSort = v; return nil }},
+	"folderSortDesc":        {kind: "bool", get: func(p prefs.Settings) any { return p.FolderSortDesc }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.FolderSortDesc, v) }},
+	"autostart":             {kind: "bool", get: func(p prefs.Settings) any { return p.Autostart }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.Autostart, v) }},
 }
 
 func (c *cli) cmdPrefs(argv []string) int {
