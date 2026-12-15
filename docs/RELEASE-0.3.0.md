@@ -123,7 +123,9 @@
 - 每批交付的门禁固定 8 条并在合并后用 master 重跑：`gofmt -l .`（无输出）、`go vet ./...`、`go build ./...`、`go test ./... -count=1`（48 包全 ok）、`GOFLAGS=-p=1 go test -race ./... -count=1`（无 DATA RACE）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./...`、`bash scripts/smoke.sh`（`==> 冒烟通过`）。
 - i18n 四语言（zh-Hans / en / ja / ar）键集一致，0.3.0 收口时各 857 键；键集与 `{{.占位符}}` 由 `internal/i18n/i18n_test.go` 与 `TestPrefsRegistryParity` 之类的一致性测试强制校验。
 - 版本口径：`mygo.json` 与 `internal/appver/appver.go` 同步升到 `0.3.0`；MCP `ServerVersion` 改为引用 `appver.Version`，不再各处硬编码。
-- 打包：`scripts/build-all.sh` 出 linux/amd64、linux/arm64、darwin/universal、windows/amd64 四套；macOS 由发布者本机构建签名。
+- 打包：`scripts/build-all.sh` 出 linux/amd64、linux/arm64、darwin/universal、windows/amd64 四套 GUI 产物；macOS 由发布者本机构建签名。
+- **CLI 是独立二进制**：GUI 安装包不带 `gedit` 命令行，CLI 由 `go build ./cmd/gedit` 单独产出（`scripts/release.sh` 的做法）。0.3.0 随包另附 `gedit-cli-0.3.0-{linux-amd64,linux-arm64,darwin-arm64,darwin-amd64,windows-amd64}`，两者同名时请分目录放置或用别名（如 `gcli`）。
+- 随包自检：`gedit-cli datatable types` 列出 10 类字段的 SQLite 亲和/存储/编码语义；`gedit-cli prefs get paragraphGap` 可读到 0.3.0 新增偏好键，说明 `prefs` 键表已与 `Settings` 对齐。
 
 ## 缺口收敛结果
 
