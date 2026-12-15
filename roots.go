@@ -39,6 +39,7 @@ func (a *app) bootLibrary() {
 	a.status = ""
 	a.query = ""
 	a.sessionLoaded = false
+	a.resetWindowState()
 	a.reload("")
 
 	// Drop pinned notes whose file is gone (deleted or moved outside), and

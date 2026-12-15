@@ -261,6 +261,25 @@ type app struct {
 	docPins   map[string]time.Time
 	lock      *safety.Lock
 	dropRel   string
+
+	// Split pane, secondary top-level windows and the quick-note overlay are
+	// wired in windows.go. The split pane and every secondary window keep
+	// their own tabs and active document through paneState; the library lock
+	// is shared once through lockGuard and released only when the last window
+	// closes.
+	splitOn        bool
+	splitVertical  bool
+	splitRatio     float32
+	splitFocus     int
+	splitPane      paneState
+	windows        []*topWindow
+	pendingWindows []session.WindowRecord
+	quickNoteOpen  bool
+	quickDraft     string
+	noteStatus     string
+	tray           *mygo.Tray
+	nextWinID      int
+	lockGuard      lockGuard
 }
 
 func newApp(root string) *app {
@@ -316,17 +335,31 @@ func (a *app) reload(query string) {
 }
 
 // sessionState serialises the open tabs (with their pinned flag) and the
-// active document for the session file.
+// active document for the session file: record 0 is the primary window
+// (main pane, split pane and split layout), and each following record is a
+// secondary top-level window. The legacy Tabs/Active/Recent fields mirror
+// record 0 for older builds.
 func (a *app) sessionState() session.State {
-	st := session.State{Active: a.openPath}
-	for _, p := range a.tabs {
-		st.Tabs = append(st.Tabs, session.Tab{Path: p, Pinned: a.pinned[p]})
+	rec := session.WindowRecord{
+		SplitOn:       a.splitOn,
+		SplitVertical: a.splitVertical,
+		SplitRatio:    a.splitRatio,
+		Split:         paneRecord(&a.splitPane),
 	}
+	for _, p := range a.tabs {
+		rec.Main.Tabs = append(rec.Main.Tabs, session.Tab{Path: p, Pinned: a.pinned[p]})
+	}
+	rec.Main.Active = a.openPath
 	for _, rel := range a.recent {
 		if f, ok := a.fileByRel(rel); ok {
-			st.Recent = append(st.Recent, f.Path)
+			rec.Main.Recent = append(rec.Main.Recent, f.Path)
 		}
 	}
+	st := session.State{Windows: []session.WindowRecord{rec}}
+	for _, w := range a.windows {
+		st.Windows = append(st.Windows, session.WindowRecord{Main: paneRecord(&w.pane)})
+	}
+	st.Tabs, st.Active, st.Recent = rec.Main.Tabs, rec.Main.Active, rec.Main.Recent
 	return st
 }
 
@@ -340,36 +373,53 @@ func (a *app) saveSession() {
 	_ = session.Save(a.root, a.sessionState())
 }
 
-// restoreSession loads the persisted tabs, drops the ones whose file is gone
-// through Validate, and reopens the active document when it differs from the
-// page the scan opened first.
+// restoreSession loads the persisted windows, drops tabs whose file is gone
+// through Validate, and reopens the active document of each pane when it
+// differs from the page the scan opened first. Secondary window records are
+// kept in pendingWindows and turned into native windows once the primary
+// window exists.
 func (a *app) restoreSession() {
 	st, err := session.Load(a.root)
 	if err != nil {
 		return
 	}
 	st = st.Validate(func(path string) bool { _, ok := a.fileAt(path); return ok })
+	recs := st.Windows
+	if len(recs) == 0 {
+		recs = st.Normalize()
+	}
+	rec0 := recs[0]
+
 	a.tabs = nil
 	a.pinned = map[string]bool{}
 	a.recent = nil
-	for _, p := range st.Recent {
+	for _, p := range rec0.Main.Recent {
 		if f, ok := a.fileAt(p); ok {
 			a.recent = append(a.recent, f.Rel)
 		}
 	}
-	for _, t := range st.Tabs {
+	for _, t := range rec0.Main.Tabs {
 		a.tabs = append(a.tabs, t.Path)
 		if t.Pinned {
 			a.pinned[t.Path] = true
 		}
 	}
-	if st.Active != "" && st.Active != a.openPath {
-		if f, ok := a.fileAt(st.Active); ok {
+	if rec0.Main.Active != "" && rec0.Main.Active != a.openPath {
+		if f, ok := a.fileAt(rec0.Main.Active); ok {
 			a.nav = true
 			a.open(f)
 			a.nav = false
 		}
 	}
+
+	a.splitOn = rec0.SplitOn
+	a.splitVertical = rec0.SplitVertical
+	a.splitRatio = rec0.SplitRatio
+	a.clampRatio()
+	a.splitPane = newPaneState(0)
+	a.applyPaneRecord(&a.splitPane, rec0.Split, func(path string) { _ = a.openInPane(&a.splitPane, path) })
+
+	a.pendingWindows = recs[1:]
 }
 
 // navigateBack and navigateForward walk the history without pushing the
@@ -1305,8 +1355,24 @@ func (a *app) view(c *ui.Context) {
 	if c.Shortcut(ui.Cmd, ui.KeyZ) {
 		a.requestUndo()
 	}
+	if !c.FocusTakesText() {
+		switch {
+		case c.Shortcut(ui.Cmd, ui.KeyBackslash):
+			a.toggleSplit()
+		case c.Shortcut(ui.Cmd, ui.Key1):
+			a.focusPane(0)
+		case c.Shortcut(ui.Cmd, ui.Key2):
+			a.focusPane(1)
+		case c.Shortcut(ui.Cmd, ui.KeyN):
+			a.openNewWindow("")
+		case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyN):
+			a.toggleQuickNote()
+		}
+	}
 	if c.Shortcut(0, ui.KeyEscape) {
 		switch {
+		case a.quickNoteOpen:
+			a.quickNoteOpen = false
 		case a.viewerOpen:
 			a.viewerOpen = false
 		case a.versionPreview != "":
@@ -1340,6 +1406,9 @@ func (a *app) view(c *ui.Context) {
 	}
 	a.dialogs(c)
 	a.paletteOverlay(c)
+	if a.quickNoteOpen {
+		a.quickNoteOverlay(c)
+	}
 }
 
 // requestUndo routes ⌘Z: the active rich editor keeps its own undo history,
@@ -1661,7 +1730,25 @@ func (a *app) readingPane(c *ui.Context) {
 	a.readingPaneBody(c)
 }
 
+// readingPaneBody lays out the primary pane, and when the split is on,
+// wraps it and the second pane in a draggable divider. The divider's share
+// is a percentage kept on splitRatio and persisted to the session.
 func (a *app) readingPaneBody(c *ui.Context) {
+	if a.splitOn {
+		a.clampRatio()
+		first := func() { a.readingPanePrimary(c) }
+		second := func() { a.paneView(c, &a.splitPane, paneSplit) }
+		if a.splitVertical {
+			ui.SplitVerticalPercent(c, &a.splitRatio, first, second).SplitGap(0).Fill()
+		} else {
+			ui.SplitPercent(c, &a.splitRatio, first, second).SplitGap(0).Fill()
+		}
+		return
+	}
+	a.readingPanePrimary(c)
+}
+
+func (a *app) readingPanePrimary(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Fill().Background(t.Surface).Shadow(-1, 0, 12, 0, ui.RGBA(0, 0, 0, 0.06)).Children(func() {
 		if a.trashOpen {
@@ -2426,6 +2513,22 @@ func (a *app) documentHeader(c *ui.Context) {
 			}
 			a.exportMenu(c)
 			a.infoButton(c)
+		}
+		splitLabel := "分屏"
+		if a.splitOn {
+			splitLabel = "关闭分屏"
+		}
+		if ui.Button(c, splitLabel).Tooltip("切换分屏（⌘\\）").Clicked() {
+			a.toggleSplit()
+		}
+		if a.splitOn {
+			orient := "上下"
+			if a.splitVertical {
+				orient = "左右"
+			}
+			if ui.Button(c, orient).Tooltip("切换分屏方向").Clicked() {
+				a.toggleSplitOrientation()
+			}
 		}
 		if ui.Button(c, "专注").Clicked() {
 			a.focus = true

@@ -415,6 +415,11 @@ func (a *app) fileMenu(m *ui.Menu, n *treeNode) {
 			a.toggleDocPin(n.file)
 		}
 	}
+	if !n.dir {
+		if m.Item("在新窗口打开").Chosen() {
+			a.openNewWindow(n.file.Rel)
+		}
+	}
 	if m.Item("重命名").Chosen() {
 		a.startRename(n)
 	}

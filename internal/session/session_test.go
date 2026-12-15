@@ -324,3 +324,83 @@ func TestValidateDropsMissingRecent(t *testing.T) {
 		t.Fatalf("recent = %v, want only /l/a.md", st.Recent)
 	}
 }
+
+func TestLegacySingleWindowFormatNormalizes(t *testing.T) {
+	dir := t.TempDir()
+	old := `{"tabs":[{"path":"/l/a.md","pinned":true},{"path":"/l/b.md","pinned":false}],"active":"/l/b.md","recent":["/l/a.md"]}`
+	if err := os.MkdirAll(filepath.Join(dir, ".gedit"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gedit", "session.json"), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st = st.Validate(func(p string) bool { return true })
+	if len(st.Windows) != 1 {
+		t.Fatalf("windows = %d, want 1", len(st.Windows))
+	}
+	w := st.Windows[0]
+	if w.Main.Active != "/l/b.md" || len(w.Main.Tabs) != 2 {
+		t.Fatalf("main pane = %+v", w.Main)
+	}
+	if !w.Main.Tabs[0].Pinned || w.Main.Tabs[1].Pinned {
+		t.Errorf("pinned flags = %+v", w.Main.Tabs)
+	}
+	if len(w.Main.Recent) != 1 || w.Main.Recent[0] != "/l/a.md" {
+		t.Errorf("recent = %v", w.Main.Recent)
+	}
+}
+
+func TestMultiWindowSessionRoundtrip(t *testing.T) {
+	dir := t.TempDir()
+	st := State{Windows: []WindowRecord{
+		{
+			Main:    PaneRecord{Tabs: []Tab{{Path: "/l/a.md"}}, Active: "/l/a.md"},
+			SplitOn: true, SplitVertical: true, SplitRatio: 62,
+			Split: PaneRecord{Tabs: []Tab{{Path: "/l/b.md"}}, Active: "/l/b.md"},
+		},
+		{Main: PaneRecord{Tabs: []Tab{{Path: "/l/c.md"}}, Active: "/l/c.md"}},
+	}}
+	if err := Save(dir, st); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = got.Validate(func(p string) bool { return true })
+	if len(got.Windows) != 2 {
+		t.Fatalf("windows = %d, want 2", len(got.Windows))
+	}
+	w0, w1 := got.Windows[0], got.Windows[1]
+	if !w0.SplitOn || !w0.SplitVertical || w0.SplitRatio != 62 {
+		t.Errorf("split layout = on %v vertical %v ratio %v", w0.SplitOn, w0.SplitVertical, w0.SplitRatio)
+	}
+	if w0.Split.Active != "/l/b.md" || len(w0.Split.Tabs) != 1 {
+		t.Errorf("split pane = %+v", w0.Split)
+	}
+	if w1.Main.Active != "/l/c.md" {
+		t.Errorf("secondary window active = %q", w1.Main.Active)
+	}
+	if got.Active != "/l/a.md" || len(got.Tabs) != 1 {
+		t.Errorf("legacy mirror = tabs %v active %q", got.Tabs, got.Active)
+	}
+}
+
+func TestValidateDropsSplitWithoutTabs(t *testing.T) {
+	st := State{Windows: []WindowRecord{{
+		Main:    PaneRecord{Active: "/l/a.md"},
+		SplitOn: true,
+		Split:   PaneRecord{Active: "/l/gone"},
+	}}}
+	st = st.Validate(func(p string) bool { return p == "/l/a.md" })
+	if st.Windows[0].SplitOn {
+		t.Error("split kept after its second pane lost every tab")
+	}
+	if st.Windows[0].SplitRatio != 50 {
+		t.Errorf("ratio = %v, want restored default 50", st.Windows[0].SplitRatio)
+	}
+}

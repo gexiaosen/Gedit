@@ -43,6 +43,10 @@ func main() {
 	if lock != nil {
 		a.lock = lock
 	}
+	// The lock is shared by every open window through the guard; secondary
+	// windows never acquire their own, so the second window does not fail
+	// with ErrLocked. It is released only when the last window closes.
+	a.lockGuard.attach(lock)
 	// Test hook: open a page by name and optionally start its editor,
 	// so the installed build can be checked without clicking the list.
 	if name := os.Getenv("GEDIT_OPEN"); name != "" {
@@ -53,14 +57,8 @@ func main() {
 			}
 		}
 	}
-	if name := os.Getenv("GEDIT_OPEN2"); name != "" {
-		for _, f := range a.visible {
-			if f.Rel == name {
-				a.open(f)
-				break
-			}
-		}
-	}
+	// GEDIT_OPEN2 opens the second split pane or secondary window; it is
+	// applied once the primary window exists, in applyWindowQAHooks.
 	if os.Getenv("GEDIT_TRASH") == "1" {
 		a.openTrash()
 	}
@@ -203,8 +201,17 @@ func main() {
 			a.win.SetTitle("Gedit — " + filepath.Base(a.root))
 			a.win.OnClose(func(*mygo.CloseEvent) {
 				a.saveNow()
+				a.closePrimaryWindow()
 			})
 		}
+		// Reopen the secondary windows persisted in the session.
+		for _, rec := range a.pendingWindows {
+			w := a.openNewWindow("")
+			a.applyPaneRecord(&w.pane, rec.Main, func(path string) { _ = a.openInPane(&w.pane, path) })
+		}
+		a.pendingWindows = nil
+		a.setupTrayAndShortcuts()
+		a.applyWindowQAHooks()
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

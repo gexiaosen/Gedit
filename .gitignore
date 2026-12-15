@@ -4,3 +4,8 @@ mygo_windows_*.syso
 .gedit/lock
 .gedit/session.json
 .gedit/settings.json
+screenshots/windows/gedit
+screenshots/windows/lib-*
+screenshots/windows/xdg/
+screenshots/windows/*.log
+screenshots/windows/.*

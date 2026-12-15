@@ -153,6 +153,9 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:focus", Title: "专注模式"},
 		{ID: "cmd:trash", Title: "回收站"},
 		{ID: "cmd:close", Title: "关闭当前标签", Disabled: a.openPath == ""},
+		{ID: "cmd:newwindow", Title: "新建窗口", Detail: "同一库的独立窗口", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
+		{ID: "cmd:split", Title: "切换分屏", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyBackslash}},
+		{ID: "cmd:note", Title: "快速笔记", Detail: "追加一行到 收件箱.md", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyN}},
 		{ID: "cmd:back", Title: "后退", Disabled: !a.hist.CanBack()},
 		{ID: "cmd:forward", Title: "前进", Disabled: !a.hist.CanForward()},
 		{ID: "cmd:shortcuts", Title: "快捷键一览", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeySlash}},
@@ -227,6 +230,12 @@ func (a *app) runCommand(id string) {
 		a.openTrash()
 	case "close":
 		a.closeTab(a.openPath)
+	case "newwindow":
+		a.openNewWindow("")
+	case "split":
+		a.toggleSplit()
+	case "note":
+		a.openQuickNote()
 	case "back":
 		a.navigateBack()
 	case "forward":
@@ -249,6 +258,10 @@ func shortcutRows() []shortcutRow {
 		{"⌘Z", "撤销编辑，或撤销最近一次文件操作"},
 		{"Esc", "关闭弹层；专注模式下退出专注"},
 		{"⌘S", "立即保存当前文档"},
+		{"⌘\\", "切换分屏"},
+		{"⌘1 / ⌘2", "聚焦主栏 / 第二栏"},
+		{"⌘N", "新建窗口"},
+		{"⌘⇧N", "快速笔记"},
 	}
 }
 

@@ -19,15 +19,88 @@ type Tab struct {
 	Pinned bool   `json:"pinned"`
 }
 
+// PaneRecord is the persisted open state of one pane: its tabs, the active
+// document and the recent list. The split pane and every secondary window
+// keep their own record, so closing and reopening a window restores where
+// each pane was.
+type PaneRecord struct {
+	Tabs   []Tab    `json:"tabs"`
+	Active string   `json:"active"`
+	Recent []string `json:"recent,omitempty"`
+}
+
+// WindowRecord persists one top-level window: its main pane, and when the
+// window shows a split, the second pane plus the split layout (direction
+// and the first pane's share, 1..99 percent).
+type WindowRecord struct {
+	Main          PaneRecord `json:"main"`
+	Split         PaneRecord `json:"split,omitempty"`
+	SplitOn       bool       `json:"splitOn,omitempty"`
+	SplitVertical bool       `json:"splitVertical,omitempty"`
+	SplitRatio    float32    `json:"splitRatio,omitempty"`
+}
+
 // State is what Save writes and Load reads: the open tabs and the path of
 // the active one.
+//
+// Windows is the per-window record list. Older builds persisted only the
+// legacy Tabs, Active and Recent fields; Normalize maps that single-window
+// format onto Windows[0] so a new build opens an old session and vice
+// versa.
 type State struct {
-	Tabs   []Tab  `json:"tabs"`
-	Active string `json:"active"`
-	// Recent lists the documents opened most recently, newest first, by
-	// absolute path. It feeds the palette's first screen; a path that no
-	// longer exists is dropped on load rather than blocking the rest.
-	Recent []string `json:"recent,omitempty"`
+	Tabs    []Tab          `json:"tabs"`
+	Active  string         `json:"active"`
+	Recent  []string       `json:"recent,omitempty"`
+	Windows []WindowRecord `json:"windows,omitempty"`
+}
+
+// Normalize returns the window records the session holds, mapping the legacy
+// single-window fields onto the first record when Windows is empty. An empty
+// session normalizes to one empty record.
+func (st State) Normalize() []WindowRecord {
+	if len(st.Windows) > 0 {
+		return st.Windows
+	}
+	return []WindowRecord{{Main: PaneRecord{
+		Tabs:   st.Tabs,
+		Active: st.Active,
+		Recent: st.Recent,
+	}}}
+}
+
+// validatePane drops tabs whose path no longer exists, falls back to the
+// first remaining tab when the active path is missing, and cleans the recent
+// list. The exists check is supplied by the caller so this package stays
+// independent of the library scanner.
+func validatePane(p PaneRecord, exists func(string) bool) PaneRecord {
+	kept := make([]Tab, 0, len(p.Tabs))
+	activeKept := false
+	for _, t := range p.Tabs {
+		if t.Path == "" || !exists(t.Path) {
+			continue
+		}
+		kept = append(kept, t)
+		if t.Path == p.Active {
+			activeKept = true
+		}
+	}
+	active := p.Active
+	if !activeKept {
+		active = ""
+		if len(kept) > 0 {
+			active = kept[0].Path
+		}
+	}
+	recent := make([]string, 0, len(p.Recent))
+	seen := map[string]bool{}
+	for _, r := range p.Recent {
+		if r == "" || seen[r] || !exists(r) {
+			continue
+		}
+		seen[r] = true
+		recent = append(recent, r)
+	}
+	return PaneRecord{Tabs: kept, Active: active, Recent: recent}
 }
 
 // Ordered returns the tabs for display: pinned tabs first, then unpinned
@@ -47,39 +120,36 @@ func (st State) Ordered() []Tab {
 	return out
 }
 
-// Validate drops tabs whose path no longer exists, and falls back to the
-// first remaining tab when the active path is missing or invalid. The
-// exists check is supplied by the caller so this package stays independent
-// of the library scanner.
+// Validate drops tabs whose path no longer exists in every persisted pane,
+// falls back to the first remaining tab when an active path is missing, and
+// drops a split whose second pane lost all of its tabs. The exists check is
+// supplied by the caller so this package stays independent of the library
+// scanner. The returned State also mirrors record 0 back onto the legacy
+// fields for older readers.
 func (st State) Validate(exists func(string) bool) State {
-	kept := make([]Tab, 0, len(st.Tabs))
-	activeKept := false
-	for _, t := range st.Tabs {
-		if t.Path == "" || !exists(t.Path) {
-			continue
+	recs := st.Normalize()
+	out := make([]WindowRecord, 0, len(recs))
+	for _, r := range recs {
+		r.Main = validatePane(r.Main, exists)
+		r.Split = validatePane(r.Split, exists)
+		if r.SplitOn && len(r.Split.Tabs) == 0 {
+			r.SplitOn = false
 		}
-		kept = append(kept, t)
-		if t.Path == st.Active {
-			activeKept = true
+		if r.SplitRatio <= 0 || r.SplitRatio > 100 {
+			r.SplitRatio = 50
 		}
+		out = append(out, r)
 	}
-	active := st.Active
-	if !activeKept {
-		active = ""
-		if len(kept) > 0 {
-			active = kept[0].Path
-		}
+	if len(out) == 0 {
+		out = []WindowRecord{{}}
 	}
-	recent := make([]string, 0, len(st.Recent))
-	seen := map[string]bool{}
-	for _, p := range st.Recent {
-		if p == "" || seen[p] || !exists(p) {
-			continue
-		}
-		seen[p] = true
-		recent = append(recent, p)
+	first := out[0].Main
+	return State{
+		Tabs:    first.Tabs,
+		Active:  first.Active,
+		Recent:  first.Recent,
+		Windows: out,
 	}
-	return State{Tabs: kept, Active: active, Recent: recent}
 }
 
 // sessionPath resolves the session file under the library root, creating
@@ -98,6 +168,14 @@ func Save(root string, st State) error {
 	}
 	if st.Tabs == nil {
 		st.Tabs = []Tab{}
+	}
+	for i := range st.Windows {
+		if st.Windows[i].Main.Tabs == nil {
+			st.Windows[i].Main.Tabs = []Tab{}
+		}
+		if st.Windows[i].Split.Tabs == nil {
+			st.Windows[i].Split.Tabs = []Tab{}
+		}
 	}
 	data, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
