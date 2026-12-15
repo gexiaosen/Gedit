@@ -231,7 +231,39 @@ func (a *app) importMenu(c *ui.Context) {
 		if m.Item("Logseq").Chosen() {
 			a.importSource(importer.SourceLogseq)
 		}
+		if m.Item(i18n.T("dp.importSiyuan")).Chosen() {
+			a.importSiyuan()
+		}
 	}, ui.PopoverMenuButtonOptions{Open: &a.importMenuOpen})
+}
+
+// importSiyuan converts a SiYuan workspace (.sy block trees) into Markdown
+// documents in the current library; the plan is applied directly because the
+// folder dialog already confirmed the source.
+func (a *app) importSiyuan() {
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Title:       i18n.T("dp.importTitle"),
+		Directory:   true,
+		DefaultPath: a.root,
+	})
+	if err != nil {
+		a.opErr = "导入失败：" + err.Error()
+		return
+	}
+	if len(paths) == 0 {
+		return
+	}
+	rep, err := importer.ImportSiyuan(paths[0], a.root, true)
+	if err != nil {
+		a.opErr = "导入失败：" + err.Error()
+		return
+	}
+	if !a.rescan() {
+		return
+	}
+	a.status = i18n.T("dp.importResult", map[string]any{
+		"Docs": len(rep.Docs), "Skipped": len(rep.Skipped) + len(rep.Failed), "Assets": len(rep.Attachments),
+	})
 }
 
 func (a *app) importSource(kind importer.Source) {

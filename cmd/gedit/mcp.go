@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/gexiaosen/gedit/internal/mcp"
@@ -33,9 +34,23 @@ func (c *cli) cmdMcp(argv []string) int {
 		return c.cmdMcpList(argv[1:])
 	case "call":
 		return c.cmdMcpCall(argv[1:])
+	case "serve":
+		return c.cmdMcpServe(argv[1:])
 	default:
 		return c.failUsage("未知 mcp 子命令: %s", argv[0])
 	}
+}
+
+// cmdMcpServe runs Gedit as an MCP stdio server against the current library.
+// It blocks until stdin closes; responses are serialized by the server.
+func (c *cli) cmdMcpServe(argv []string) int {
+	fs := newFlagSet("mcp serve", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, mcpHelp) })
+	_ = fs.Parse(argv)
+	server := mcp.NewServer(c.root)
+	if err := server.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
+		return c.failBusiness("MCP server 退出: %v", err)
+	}
+	return exitOK
 }
 
 func (c *cli) cmdMcpList(argv []string) int {

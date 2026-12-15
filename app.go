@@ -97,6 +97,7 @@ type app struct {
 	savedAt     time.Time
 	saveMu      sync.Mutex
 	opErr       string
+	fontStatus  string
 
 	// File operations use the selected tree row as their target. Rename
 	// and delete are confirmed in modals so a stray click cannot move a

@@ -179,6 +179,15 @@ func (a *app) appearancePanel(c *ui.Context) {
 			a.prefs.MonoFont = fontFromDisplay(monoFont)
 			a.commitAppearance()
 		}
+		if i18n.Active() == "zh-Hans" && nonCJKSelected(a.prefs.UIFont, a.prefs.BodyFont) {
+			ui.Text(c, i18n.T("ap.fontCjkMissing")).FontSize(10.5).TextColor(c.Theme().TextMuted)
+		}
+		if ui.Button(c, i18n.T("ap.downloadCjkFont")).Clicked() {
+			a.downloadCJKFont()
+		}
+		if a.fontStatus != "" {
+			ui.Text(c, a.fontStatus).FontSize(10.5).TextColor(c.Theme().TextMuted)
+		}
 
 		ui.Text(c, "代码高亮").FontSize(12).Bold()
 		if highlight := ui.Switch(c, &a.prefs.HighlightFollowTheme).Label(i18n.T("ap.highlightFollowTheme")); highlight.Changed() {
