@@ -412,5 +412,13 @@
   "win.quickNote": "クイックメモ",
   "win.record": "記録",
   "win.titleSuffix": "ウィンドウ {{.ID}}",
-  "win.unsupportedInMain": "この種類はメインウィンドウで表示します"
+  "win.unsupportedInMain": "この種類はメインウィンドウで表示します",
+  "table.convertToDataTable": "セル結合（データ表へ変換）",
+  "table.colWidth": "列幅…",
+  "table.colWidthUnsupported": "Markdown 表は列幅をサポートしていません。データ表へ変換するか DocxXML 表を使ってください",
+  "table.convertedComment": "<!-- データ表 {{.Name}} に変換しました。セル結合と列幅はそちらで設定できます -->",
+  "table.noTable": "カーソルは表内にありません",
+  "table.csvFailed": "データ表の書き出しに失敗しました",
+  "dt.autoWidth": "列幅を自動調整",
+  "md.alignHint": "揃え: :-- 左  :--: 中央  --: 右"
 }

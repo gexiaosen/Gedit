@@ -2128,17 +2128,17 @@ func (a *app) docxEditorView(c *ui.Context) {
 			ui.Text(c, i18n.T("app.xmlEditHint")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 			btn := ui.Button(c, i18n.T("app.tableBtn")).Label(i18n.T("app.tableBtn")).Tooltip(i18n.T("app.tableTooltip")).FontSize(12)
 			btn.PopoverMenuButton(func(m *ui.Menu) {
-				if m.Item("合并单元格").Chosen() {
+				if m.Item("合并单元格").Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableMerge()
 				}
-				if m.Item("拆分单元格").Chosen() {
+				if m.Item("拆分单元格").Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableSplit()
 				}
 				m.Separator()
-				if m.Item("列宽 +20").Chosen() {
+				if m.Item("列宽 +20").Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableColWidth(20)
 				}
-				if m.Item("列宽 -20").Chosen() {
+				if m.Item("列宽 -20").Disabled(!a.xmlTableReady()).Chosen() {
 					a.xmlTableColWidth(-20)
 				}
 			})
@@ -2460,6 +2460,9 @@ func (a *app) markdownSourceView(c *ui.Context, editing bool) {
 					label = "Markdown 源码编辑 · 直接写回原文，不做富文本规范化"
 				}
 				ui.Text(c, label).FontSize(11.5).TextColor(t.TextMuted)
+				if editing {
+					ui.Text(c, i18n.T("md.alignHint")).FontSize(11.5).TextColor(t.TextMuted)
+				}
 			})
 		})
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
@@ -2527,6 +2530,13 @@ func (a *app) markdownEditor(c *ui.Context) {
 				}
 				if m.Item("删除当前列").Chosen() {
 					a.applyTableOp(tableColumnDelete)
+				}
+				m.Separator()
+				if m.Item(i18n.T("table.convertToDataTable")).Chosen() {
+					a.convertTableToDataTable()
+				}
+				if m.Item(i18n.T("table.colWidth")).Chosen() {
+					a.tableColWidthUnsupported()
 				}
 			})
 		})

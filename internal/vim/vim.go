@@ -4,6 +4,11 @@
 // text and the Markdown source editors and can be unit tested without MyGo.
 package vim
 
+import (
+	"strings"
+	"unicode"
+)
+
 // Mode is one of the Vim modes the machine tracks.
 type Mode int
 
@@ -36,6 +41,12 @@ type Buffer interface {
 	Replace(start, end int, text string)
 	Undo() bool
 	Redo() bool
+}
+
+// pager is an optional Buffer extension reporting the visible line count.
+// Buffers without it fall back to a fixed half-page for Ctrl-d / Ctrl-u.
+type pager interface {
+	PageHeight() int
 }
 
 // Machine holds the transient Vim state. The app keeps one per window and
@@ -158,6 +169,12 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	case "CtrlR":
 		b.Redo()
 		return true
+	case "CtrlD":
+		m.scrollHalf(b, +1)
+		return true
+	case "CtrlU":
+		m.scrollHalf(b, -1)
+		return true
 	}
 	r := k.Rune
 
@@ -167,7 +184,7 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	}
 
 	switch r {
-	case 'd', 'y':
+	case 'd', 'y', 'c':
 		m.pending = string(r)
 		return true
 	case 'g':
@@ -219,6 +236,16 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	case 'v':
 		m.anchor = caret(b)
 		m.Mode = Visual
+	case 'J':
+		m.joinLines(b)
+	case '~':
+		m.toggleCase(b)
+	case '>':
+		m.pending = ">"
+		return true
+	case '<':
+		m.pending = "<"
+		return true
 	case '/', '?':
 		m.startSearch(r, b)
 	case ':':
@@ -237,50 +264,146 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 	return true
 }
 
-// operatorSecond finishes a pending d/y operator or a gg digraph.
+// operatorSecond finishes a pending operator, digraph or doubled operator.
+// "di" / "da" / "ci" / "ca" keep the i/a suffix pending until the text
+// object character arrives as the third key.
 func (m *Machine) operatorSecond(r rune, b Buffer) bool {
 	pending := m.pending
 	m.pending = ""
-	t := text(b)
-	head := caret(b)
 	switch pending {
 	case "g":
 		if r == 'g' {
 			m.move(b, 0, false)
 		}
 		return true
+	case ">":
+		if r == '>' {
+			m.indentLine(b, +1)
+		}
+		return true
+	case "<":
+		if r == '<' {
+			m.indentLine(b, -1)
+		}
+		return true
+	case "d", "y", "c":
+		if r == 'i' || r == 'a' {
+			m.pending = pending + string(r)
+			return true
+		}
+		m.motionOperator(pending, r, b)
+	case "di", "da", "ci", "ca":
+		m.objectOperator(pending, r, b)
+	}
+	return true
+}
+
+// motionOperator applies a d/y/c operator to a motion character.
+func (m *Machine) motionOperator(op string, r rune, b Buffer) {
+	t := text(b)
+	head := caret(b)
+	del := func(a, z int) { m.deleteRange(b, a, z, false) }
+	yank := func(a, z int) { m.yankRange(b, a, z, false) }
+	change := func(a, z int) {
+		m.deleteRange(b, a, z, false)
+		b.SetCaret(a, a)
+		m.Mode = Insert
+	}
+	switch op {
 	case "d":
 		switch r {
 		case 'd':
 			m.deleteLine(b)
 		case 'w':
-			m.deleteRange(b, head, wordNext(t, head), false)
-		case 'b':
-			m.deleteRange(b, wordPrev(t, head), head, false)
+			del(head, wordNext(t, head))
 		case 'e':
-			m.deleteRange(b, head, wordEnd(t, head)+1, false)
+			del(head, wordEnd(t, head)+1)
+		case 'b':
+			del(wordPrev(t, head), head)
 		case '0':
-			m.deleteRange(b, lineStart(t, head), head, false)
+			del(lineStart(t, head), head)
 		case '$':
-			m.deleteRange(b, head, lineEnd(t, head), false)
+			del(head, lineEnd(t, head))
+		case '^':
+			del(lineFirstNonBlank(t, head), head)
+		case 'G':
+			del(head, len([]rune(t)))
+		case 'g':
+			del(0, lineEnd(t, head)+1)
+		case '{':
+			del(paraBackward(t, head), lineEnd(t, head)+1)
+		case '}':
+			del(lineStart(t, head), paraForward(t, head))
 		case 'h':
-			m.deleteRange(b, head-1, head, false)
+			del(head-1, head)
 		case 'l':
-			m.deleteRange(b, head, head+1, false)
+			del(head, head+1)
 		}
 	case "y":
 		switch r {
 		case 'y':
 			m.yankLine(b)
 		case 'w':
-			m.yankRange(b, head, wordNext(t, head), false)
-		case 'b':
-			m.yankRange(b, wordPrev(t, head), head, false)
+			yank(head, wordNext(t, head))
 		case 'e':
-			m.yankRange(b, head, wordEnd(t, head)+1, false)
+			yank(head, wordEnd(t, head)+1)
+		case 'b':
+			yank(wordPrev(t, head), head)
+		case '0':
+			yank(lineStart(t, head), head)
+		case '$':
+			yank(head, lineEnd(t, head))
+		}
+	case "c":
+		switch r {
+		case 'w':
+			change(head, wordNext(t, head))
+		case 'e':
+			change(head, wordEnd(t, head)+1)
+		case 'b':
+			change(wordPrev(t, head), head)
 		}
 	}
-	return true
+}
+
+// objectOperator resolves an i/a text object and applies d, y or c to it.
+// A missing pair or word leaves the buffer untouched and reports a message,
+// so an incomplete sequence never deletes the wrong range.
+func (m *Machine) objectOperator(pending string, r rune, b Buffer) {
+	op, inner := pending[0], pending[1] == 'i'
+	t := text(b)
+	head := caret(b)
+	a, z, ok := 0, 0, false
+	switch r {
+	case 'w':
+		a, z, ok = wordObject(t, head, inner)
+	case '(', ')':
+		a, z, ok = pairObject(t, head, '(', ')', inner)
+	case '{', '}':
+		a, z, ok = pairObject(t, head, '{', '}', inner)
+	case '[', ']':
+		a, z, ok = pairObject(t, head, '[', ']', inner)
+	case '"':
+		a, z, ok = quoteObject(t, head, '"', inner)
+	case '\'':
+		a, z, ok = quoteObject(t, head, '\'', inner)
+	default:
+		ok = false
+	}
+	if !ok {
+		m.Msg = "文本对象缺少配对"
+		return
+	}
+	switch op {
+	case 'd':
+		m.deleteRange(b, a, z, false)
+	case 'y':
+		m.yankRange(b, a, z, false)
+	case 'c':
+		m.deleteRange(b, a, z, false)
+		b.SetCaret(a, a)
+		m.Mode = Insert
+	}
 }
 
 // --- Visual -----------------------------------------------------------------
@@ -469,6 +592,249 @@ func (m *Machine) deleteChar(b Buffer) {
 	b.Replace(head, head+1, "")
 }
 
+// indentUnit is the spaces one >> / << moves. It matches the source editor's
+// two-space tab width; the whole line is replaced in one edit so an indent
+// command stays a single undo unit.
+const indentUnit = "  "
+
+func (m *Machine) indentLine(b Buffer, delta int) {
+	t := text(b)
+	r := []rune(t)
+	head := caret(b)
+	start := lineStart(t, head)
+	end := lineEnd(t, head)
+	line := string(r[start:end])
+	if delta > 0 {
+		line = indentUnit + line
+	} else {
+		line = strings.TrimPrefix(line, indentUnit)
+		line = strings.TrimPrefix(line, "\t")
+	}
+	next := string(r[:start]) + line + string(r[end:])
+	b.Replace(0, len(r), next)
+	b.SetCaret(start, start)
+}
+
+// joinLines merges the current line with the next one, collapsing the new
+// newline and any leading spaces on the next line to a single space.
+func (m *Machine) joinLines(b Buffer) {
+	t := text(b)
+	r := []rune(t)
+	head := caret(b)
+	end := lineEnd(t, head)
+	if end >= len(r) {
+		return
+	}
+	nextStart := end + 1
+	nextEnd := lineEnd(t, nextStart)
+	next := strings.TrimLeft(string(r[nextStart:nextEnd]), " \t")
+	joined := string(r[:end]) + " " + next + string(r[nextEnd:])
+	b.Replace(0, len(r), joined)
+	b.SetCaret(end, end)
+}
+
+// toggleCase flips the rune under the caret and advances one character, as
+// Vim's ~ does.
+func (m *Machine) toggleCase(b Buffer) {
+	t := text(b)
+	r := []rune(t)
+	head := caret(b)
+	if head >= len(r) {
+		return
+	}
+	ch := r[head]
+	nc := unicode.ToLower(ch)
+	if unicode.IsLower(ch) {
+		nc = unicode.ToUpper(ch)
+	}
+	next := string(r[:head]) + string(nc) + string(r[head+1:])
+	b.Replace(0, len(r), next)
+	m.move(b, head+1, false)
+}
+
+// scrollHalf moves the caret half a page up or down, one line at a time. The
+// machine cannot scroll the viewport directly; the app follows the caret.
+func (m *Machine) scrollHalf(b Buffer, dir int) {
+	lines := halfPage(b)
+	t := text(b)
+	target := caret(b)
+	for k := 0; k < lines; k++ {
+		if dir > 0 {
+			target = nextLineStart(t, target)
+		} else {
+			target = prevLineStart(t, target)
+		}
+	}
+	m.move(b, target, false)
+}
+
+func halfPage(b Buffer) int {
+	if pg, ok := b.(pager); ok && pg.PageHeight() > 0 {
+		return pg.PageHeight() / 2
+	}
+	return 12
+}
+
+// --- text objects -----------------------------------------------------------
+
+// wordObject returns the inner or around range of the word nearest off.
+func wordObject(t string, off int, inner bool) (int, int, bool) {
+	r := []rune(t)
+	n := len(r)
+	ws, we := wordBounds(r, off)
+	if ws >= we {
+		return 0, 0, false
+	}
+	if inner {
+		return ws, we, true
+	}
+	end := we
+	for end < n && r[end] != '\n' && !isWord(r[end]) {
+		end++
+	}
+	if end > we {
+		return ws, end, true
+	}
+	start := ws
+	for start > 0 && r[start-1] != '\n' && !isWord(r[start-1]) {
+		start--
+	}
+	return start, we, true
+}
+
+func wordBounds(r []rune, off int) (int, int) {
+	n := len(r)
+	if n == 0 {
+		return 0, 0
+	}
+	if off >= n {
+		off = n - 1
+	}
+	if off >= 0 && off < n && !isWord(r[off]) {
+		if next := wordNext(string(r), off); next < n {
+			off = next
+		} else if prev := wordPrev(string(r), off); prev > 0 {
+			off = prev
+		}
+	}
+	if off < 0 {
+		off = 0
+	}
+	if off >= n {
+		off = n - 1
+	}
+	if !isWord(r[off]) {
+		return 0, 0
+	}
+	s := off
+	for s > 0 && isWord(r[s-1]) {
+		s--
+	}
+	e := off
+	for e < n && isWord(r[e]) {
+		e++
+	}
+	return s, e
+}
+
+// pairObject returns the range between an enclosing or following opener and
+// closer. inner excludes the delimiters; around includes them. A missing or
+// unmatched pair reports !ok so the operator deletes nothing.
+func pairObject(t string, off int, opener, closer rune, inner bool) (int, int, bool) {
+	r := []rune(t)
+	oi, ci := -1, -1
+	enclosed := false
+	for i := off - 1; i >= 0; i-- {
+		if r[i] == opener {
+			oi = i
+			break
+		}
+	}
+	if oi >= 0 {
+		for i := oi + 1; i < len(r); i++ {
+			if r[i] == closer {
+				ci = i
+				break
+			}
+		}
+	}
+	if oi >= 0 && ci > oi && off >= oi && off <= ci {
+		enclosed = true
+	}
+	if !enclosed {
+		oi = -1
+		for i := off; i < len(r); i++ {
+			if r[i] == opener {
+				oi = i
+				break
+			}
+		}
+		if oi >= 0 {
+			for i := oi + 1; i < len(r); i++ {
+				if r[i] == closer {
+					ci = i
+					break
+				}
+			}
+		}
+	}
+	if oi < 0 || ci < 0 || ci <= oi {
+		return 0, 0, false
+	}
+	if inner {
+		return oi + 1, ci, true
+	}
+	return oi, ci + 1, true
+}
+
+// quoteObject is pairObject for a repeated quote delimiter.
+func quoteObject(t string, off int, q rune, inner bool) (int, int, bool) {
+	r := []rune(t)
+	q1, q2 := -1, -1
+	enclosed := false
+	for i := off - 1; i >= 0; i-- {
+		if r[i] == q {
+			q1 = i
+			break
+		}
+	}
+	if q1 >= 0 {
+		for i := q1 + 1; i < len(r); i++ {
+			if r[i] == q {
+				q2 = i
+				break
+			}
+		}
+	}
+	if q1 >= 0 && q2 > q1 && off >= q1 && off <= q2 {
+		enclosed = true
+	}
+	if !enclosed {
+		q1 = -1
+		for i := off; i < len(r); i++ {
+			if r[i] == q {
+				q1 = i
+				break
+			}
+		}
+		if q1 >= 0 {
+			for i := q1 + 1; i < len(r); i++ {
+				if r[i] == q {
+					q2 = i
+					break
+				}
+			}
+		}
+	}
+	if q1 < 0 || q2 < 0 || q2 <= q1 {
+		return 0, 0, false
+	}
+	if inner {
+		return q1 + 1, q2, true
+	}
+	return q1, q2 + 1, true
+}
+
 func (m *Machine) put(b Buffer, before bool) {
 	if m.yank == "" {
 		return
@@ -558,6 +924,17 @@ func lineStart(t string, off int) int {
 	return off
 }
 
+// lineFirstNonBlank returns the first non-space, non-tab column of the line
+// holding off, as ^ moves to.
+func lineFirstNonBlank(t string, off int) int {
+	r := []rune(t)
+	s := lineStart(t, off)
+	for s < len(r) && (r[s] == ' ' || r[s] == '\t') {
+		s++
+	}
+	return s
+}
+
 func lineEnd(t string, off int) int {
 	r := []rune(t)
 	for off < len(r) && r[off] != '\n' {
@@ -629,6 +1006,39 @@ func wordEnd(t string, off int) int {
 		off++
 	}
 	return clamp(off-1, 0, n-1)
+}
+
+// paraForward returns the start of the next paragraph: the line after the
+// next empty line, or the end of the document when none follows.
+func paraForward(t string, off int) int {
+	r := []rune(t)
+	n := len(r)
+	i := lineEnd(t, off) + 1
+	for i < n {
+		ls := lineStart(t, i)
+		le := lineEnd(t, i)
+		if strings.TrimSpace(string(r[ls:le])) == "" {
+			return le + 1
+		}
+		i = le + 1
+	}
+	return n
+}
+
+// paraBackward returns the start of the current paragraph's first line: the
+// line after the previous empty line, or the start of the document.
+func paraBackward(t string, off int) int {
+	r := []rune(t)
+	i := lineStart(t, off) - 1
+	for i > 0 {
+		le := lineEnd(t, i)
+		ls := lineStart(t, i)
+		if strings.TrimSpace(string(r[ls:le])) == "" {
+			return le + 1
+		}
+		i = ls - 1
+	}
+	return 0
 }
 
 func runeIndex(t, q []rune, from int) int {

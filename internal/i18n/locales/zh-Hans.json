@@ -412,5 +412,13 @@
   "win.quickNote": "快速笔记",
   "win.record": "记录",
   "win.titleSuffix": "窗口 {{.ID}}",
-  "win.unsupportedInMain": "此类型在主窗口中查看"
+  "win.unsupportedInMain": "此类型在主窗口中查看",
+  "table.convertToDataTable": "合并单元格（转数据表）",
+  "table.colWidth": "列宽…",
+  "table.colWidthUnsupported": "Markdown 表格不支持列宽，请转为数据表或改用 DocxXML 表格",
+  "table.convertedComment": "<!-- 已转为数据表 {{.Name}}，可在数据表中合并单元格与设置列宽 -->",
+  "table.noTable": "光标不在表格中",
+  "table.csvFailed": "数据表导出失败",
+  "dt.autoWidth": "列宽自适应",
+  "md.alignHint": "对齐：:-- 左　:--: 中　--: 右"
 }

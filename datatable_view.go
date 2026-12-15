@@ -229,6 +229,9 @@ func (a *app) dtToolbar(c *ui.Context) {
 		if ui.Button(c, i18n.T("dt.fields")).Clicked() {
 			a.dtFieldsOpen = true
 		}
+		if ui.Button(c, i18n.T("dt.autoWidth")).Clicked() {
+			a.dtAutoFitWidths()
+		}
 		if ui.Button(c, i18n.T("dt.source")).Clicked() {
 			a.dtSource = true
 		}
