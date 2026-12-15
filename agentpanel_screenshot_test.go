@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eason/gedit/internal/agent"
-	"github.com/eason/gedit/internal/mcp"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/agent"
+	"github.com/gexiaosen/gedit/internal/mcp"
 )
 
 // seedAgentLibrary writes the documents shown in the Agent/MCP panel shots.

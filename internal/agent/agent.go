@@ -16,10 +16,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/props"
-	"github.com/eason/gedit/internal/safety"
-	"github.com/eason/gedit/internal/search"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/props"
+	"github.com/gexiaosen/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/search"
 )
 
 // MaxPreviewLines bounds the change fragments shown in a plan and CLI output.

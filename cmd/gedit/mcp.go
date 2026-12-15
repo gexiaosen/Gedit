@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/eason/gedit/internal/mcp"
+	"github.com/gexiaosen/gedit/internal/mcp"
 )
 
 const mcpHelp = `用法: gedit mcp <子命令>

@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/eason/gedit/internal/agent"
+	"github.com/gexiaosen/gedit/internal/agent"
 )
 
 const agentHelp = `用法: gedit agent run <动作> [--dry-run|--apply] [--args '<json>']

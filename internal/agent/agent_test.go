@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/props"
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/props"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 func seedRoot(t *testing.T) string {

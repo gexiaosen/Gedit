@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/eason/gedit/internal/agent"
-	"github.com/eason/gedit/internal/mcp"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/agent"
+	"github.com/gexiaosen/gedit/internal/mcp"
 )
 
 // agentPanelState holds everything the Agent/MCP panel shows and edits. The
