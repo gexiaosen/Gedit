@@ -35,12 +35,14 @@ const (
 	TypeDate     FieldType = "date"
 	TypeCheckbox FieldType = "checkbox"
 	TypeSelect   FieldType = "select"
+	TypeFormula  FieldType = "formula"
+	TypeRelation FieldType = "relation"
 )
 
 // ValidType reports whether t is a recognised field type.
 func ValidType(t string) bool {
 	switch FieldType(t) {
-	case TypeText, TypeNumber, TypeDate, TypeCheckbox, TypeSelect:
+	case TypeText, TypeNumber, TypeDate, TypeCheckbox, TypeSelect, TypeFormula, TypeRelation:
 		return true
 	}
 	return false
@@ -49,7 +51,7 @@ func ValidType(t string) bool {
 // Sortable reports whether a column of this type can be compared for sorting.
 func (t FieldType) Sortable() bool {
 	switch t {
-	case TypeNumber, TypeDate, TypeText:
+	case TypeNumber, TypeDate, TypeText, TypeFormula:
 		return true
 	}
 	return false
@@ -57,43 +59,54 @@ func (t FieldType) Sortable() bool {
 
 // Field is one resolved column of a loaded table.
 type Field struct {
-	Name    string
-	Type    FieldType
-	Options []string
-	Width   float32
+	Name       string
+	Type       FieldType
+	Options    []string
+	Width      float32
+	Expression string
 }
 
 // FieldMeta is the on-disk description of one column.
 type FieldMeta struct {
-	Name    string   `json:"name"`
-	Type    string   `json:"type"`
-	Options []string `json:"options,omitempty"`
-	Width   float32  `json:"width,omitempty"`
+	Name       string   `json:"name"`
+	Type       string   `json:"type"`
+	Options    []string `json:"options,omitempty"`
+	Width      float32  `json:"width,omitempty"`
+	Expression string   `json:"expression,omitempty"`
 }
 
 // Meta is the persisted table metadata, stored beside the library under
 // .gedit/datatable/<sha256(rel)[:16]>.json.
+//
+// v2 adds the Views array and LastView field. v1 files that only carry
+// fields / sortColumn / sortDesc keep loading unchanged: those legacy keys
+// are read as the default table view and are never migrated on disk.
 type Meta struct {
 	Version    int         `json:"version"`
 	Fields     []FieldMeta `json:"fields,omitempty"`
 	SortColumn string      `json:"sortColumn,omitempty"`
 	SortDesc   bool        `json:"sortDesc,omitempty"`
+	Views      []ViewMeta  `json:"views,omitempty"`
+	LastView   string      `json:"lastView,omitempty"`
 }
 
 // Table is one CSV document: its columns, its rows and the metadata the
 // columns were resolved from.
 type Table struct {
-	Rel    string
-	Fields []Field
-	Rows   [][]string
-	meta   *Meta
+	Rel          string
+	Fields       []Field
+	Rows         [][]string
+	meta         *Meta
+	formulaCache map[int]*compiledFormula
 }
 
 // ViewRow is one row shown in a filtered, sorted view; Idx is its index
-// back into Table.Rows.
+// back into Table.Rows. Cells hold display values (formula columns computed);
+// Raw keeps the untouched CSV cells for editing and relation round-trips.
 type ViewRow struct {
 	Idx   int
 	Cells []string
+	Raw   []string
 }
 
 // ---- CSV parsing and serialisation ----
@@ -127,17 +140,28 @@ func ParseCSV(src string) (header []string, rows [][]string, err error) {
 	return header, rows, nil
 }
 
-// SerializeCSV writes the table back as UTF-8 comma-separated CSV. Fields
-// containing a comma, a quote or a newline are quoted and escaped by the
-// csv writer; empty rows keep one empty cell per column.
-func (t *Table) SerializeCSV() (string, error) {
-	width := len(t.Fields)
-	if width == 0 && len(t.Rows) > 0 {
-		width = len(t.Rows[0])
-	}
-	header := make([]string, width)
+// physicalCols returns the field indexes backed by a stored CSV column, in
+// field order. Formula fields are excluded: they exist in metadata only.
+func (t *Table) physicalCols() []int {
+	var out []int
 	for i, f := range t.Fields {
-		header[i] = f.Name
+		if f.Type != TypeFormula {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// SerializeCSV writes the table back as UTF-8 comma-separated CSV. Formula
+// columns are virtual and are excluded from both header and rows; every other
+// field keeps its stored raw value. Cells containing a comma, quote or
+// newline are quoted and escaped by the csv writer.
+func (t *Table) SerializeCSV() (string, error) {
+	phys := t.physicalCols()
+	width := len(phys)
+	header := make([]string, width)
+	for k, fi := range phys {
+		header[k] = t.Fields[fi].Name
 	}
 
 	var buf bytes.Buffer
@@ -147,7 +171,13 @@ func (t *Table) SerializeCSV() (string, error) {
 		return "", err
 	}
 	for _, row := range t.Rows {
-		if err := w.Write(pad(row, width)); err != nil {
+		cells := make([]string, width)
+		for k, fi := range phys {
+			if p := t.physicalIndex(fi); p < len(row) {
+				cells[k] = row[p]
+			}
+		}
+		if err := w.Write(cells); err != nil {
 			return "", err
 		}
 	}
@@ -167,7 +197,7 @@ func pad(rec []string, width int) []string {
 // ---- type inference ----
 
 var dateLayouts = []string{
-	"2006-01-02", "2006/01/02", "2006.01.02", "2006年1月2日",
+	"2006-01-02", "2006/01/02", "2006/1/2", "2006.01.02", "2006.1.2", "2006年1月2日",
 	"2006-01-02 15:04", "2006-01-02 15:04:05", time.RFC3339,
 }
 
@@ -424,8 +454,12 @@ func (t *Table) DefaultSortDesc() bool {
 
 func resolveFields(header []string, rows [][]string, meta *Meta) []Field {
 	byName := map[string]FieldMeta{}
+	headerSet := map[string]bool{}
 	for _, fm := range meta.Fields {
 		byName[fm.Name] = fm
+	}
+	for _, name := range header {
+		headerSet[strings.TrimSpace(name)] = true
 	}
 	fields := make([]Field, len(header))
 	for i, name := range header {
@@ -434,6 +468,7 @@ func resolveFields(header []string, rows [][]string, meta *Meta) []Field {
 			f.Type = FieldType(fm.Type)
 			f.Options = append([]string(nil), fm.Options...)
 			f.Width = fm.Width
+			f.Expression = fm.Expression
 		} else {
 			var samples []string
 			for _, row := range rows {
@@ -445,24 +480,101 @@ func resolveFields(header []string, rows [][]string, meta *Meta) []Field {
 		}
 		fields[i] = f
 	}
+	// Formula columns live in metadata only: they have no CSV header and are
+	// appended as virtual fields after every physical column.
+	for _, fm := range meta.Fields {
+		if fm.Type == string(TypeFormula) && !headerSet[strings.TrimSpace(fm.Name)] && strings.TrimSpace(fm.Name) != "" {
+			fields = append(fields, Field{
+				Name:       strings.TrimSpace(fm.Name),
+				Type:       TypeFormula,
+				Expression: fm.Expression,
+				Width:      fm.Width,
+			})
+		}
+	}
 	return fields
 }
 
-// SaveMeta writes the current columns and default sort back to disk.
+// SaveMeta writes the current columns and default sort back to disk. The
+// saved view definitions and the active view name survive a metadata rewrite:
+// the CSV and the v1/v2 metadata keys are the only things persisted, and view
+// state never lands in the CSV itself.
 func (t *Table) SaveMeta(root string, sortCol int, desc bool) error {
 	meta := &Meta{Version: 1}
+	if t.meta != nil {
+		meta.Views = append([]ViewMeta(nil), t.meta.Views...)
+		meta.LastView = t.meta.LastView
+	}
 	if sortCol >= 0 && sortCol < len(t.Fields) {
 		meta.SortColumn = t.Fields[sortCol].Name
 		meta.SortDesc = desc
 	}
 	for _, f := range t.Fields {
-		fm := FieldMeta{Name: f.Name, Type: string(f.Type), Width: f.Width}
+		fm := FieldMeta{Name: f.Name, Type: string(f.Type), Width: f.Width, Expression: f.Expression}
 		if f.Type == TypeSelect {
 			fm.Options = append([]string(nil), f.Options...)
 		}
 		meta.Fields = append(meta.Fields, fm)
 	}
 	return SaveMeta(root, t.Rel, meta)
+}
+
+// MetaViews returns the persisted view definitions (empty for a v1-only file).
+func (t *Table) MetaViews() []ViewMeta {
+	if t.meta == nil {
+		return nil
+	}
+	return t.meta.Views
+}
+
+// MetaLastView returns the name of the view that was active last session.
+func (t *Table) MetaLastView() string {
+	if t.meta == nil {
+		return ""
+	}
+	return t.meta.LastView
+}
+
+// SaveView upserts a view definition by ID (falling back to name) and writes
+// the metadata JSON. It never touches the CSV: view setup is metadata only.
+func (t *Table) SaveView(root string, v ViewMeta) error {
+	if t.meta == nil {
+		t.meta = &Meta{Version: 1}
+	}
+	views := append([]ViewMeta(nil), t.meta.Views...)
+	idx := -1
+	for i, existing := range views {
+		if (v.ID != "" && existing.ID == v.ID) || existing.Name == v.Name {
+			idx = i
+			break
+		}
+	}
+	if idx >= 0 {
+		views[idx] = v
+	} else {
+		views = append(views, v)
+	}
+	t.meta.Views = views
+	return t.SaveMeta(root, t.DefaultSortColumn(), t.DefaultSortDesc())
+}
+
+// SaveLastView records the active view name without changing any view body.
+func (t *Table) SaveLastView(root, name string) error {
+	if t.meta == nil {
+		t.meta = &Meta{Version: 1}
+	}
+	t.meta.LastView = name
+	return t.SaveMeta(root, t.DefaultSortColumn(), t.DefaultSortDesc())
+}
+
+// SetFieldExpression stores the formula expression for a formula column. The
+// expression lives in metadata; the CSV cell stays empty and read-only.
+func (t *Table) SetFieldExpression(i int, expr string) error {
+	if i < 0 || i >= len(t.Fields) {
+		return errors.New("字段序号超出范围")
+	}
+	t.Fields[i].Expression = strings.TrimSpace(expr)
+	return nil
 }
 
 // ColumnIndex finds a column by name, or -1.
@@ -475,9 +587,65 @@ func (t *Table) ColumnIndex(name string) int {
 	return -1
 }
 
+// physicalWidth counts the fields backed by a CSV column. Formula fields are
+// virtual: their value is computed on render and never stored in the CSV.
+func (t *Table) physicalWidth() int {
+	w := 0
+	for _, f := range t.Fields {
+		if f.Type != TypeFormula {
+			w++
+		}
+	}
+	return w
+}
+
+// physicalIndex maps a field index to its position inside a stored CSV row.
+func (t *Table) physicalIndex(fieldCol int) int {
+	p := 0
+	for i := 0; i < fieldCol; i++ {
+		if t.Fields[i].Type != TypeFormula {
+			p++
+		}
+	}
+	return p
+}
+
+// rowFull expands a stored physical row to one cell per field; formula
+// columns stay empty because their value is computed, not stored.
+func (t *Table) rowFull(physical []string) []string {
+	out := make([]string, len(t.Fields))
+	p := 0
+	for i, f := range t.Fields {
+		if f.Type == TypeFormula {
+			continue
+		}
+		if p < len(physical) {
+			out[i] = physical[p]
+		}
+		p++
+	}
+	return out
+}
+
+// rowPhysical contracts a full-width row back to the stored CSV layout.
+func (t *Table) rowPhysical(full []string) []string {
+	out := make([]string, t.physicalWidth())
+	p := 0
+	for i, f := range t.Fields {
+		if f.Type == TypeFormula {
+			continue
+		}
+		if i < len(full) {
+			out[p] = full[i]
+		}
+		p++
+	}
+	return out
+}
+
 // AddRow appends an empty row and returns its index.
 func (t *Table) AddRow() int {
-	row := make([]string, len(t.Fields))
+	row := make([]string, t.physicalWidth())
 	t.Rows = append(t.Rows, row)
 	return len(t.Rows) - 1
 }
@@ -491,18 +659,23 @@ func (t *Table) RemoveRow(i int) error {
 	return nil
 }
 
-// SetCell writes one cell, padding the row when the table grew a column.
+// SetCell writes one cell. Formula columns are read-only; physical columns
+// map through to their stored CSV position.
 func (t *Table) SetCell(row, col int, value string) error {
 	if row < 0 || row >= len(t.Rows) || col < 0 || col >= len(t.Fields) {
 		return fmt.Errorf("单元格超出范围: %d,%d", row, col)
 	}
-	t.Rows[row] = pad(t.Rows[row], len(t.Fields))
-	t.Rows[row][col] = value
+	if t.Fields[col].Type == TypeFormula {
+		return errors.New("公式列只读")
+	}
+	full := t.rowFull(t.Rows[row])
+	full[col] = value
+	t.Rows[row] = t.rowPhysical(full)
 	return nil
 }
 
-// AddField appends a column with the given type and options, padding every
-// existing row with an empty cell.
+// AddField appends a column with the given type and options. A physical
+// column pads every existing row; a formula column stays virtual.
 func (t *Table) AddField(name, typ string, options []string, width float32) error {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -522,8 +695,10 @@ func (t *Table) AddField(name, typ string, options []string, width float32) erro
 		Options: append([]string(nil), options...),
 		Width:   width,
 	})
-	for i := range t.Rows {
-		t.Rows[i] = pad(t.Rows[i], len(t.Fields))
+	if FieldType(typ) != TypeFormula {
+		for i := range t.Rows {
+			t.Rows[i] = pad(t.Rows[i], t.physicalWidth())
+		}
 	}
 	return nil
 }
@@ -541,16 +716,21 @@ func (t *Table) RenameField(i int, name string) error {
 	return nil
 }
 
-// RemoveField drops a column from the fields and every row.
+// RemoveField drops a column from the fields and, for a physical column,
+// from every stored row.
 func (t *Table) RemoveField(i int) error {
 	if i < 0 || i >= len(t.Fields) {
 		return errors.New("字段序号超出范围")
 	}
+	physical := t.Fields[i].Type != TypeFormula
+	p := t.physicalIndex(i)
 	t.Fields = append(t.Fields[:i], t.Fields[i+1:]...)
-	for r := range t.Rows {
-		row := t.Rows[r]
-		if i < len(row) {
-			t.Rows[r] = append(row[:i], row[i+1:]...)
+	if physical {
+		for r := range t.Rows {
+			row := t.Rows[r]
+			if p < len(row) {
+				t.Rows[r] = append(row[:p], row[p+1:]...)
+			}
 		}
 	}
 	return nil

@@ -152,6 +152,8 @@ func printHelp(w io.Writer) {
   open <相对路径>              打印文档绝对路径并提示用 GUI 打开（不启动图形界面）
   table list <相对路径>        打印数据表表头与前 10 行；--json 输出结构化结果
   table add-row <相对路径>     为数据表追加一行空记录
+  table views <相对路径>       列出已保存的视图；--json 输出视图定义
+  table view <相对路径> <名称> 按视图输出记录（分组、排序、公式值）；--json 结构化输出
 
 全局参数:
   --library <目录>, -L <目录>  文档库目录（或环境变量 GEDIT_LIBRARY）；

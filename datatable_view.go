@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/eason/gedit/internal/datatable"
 	"github.com/eason/gedit/internal/library"
@@ -19,9 +21,11 @@ var tableTypeLabels = map[datatable.FieldType]string{
 	datatable.TypeDate:     "日期",
 	datatable.TypeCheckbox: "勾选",
 	datatable.TypeSelect:   "选择",
+	datatable.TypeFormula:  "公式",
+	datatable.TypeRelation: "关联",
 }
 
-var tableTypeLabelOrder = []string{"文本", "数字", "日期", "勾选", "选择"}
+var tableTypeLabelOrder = []string{"文本", "数字", "日期", "勾选", "选择", "公式", "关联"}
 
 func tableTypeLabel(t datatable.FieldType) string {
 	if label, ok := tableTypeLabels[t]; ok {
@@ -57,6 +61,46 @@ func (a *app) persistTableMeta() {
 	}
 }
 
+// initDtViewState restores the active view after a table loads. The v1 sort
+// keys become the default legacy view; a saved last view wins when present.
+func (a *app) initDtViewState(t *datatable.Table) {
+	a.dtCollapsed = map[string]bool{}
+	a.dtCalMonth = time.Now()
+	a.dtCalSel = ""
+	a.dtFormIdx = 0
+	a.dtRelCache = map[string]*datatable.Table{}
+	a.dtFilterDraft = map[string]string{}
+	a.dtWorking = t.LegacyView()
+	if last := t.MetaLastView(); last != "" {
+		if v, ok := t.ViewByName(last); ok {
+			a.dtWorking = v
+		}
+	}
+	a.dtViewPick = a.dtWorking.Name
+	if a.dtLocateKey != "" {
+		if i := t.FindRowByKey(a.dtLocateKey); i >= 0 {
+			a.dtSelRow = i
+		}
+		a.dtLocateKey = ""
+	}
+}
+
+// commitWorking persists the active view definition and active-view name to
+// the metadata JSON. It never writes the CSV: view setup is metadata only.
+func (a *app) commitWorking() {
+	if a.dt == nil || a.root == "" {
+		return
+	}
+	v := a.dtWorking
+	if v.Name == "" {
+		v.Name = "默认"
+	}
+	if err := a.dt.SaveView(a.root, v); err != nil {
+		log.Printf("datatable view metadata: %v", err)
+	}
+	_ = a.dt.SaveLastView(a.root, v.Name)
+}
+
 // ---- layout ----
 
 func (a *app) datatableView(c *ui.Context) {
@@ -72,17 +116,64 @@ func (a *app) datatableView(c *ui.Context) {
 				ui.Text(c, a.dtReloadNote).FontSize(11).TextColor(t.TextMuted)
 			})
 		}
-		ui.Scroll(c).Grow(1).Children(func() {
-			ui.Column(c).WidthPercent(100).Children(func() {
-				a.dtGrid(c)
-			})
-		})
+		switch a.dtWorking.Type {
+		case datatable.ViewBoard:
+			a.dtBoard(c)
+		case datatable.ViewCalendar:
+			a.dtCalendar(c)
+		case datatable.ViewForm:
+			a.dtForm(c)
+		default:
+			a.dtTable(c)
+		}
 	})
 }
 
 func (a *app) dtToolbar(c *ui.Context) {
+	t := c.Theme()
 	ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.TextInput(c, &a.dtFilter).Placeholder("筛选全表…").Width(180)
+		ui.TextInput(c, &a.dtFilter).Placeholder("筛选全表…").Width(160)
+
+		viewOpts := []string{"默认"}
+		for _, v := range a.dt.MetaViews() {
+			viewOpts = append(viewOpts, v.Name)
+		}
+		pick := a.dtViewPick
+		if pick == "" {
+			pick = a.dtWorking.Name
+		}
+		ui.Select(c, &pick, viewOpts)
+		if pick != a.dtViewPick {
+			a.dtViewPick = pick
+			if pick == "默认" {
+				a.dtWorking = a.dt.LegacyView()
+			} else if v, ok := a.dt.ViewByName(pick); ok {
+				a.dtWorking = v
+			}
+			a.dtFormIdx = 0
+			a.commitWorking()
+		}
+
+		if a.dtWorking.Type == "" || a.dtWorking.Type == datatable.ViewTable {
+			groupOpts := []string{"不分组"}
+			for _, f := range a.dt.Fields {
+				groupOpts = append(groupOpts, f.Name)
+			}
+			groupLabel := a.dtWorking.GroupBy
+			if groupLabel == "" {
+				groupLabel = "不分组"
+			}
+			ui.Select(c, &groupLabel, groupOpts)
+			next := ""
+			if groupLabel != "不分组" {
+				next = groupLabel
+			}
+			if next != a.dtWorking.GroupBy {
+				a.dtWorking.GroupBy = next
+				a.commitWorking()
+			}
+		}
+
 		if ui.Button(c, "增行").Clicked() {
 			a.dtAddRow()
 		}
@@ -98,65 +189,26 @@ func (a *app) dtToolbar(c *ui.Context) {
 		}
 		ui.Column(c).Grow(1)
 		if a.saveErr != "" {
-			ui.Text(c, a.saveErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
+			ui.Text(c, a.saveErr).FontSize(11).TextColor(t.Danger).MaxLines(2)
 		}
 	})
 }
 
-func (a *app) dtGrid(c *ui.Context) {
-	t := c.Theme()
-	if a.dt == nil {
-		return
-	}
-	ui.Column(c).WidthPercent(100).Children(func() {
-		// Header row: field name, type tag and, for sortable types, a
-		// click to sort by that column.
-		ui.Row(c).Height(32).Background(t.SurfaceHover).
-			BorderWidth(0, 0, 1, 0).BorderColor(semBorder(t)).Children(func() {
-			for ci, f := range a.dt.Fields {
-				a.dtCellBox(c, f.Width, func() {
-					head := ui.Row(c).Gap(4).WidthPercent(100).AlignItems(ui.Center)
-					if f.Type == datatable.TypeNumber {
-						head.Justify(ui.End)
-					}
-					if f.Type.Sortable() {
-						if head.Clicked() {
-							if a.dtSortCol == ci {
-								a.dtSortDesc = !a.dtSortDesc
-							} else {
-								a.dtSortCol = ci
-								a.dtSortDesc = false
-							}
-							a.persistTableMeta()
-						}
-					}
-					head.Children(func() {
-						name := f.Name
-						if name == "" {
-							name = fmt.Sprintf("列%d", ci+1)
-						}
-						suffix := ""
-						if a.dtSortCol == ci {
-							if a.dtSortDesc {
-								suffix = " ↓"
-							} else {
-								suffix = " ↑"
-							}
-						}
-						label := ui.Text(c, name+suffix).FontSize(12).Bold().MaxLines(1)
-						if f.Type != datatable.TypeNumber {
-							label.Grow(1)
-						}
-						ui.Text(c, tableTypeLabel(f.Type)).FontSize(9.5).TextColor(t.TextMuted)
-					})
-				})
-			}
-		})
+// ---- table view ----
 
-		view := a.dt.View(a.dtFilter, a.dtSortCol, a.dtSortDesc)
-		if len(view) == 0 {
+func (a *app) dtTable(c *ui.Context) {
+	t := c.Theme()
+	out := a.dt.RenderView(a.dtWorking)
+	vis := a.dt.VisibleIndexes(a.dtWorking)
+	query := strings.ToLower(strings.TrimSpace(a.dtFilter))
+
+	ui.Column(c).WidthPercent(100).Children(func() {
+		a.dtTableHeader(c, vis)
+		a.dtFilterBar(c)
+
+		if len(out.Flat) == 0 {
 			empty := "这张表还是空的"
-			if strings.TrimSpace(a.dtFilter) != "" {
+			if query != "" || len(a.dtWorking.Filter.Columns) > 0 {
 				empty = "没有匹配的记录"
 			}
 			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
@@ -164,11 +216,270 @@ func (a *app) dtGrid(c *ui.Context) {
 			})
 			return
 		}
-		for _, vr := range view {
-			a.dtRow(c, vr)
+
+		for _, g := range out.Groups {
+			rows := g.Rows
+			if query != "" {
+				var kept []datatable.ViewRow
+				for _, r := range rows {
+					if quickMatch(r, query) {
+						kept = append(kept, r)
+					}
+				}
+				rows = kept
+			}
+			if len(rows) == 0 {
+				continue
+			}
+			a.dtGroup(c, g.Key, rows, vis)
 		}
 	})
 }
+
+func (a *app) dtTableHeader(c *ui.Context, vis []int) {
+	t := c.Theme()
+	ui.Row(c).Height(32).Background(t.SurfaceHover).
+		BorderWidth(0, 0, 1, 0).BorderColor(semBorder(t)).Children(func() {
+		for _, ci := range vis {
+			f := a.dt.Fields[ci]
+			a.dtCellBox(c, f.Width, func() {
+				head := ui.Row(c).Gap(4).WidthPercent(100).AlignItems(ui.Center)
+				if f.Type == datatable.TypeNumber {
+					head.Justify(ui.End)
+				}
+				if f.Type.Sortable() {
+					shift := head.ClickModifiers()&ui.Shift != 0
+					if head.Clicked() {
+						a.tableSortBy(ci, shift)
+					}
+				}
+				head.Children(func() {
+					name := f.Name
+					if name == "" {
+						name = fmt.Sprintf("列%d", ci+1)
+					}
+					suffix := sortSuffix(a.dtWorking.Sort, f.Name)
+					label := ui.Text(c, name+suffix).FontSize(12).Bold().MaxLines(1)
+					if f.Type != datatable.TypeNumber {
+						label.Grow(1)
+					}
+					ui.Text(c, tableTypeLabel(f.Type)).FontSize(9.5).TextColor(t.TextMuted)
+					filterBtn := ui.Button(c, "⚑").Label("列筛选").Tooltip("列筛选").
+						FontSize(11).Width(22).Height(22).Padding(0, 0)
+					filterBtn.PopoverMenuButton(func(m *ui.Menu) {
+						ops := []struct{ label, op string }{
+							{"等于", datatable.OpEqual},
+							{"包含", datatable.OpContains},
+							{"为空", datatable.OpEmpty},
+							{"非空", datatable.OpNotEmpty},
+							{"大于", datatable.OpGreater},
+							{"小于", datatable.OpLess},
+						}
+						for _, op := range ops {
+							if m.Item(op.label).Chosen() {
+								a.setColumnFilter(ci, op.op)
+							}
+						}
+						if a.hasColumnFilter(ci) {
+							if m.Item("清除筛选").Chosen() {
+								a.clearColumnFilter(ci)
+							}
+						}
+					})
+				})
+			})
+		}
+	})
+}
+
+func sortSuffix(rules []datatable.SortRule, column string) string {
+	for i, rule := range rules {
+		if rule.Column == column {
+			if rule.Desc {
+				return " ↓"
+			}
+			if i == 0 {
+				return " ↑"
+			}
+			return " ·"
+		}
+	}
+	return ""
+}
+
+func (a *app) dtFilterBar(c *ui.Context) {
+	if len(a.dtWorking.Filter.Columns) == 0 {
+		return
+	}
+	t := c.Theme()
+	ui.Row(c).Padding(6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "筛选").FontSize(11).TextColor(t.TextMuted)
+		for i, fl := range a.dtWorking.Filter.Columns {
+			ci := a.dt.ColumnIndex(fl.Column)
+			field := fl.Column
+			if ci >= 0 {
+				field = a.dt.Fields[ci].Name
+			}
+			opLabel := filterOpLabel(fl.Op)
+			draft := a.dtFilterDraft[fl.Column]
+			if draft == "" {
+				draft = fl.Value
+			}
+			ui.Text(c, field+" "+opLabel).FontSize(11.5)
+			if fl.Op != datatable.OpEmpty && fl.Op != datatable.OpNotEmpty {
+				if input := ui.TextInput(c, &draft).Width(110); input.Submitted() || draft != fl.Value {
+					a.dtFilterDraft[fl.Column] = draft
+					a.dtWorking.Filter.Columns[i].Value = draft
+					if input.Submitted() {
+						a.commitWorking()
+					}
+				}
+			}
+			clear := ui.Button(c, "✕").Label("清除该筛选").FontSize(11).Width(22).Height(22).Padding(0, 0)
+			if clear.Clicked() {
+				a.clearColumnFilter(ci)
+			}
+		}
+	})
+}
+
+func filterOpLabel(op string) string {
+	switch op {
+	case datatable.OpEqual:
+		return "等于"
+	case datatable.OpContains:
+		return "包含"
+	case datatable.OpEmpty:
+		return "为空"
+	case datatable.OpNotEmpty:
+		return "非空"
+	case datatable.OpGreater:
+		return "大于"
+	case datatable.OpLess:
+		return "小于"
+	}
+	return op
+}
+
+func (a *app) dtGroup(c *ui.Context, key string, rows []datatable.ViewRow, vis []int) {
+	t := c.Theme()
+	title := key
+	if title == "" {
+		title = "全部"
+	}
+	open := !a.dtCollapsed[key]
+	head := ui.Row(c).Height(32).Background(t.SurfaceHover).
+		BorderWidth(0, 0, 1, 0).BorderColor(semBorder(t))
+	if head.Clicked() {
+		if open {
+			a.dtCollapsed[key] = true
+		} else {
+			delete(a.dtCollapsed, key)
+		}
+	}
+	head.Children(func() {
+		ui.Text(c, title).FontSize(12.5).Bold().Grow(1)
+		ui.Text(c, fmt.Sprintf("%d 条", len(rows))).FontSize(11).TextColor(t.TextMuted)
+	})
+	if !open {
+		return
+	}
+	for _, r := range rows {
+		a.dtViewRow(c, r, vis, true)
+	}
+}
+
+func quickMatch(r datatable.ViewRow, query string) bool {
+	for _, cell := range r.Cells {
+		if strings.Contains(strings.ToLower(cell), query) {
+			return true
+		}
+	}
+	return false
+}
+
+// ---- sort and filter state ----
+
+func (a *app) tableSortBy(ci int, shift bool) {
+	if a.dt == nil || ci < 0 {
+		return
+	}
+	col := a.dt.Fields[ci].Name
+	rules := a.dtWorking.Sort
+	if shift {
+		found := false
+		for i := range rules {
+			if rules[i].Column == col {
+				rules[i].Desc = !rules[i].Desc
+				found = true
+				break
+			}
+		}
+		if !found {
+			rules = append(rules, datatable.SortRule{Column: col})
+		}
+	} else {
+		desc := false
+		if len(rules) == 1 && rules[0].Column == col {
+			desc = !rules[0].Desc
+		}
+		rules = []datatable.SortRule{{Column: col, Desc: desc}}
+	}
+	a.dtWorking.Sort = rules
+	a.commitWorking()
+}
+
+func (a *app) hasColumnFilter(ci int) bool {
+	if ci < 0 {
+		return false
+	}
+	name := a.dt.Fields[ci].Name
+	for _, fl := range a.dtWorking.Filter.Columns {
+		if fl.Column == name {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) setColumnFilter(ci int, op string) {
+	if a.dt == nil || ci < 0 {
+		return
+	}
+	name := a.dt.Fields[ci].Name
+	for i, fl := range a.dtWorking.Filter.Columns {
+		if fl.Column == name {
+			a.dtWorking.Filter.Columns[i].Op = op
+			a.dtWorking.Filter.Columns[i].Value = a.dtFilterDraft[name]
+			a.commitWorking()
+			return
+		}
+	}
+	a.dtWorking.Filter.Columns = append(a.dtWorking.Filter.Columns, datatable.ColumnFilter{
+		Column: name,
+		Op:     op,
+		Value:  a.dtFilterDraft[name],
+	})
+	a.commitWorking()
+}
+
+func (a *app) clearColumnFilter(ci int) {
+	if a.dt == nil || ci < 0 {
+		return
+	}
+	name := a.dt.Fields[ci].Name
+	kept := a.dtWorking.Filter.Columns[:0]
+	for _, fl := range a.dtWorking.Filter.Columns {
+		if fl.Column != name {
+			kept = append(kept, fl)
+		}
+	}
+	a.dtWorking.Filter.Columns = kept
+	delete(a.dtFilterDraft, name)
+	a.commitWorking()
+}
+
+// ---- row rendering ----
 
 func (a *app) dtCellBox(c *ui.Context, width float32, fn func()) {
 	box := ui.Row(c).PaddingLeft(8).PaddingRight(8)
@@ -180,18 +491,12 @@ func (a *app) dtCellBox(c *ui.Context, width float32, fn func()) {
 	box.Children(fn)
 }
 
-func (a *app) dtRow(c *ui.Context, vr datatable.ViewRow) {
+func (a *app) dtViewRow(c *ui.Context, r datatable.ViewRow, vis []int, editable bool) {
 	t := c.Theme()
-	rowIdx := vr.Idx
+	rowIdx := r.Idx
 	if rowIdx < 0 || rowIdx >= len(a.dt.Rows) {
 		return
 	}
-	row := a.dt.Rows[rowIdx]
-	if len(row) < len(a.dt.Fields) {
-		row = append(row, make([]string, len(a.dt.Fields)-len(row))...)
-		a.dt.Rows[rowIdx] = row
-	}
-
 	rowBox := ui.Row(c).Height(34).AlignItems(ui.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(semBorder(t))
 	if rowIdx == a.dtSelRow {
@@ -203,59 +508,80 @@ func (a *app) dtRow(c *ui.Context, vr datatable.ViewRow) {
 		a.dtSelRow = rowIdx
 	}
 	rowBox.Children(func() {
-		for ci, f := range a.dt.Fields {
-			cell := &row[ci]
-			editing := a.dtEditRow == rowIdx && a.dtEditCol == ci
+		for _, ci := range vis {
+			f := a.dt.Fields[ci]
+			raw := ""
+			if ci < len(r.Raw) {
+				raw = r.Raw[ci]
+			}
 			a.dtCellBox(c, f.Width, func() {
-				if editing {
-					a.dtEditCell(c, rowIdx, ci, cell, f)
+				if editable {
+					a.dtDisplayCell(c, r, ci, raw, f)
 					return
 				}
-				a.dtDisplayCell(c, rowIdx, ci, cell, f)
+				a.dtReadonlyCell(c, ci, r.Cells[ci], f)
 			})
 		}
 	})
 }
 
-func (a *app) dtDisplayCell(c *ui.Context, rowIdx, col int, cell *string, f datatable.Field) {
+func (a *app) dtReadonlyCell(c *ui.Context, ci int, display string, f datatable.Field) {
 	switch f.Type {
+	case datatable.TypeRelation:
+		a.relationChip(c, display)
+	default:
+		box := ui.Row(c).WidthPercent(100)
+		box.Children(func() {
+			ui.Text(c, display).FontSize(12).MaxLines(1)
+		})
+	}
+}
+
+func (a *app) dtDisplayCell(c *ui.Context, r datatable.ViewRow, ci int, raw string, f datatable.Field) {
+	rowIdx := r.Idx
+	switch f.Type {
+	case datatable.TypeFormula:
+		a.dtReadonlyCell(c, ci, r.Cells[ci], f)
+	case datatable.TypeRelation:
+		a.relationChip(c, raw)
 	case datatable.TypeCheckbox:
-		checked := datatable.BoolValue(*cell)
+		checked := datatable.BoolValue(raw)
 		ui.Checkbox(c, &checked, "")
 		canon := "false"
 		if checked {
 			canon = "true"
 		}
-		if canon != *cell {
-			*cell = canon
+		if canon != raw {
+			_ = a.dt.SetCell(rowIdx, ci, canon)
 			a.tableDirty()
 		}
 	case datatable.TypeSelect:
 		if len(f.Options) > 0 {
-			sel := *cell
+			sel := raw
 			ui.Select(c, &sel, f.Options)
-			if sel != *cell {
-				*cell = sel
+			if sel != raw {
+				_ = a.dt.SetCell(rowIdx, ci, sel)
 				a.tableDirty()
 			}
 			return
 		}
-		a.dtTextCell(c, rowIdx, col, cell, f)
+		a.dtTextCell(c, rowIdx, ci, &raw, f, r)
 	case datatable.TypeNumber:
 		box := ui.Row(c).WidthPercent(100).Justify(ui.End)
 		box.Children(func() {
-			ui.Text(c, *cell).FontSize(12).MaxLines(1)
+			ui.Text(c, raw).FontSize(12).MaxLines(1)
 		})
 		if box.Clicked() {
 			a.dtSelRow = rowIdx
-			a.dtEditRow, a.dtEditCol = rowIdx, col
+			a.dtEditRow, a.dtEditCol = rowIdx, ci
 		}
+		a.dtMaybeEdit(c, r, ci, &raw, f)
 	default:
-		a.dtTextCell(c, rowIdx, col, cell, f)
+		a.dtTextCell(c, rowIdx, ci, &raw, f, r)
 	}
 }
 
-func (a *app) dtTextCell(c *ui.Context, rowIdx, col int, cell *string, f datatable.Field) {
+func (a *app) dtTextCell(c *ui.Context, rowIdx, col int, cell *string, f datatable.Field, r datatable.ViewRow) {
 	box := ui.Row(c).WidthPercent(100)
 	box.Children(func() {
 		ui.Text(c, *cell).FontSize(12).MaxLines(1)
@@ -264,22 +590,359 @@ func (a *app) dtTextCell(c *ui.Context, rowIdx, col int, cell *string, f datatab
 		a.dtSelRow = rowIdx
 		a.dtEditRow, a.dtEditCol = rowIdx, col
 	}
+	a.dtMaybeEdit(c, r, col, cell, f)
 }
 
-func (a *app) dtEditCell(c *ui.Context, rowIdx, col int, cell *string, f datatable.Field) {
+func (a *app) dtMaybeEdit(c *ui.Context, r datatable.ViewRow, ci int, cell *string, f datatable.Field) {
+	if a.dtEditRow != r.Idx || a.dtEditCol != ci {
+		return
+	}
 	value := *cell
 	prev := value
 	input := ui.TextInput(c, &value).AutoFocus()
 	if input.Submitted() {
-		_ = a.dt.SetCell(rowIdx, col, value)
+		_ = a.dt.SetCell(r.Idx, ci, value)
 		a.tableDirty()
 		a.dtEditRow, a.dtEditCol = -1, -1
 		return
 	}
 	if value != prev {
-		_ = a.dt.SetCell(rowIdx, col, value)
+		_ = a.dt.SetCell(r.Idx, ci, value)
 		a.tableDirty()
 	}
+}
+
+// ---- board view ----
+
+func (a *app) boardFieldIndex() int {
+	ci := a.dt.ColumnIndex(a.dtWorking.BoardField)
+	if ci < 0 {
+		for i, f := range a.dt.Fields {
+			if f.Type == datatable.TypeSelect || f.Type == datatable.TypeCheckbox {
+				return i
+			}
+		}
+	}
+	return ci
+}
+
+func (a *app) dtBoard(c *ui.Context) {
+	t := c.Theme()
+	out := a.dt.RenderView(a.dtWorking)
+	vis := a.dt.VisibleIndexes(a.dtWorking)
+	boardCI := a.boardFieldIndex()
+
+	var laneTitles, laneKeys []string
+	for _, bc := range out.BoardColumns {
+		laneTitles = append(laneTitles, bc.Title)
+		laneKeys = append(laneKeys, bc.Key)
+	}
+	ui.Row(c).Grow(1).Children(func() {
+		if len(out.BoardColumns) == 0 {
+			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
+				ui.Text(c, "看板需要一个选择或勾选字段").FontSize(12).TextColor(t.TextMuted)
+			})
+			return
+		}
+		for _, col := range out.BoardColumns {
+			ui.Column(c).Width(230).Gap(8).Padding(8).Background(t.Surface).
+				BorderWidth(1, 0, 0, 0).BorderColor(semBorder(t)).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, col.Title).FontSize(12.5).Bold().Grow(1)
+					ui.Text(c, strconv.Itoa(len(col.Rows))).FontSize(11).TextColor(t.TextMuted)
+				})
+				ui.Scroll(c).Grow(1).Children(func() {
+					ui.Column(c).Gap(8).Children(func() {
+						for _, r := range col.Rows {
+							a.boardCard(c, r, out.TitleField, vis, col, boardCI, laneTitles, laneKeys)
+						}
+					})
+				})
+			})
+		}
+	})
+}
+
+func (a *app) boardCard(c *ui.Context, r datatable.ViewRow, titleField int, vis []int, col datatable.BoardColumn, boardCI int, laneTitles, laneKeys []string) {
+	t := c.Theme()
+	ui.Column(c).Gap(4).Padding(10).Background(t.SurfaceHover).
+		BorderWidth(1, 1, 1, 1).BorderColor(semBorder(t)).Children(func() {
+		title := ""
+		if titleField >= 0 && titleField < len(r.Cells) {
+			title = r.Cells[titleField]
+		}
+		if title == "" {
+			title = "（未命名）"
+		}
+		ui.Text(c, title).FontSize(12.5).Bold().MaxLines(2)
+		for _, ci := range vis {
+			if ci == titleField || ci == boardCI {
+				continue
+			}
+			if a.dt.Fields[ci].Type == datatable.TypeRelation {
+				continue
+			}
+			if ci >= len(r.Cells) {
+				continue
+			}
+			ui.Text(c, a.dt.Fields[ci].Name+": "+r.Cells[ci]).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
+		}
+
+		// Card relocation: each card carries a "移动到…" dropdown. The
+		// native ui drag source plumbing only supports List rows today, so
+		// the dropdown reuses the tested Select control, works deterministically
+		// under the headless tester and keeps the board metadata-only.
+		pick := col.Title
+		ui.Select(c, &pick, laneTitles)
+		for i, laneTitle := range laneTitles {
+			if laneTitle == pick && laneKeys[i] != col.Key && boardCI >= 0 {
+				val := laneKeys[i]
+				if a.dt.Fields[boardCI].Type == datatable.TypeCheckbox {
+					val = canonicalBool(datatable.BoolValue(val))
+				}
+				_ = a.dt.SetCell(r.Idx, boardCI, val)
+				a.tableDirty()
+				break
+			}
+		}
+	})
+}
+
+func canonicalBool(checked bool) string {
+	if checked {
+		return "true"
+	}
+	return "false"
+}
+
+// ---- calendar view ----
+
+func (a *app) dtCalendar(c *ui.Context) {
+	t := c.Theme()
+	out := a.dt.RenderView(a.dtWorking)
+	month := a.dtCalMonth
+	y, m := month.Year(), int(month.Month())
+
+	ui.Column(c).Fill().Padding(10, 14).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			if ui.Button(c, "‹").Label("上一月").Width(26).Height(24).Padding(0, 0).Clicked() {
+				a.dtCalMonth = time.Date(y, time.Month(m-1), 1, 0, 0, 0, 0, time.Local)
+			}
+			ui.Text(c, fmt.Sprintf("%d 年 %d 月", y, m)).FontSize(14).Bold().Grow(1)
+			if ui.Button(c, "›").Label("下一月").Width(26).Height(24).Padding(0, 0).Clicked() {
+				a.dtCalMonth = time.Date(y, time.Month(m+1), 1, 0, 0, 0, 0, time.Local)
+			}
+		})
+
+		weekdays := []string{"日", "一", "二", "三", "四", "五", "六"}
+		ui.Row(c).Height(28).Children(func() {
+			for _, w := range weekdays {
+				ui.Column(c).Grow(1).Children(func() {
+					ui.Text(c, w).FontSize(11).TextColor(t.TextMuted)
+				})
+			}
+		})
+
+		first := time.Date(y, time.Month(m), 1, 0, 0, 0, 0, time.Local)
+		daysIn := time.Date(y, time.Month(m+1), 0, 0, 0, 0, 0, time.Local).Day()
+		leading := int(first.Weekday())
+
+		ui.Column(c).Gap(4).Children(func() {
+			for row := 0; row < 6; row++ {
+				ui.Row(c).Grow(1).Gap(4).Children(func() {
+					for col := 0; col < 7; col++ {
+						day := row*7 + col - leading + 1
+						cell := ui.Column(c).Grow(1).Padding(6).Background(t.Surface)
+						if day < 1 || day > daysIn {
+							cell.Children(func() {})
+							continue
+						}
+						key := time.Date(y, time.Month(m), day, 0, 0, 0, 0, time.Local).Format("2006-01-02")
+						rows := out.Calendar[key]
+						cell.BorderWidth(1, 1, 1, 1).BorderColor(semBorder(t))
+						if key == a.dtCalSel {
+							cell.Background(t.SurfaceHover)
+						}
+						if cell.Clicked() {
+							a.dtCalSel = key
+						}
+						cell.Children(func() {
+							ui.Text(c, strconv.Itoa(day)).FontSize(11.5).Bold()
+							if len(rows) > 0 {
+								ui.Text(c, strconv.Itoa(len(rows))+" 条").FontSize(10.5).TextColor(t.TextMuted)
+								preview := rows[0].Cells[out.TitleField]
+								if preview != "" {
+									ui.Text(c, preview).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1)
+								}
+							}
+						})
+					}
+				})
+			}
+		})
+
+		if a.dtCalSel != "" {
+			rows := out.Calendar[a.dtCalSel]
+			ui.Row(c).Padding(8, 0).Children(func() {
+				ui.Text(c, a.dtCalSel+" · "+strconv.Itoa(len(rows))+" 条").FontSize(12).Bold().Grow(1)
+			})
+			for _, r := range rows {
+				ui.Row(c).Padding(4, 0).Children(func() {
+					ui.Text(c, r.Cells[out.TitleField]).FontSize(12)
+				})
+			}
+		}
+	})
+}
+
+// ---- form view ----
+
+func (a *app) dtForm(c *ui.Context) {
+	t := c.Theme()
+	out := a.dt.RenderView(a.dtWorking)
+	n := len(out.Flat)
+	if n == 0 {
+		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
+			ui.Text(c, "这张表还是空的").FontSize(12).TextColor(t.TextMuted)
+		})
+		return
+	}
+	if a.dtFormIdx < 0 || a.dtFormIdx >= n {
+		a.dtFormIdx = 0
+	}
+	r := out.Flat[a.dtFormIdx]
+	vis := a.dt.VisibleIndexes(a.dtWorking)
+
+	ui.Column(c).Fill().Padding(16, 28).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			prev := ui.Button(c, "‹ 上一条").Disabled(a.dtFormIdx == 0)
+			if prev.Clicked() {
+				a.dtFormIdx--
+			}
+			ui.Text(c, fmt.Sprintf("第 %d / %d 条", a.dtFormIdx+1, n)).FontSize(12).TextColor(t.TextMuted).Grow(1)
+			next := ui.Button(c, "下一条 ›").Disabled(a.dtFormIdx == n-1)
+			if next.Clicked() {
+				a.dtFormIdx++
+			}
+		})
+
+		ui.Scroll(c).Grow(1).Children(func() {
+			ui.Column(c).Gap(14).WidthPercent(100).Children(func() {
+				for _, ci := range vis {
+					f := a.dt.Fields[ci]
+					raw := ""
+					if ci < len(r.Raw) {
+						raw = r.Raw[ci]
+					}
+					ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
+						ui.Column(c).Width(120).Children(func() {
+							ui.Text(c, f.Name).FontSize(12.5).Bold()
+							ui.Text(c, tableTypeLabel(f.Type)).FontSize(10).TextColor(t.TextMuted)
+						})
+						ui.Column(c).Grow(1).Children(func() {
+							a.formFieldControl(c, r, ci, raw, f)
+						})
+					})
+				}
+			})
+		})
+	})
+}
+
+func (a *app) formFieldControl(c *ui.Context, r datatable.ViewRow, ci int, raw string, f datatable.Field) {
+	switch f.Type {
+	case datatable.TypeFormula:
+		ui.Text(c, r.Cells[ci]).FontSize(13).MaxLines(1)
+	case datatable.TypeRelation:
+		a.relationChip(c, raw)
+	case datatable.TypeCheckbox:
+		checked := datatable.BoolValue(raw)
+		ui.Checkbox(c, &checked, "")
+		if canonicalBool(checked) != raw {
+			_ = a.dt.SetCell(r.Idx, ci, canonicalBool(checked))
+			a.tableDirty()
+		}
+	case datatable.TypeSelect:
+		if len(f.Options) > 0 {
+			sel := raw
+			ui.Select(c, &sel, f.Options)
+			if sel != raw {
+				_ = a.dt.SetCell(r.Idx, ci, sel)
+				a.tableDirty()
+			}
+			return
+		}
+		a.formTextInput(c, r, ci, &raw)
+	default:
+		a.formTextInput(c, r, ci, &raw)
+	}
+}
+
+func (a *app) formTextInput(c *ui.Context, r datatable.ViewRow, ci int, raw *string) {
+	value := *raw
+	prev := value
+	if input := ui.TextInput(c, &value).Grow(1); input.Submitted() || value != prev {
+		_ = a.dt.SetCell(r.Idx, ci, value)
+		a.tableDirty()
+	}
+}
+
+// ---- relation chips ----
+
+func (a *app) relationStatus(ref datatable.RelationRef) datatable.RelationStatus {
+	if a.dtRelCache == nil {
+		a.dtRelCache = map[string]*datatable.Table{}
+	}
+	target, cached := a.dtRelCache[ref.Rel]
+	if !cached {
+		t, err := datatable.Load(a.root, ref.Rel)
+		if err != nil {
+			return datatable.RelMissingTarget
+		}
+		target = t
+		a.dtRelCache[ref.Rel] = t
+	}
+	if target.FindRowByKey(ref.Key) < 0 {
+		return datatable.RelMissingRow
+	}
+	return datatable.RelOK
+}
+
+func (a *app) relationChip(c *ui.Context, cell string) {
+	t := c.Theme()
+	ref := datatable.ParseRelation(cell)
+	switch {
+	case ref.Empty:
+		ui.Text(c, "").MaxLines(1)
+	case ref.Malformed:
+		ui.Text(c, cell).FontSize(12).TextColor(t.Danger).MaxLines(1)
+	default:
+		status := a.relationStatus(ref)
+		bad := status == datatable.RelMissingTarget || status == datatable.RelMissingRow
+		label := ref.Key
+		if bad {
+			label = ref.Key + "（失效）"
+		}
+		btn := ui.Button(c, label).Label("打开关联记录").Disabled(bad)
+		if status == datatable.RelOK && btn.Clicked() {
+			a.openRelation(ref)
+		}
+	}
+}
+
+func (a *app) openRelation(ref datatable.RelationRef) {
+	for i := range a.lib.Files {
+		f := &a.lib.Files[i]
+		if f.Kind == library.Unsupported {
+			continue
+		}
+		if strings.TrimSpace(f.Rel) == strings.TrimSpace(ref.Rel) {
+			a.dtLocateKey = ref.Key
+			a.open(*f)
+			return
+		}
+	}
+	a.status = "未找到关联表：" + ref.Rel
 }
 
 // ---- row and field operations ----
@@ -400,6 +1063,14 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 						if input := ui.TextInput(c, &optDraft).Width(96); input.Submitted() ||
 							optDraft != strings.Join(f.Options, ", ") {
 							a.dtFieldOptions(i, optDraft)
+						}
+					}
+					if f.Type == datatable.TypeFormula {
+						expr := f.Expression
+						if input := ui.TextInput(c, &expr).Placeholder("{数量}*0.9").Width(150); input.Submitted() ||
+							expr != f.Expression {
+							_ = a.dt.SetFieldExpression(i, expr)
+							a.persistTableMeta()
 						}
 					}
 					del := ui.Button(c, "删除")
