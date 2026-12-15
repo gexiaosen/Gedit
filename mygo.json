@@ -5,12 +5,27 @@
   "version": "0.2.0",
   "copyright": "© 2026 Eason",
   "publisher": "Eason",
-  "license": "MIT",
+  "license": "GPL-3.0",
   "icon": "resources/icon.png",
   "out": "build",
   "fileAssociations": [
-    { "ext": ["md", "markdown"], "name": "Markdown Document", "mimeType": "text/markdown", "role": "Editor" },
-    { "ext": ["xml"], "name": "DocxXML Document", "mimeType": "application/x-docxxml", "role": "Editor" }
+    {
+      "ext": [
+        "md",
+        "markdown"
+      ],
+      "name": "Markdown Document",
+      "mimeType": "text/markdown",
+      "role": "Editor"
+    },
+    {
+      "ext": [
+        "xml"
+      ],
+      "name": "DocxXML Document",
+      "mimeType": "application/x-docxxml",
+      "role": "Editor"
+    }
   ],
   "macos": {
     "icon": "resources/Gedit.icns",

@@ -9,3 +9,5 @@ screenshots/windows/lib-*
 screenshots/windows/xdg/
 screenshots/windows/*.log
 screenshots/windows/.*
+._*
+.DS_Store
