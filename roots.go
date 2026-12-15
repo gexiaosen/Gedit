@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/pins"
 	"github.com/gexiaosen/gedit/internal/prefs"
@@ -22,6 +23,7 @@ import (
 // library, so per-library state never leaks across roots.
 func (a *app) bootLibrary() {
 	a.prefs = prefs.Load(a.root)
+	i18n.SetActive(i18n.ResolveEnv(a.langFlag, a.prefs.Language))
 	a.themeChoice = themeIndex(a.prefs.Theme)
 	a.pageChoice = pageWidthIndex(a.prefs.PageWidth)
 	a.lastBuiltinTheme = builtinOrDefault(a.prefs.Theme)
@@ -152,7 +154,7 @@ func (a *app) switchLibrary(newRoot string) {
 // opens a popover with the other recent libraries, an entry to open a new
 // folder, and the favorite toggle for the current library.
 func (a *app) librarySelector(c *ui.Context) {
-	sel := ui.Button(c, a.rootName()).Label("切换库").Tooltip("切换文档库").
+	sel := ui.Button(c, a.rootName()).Label(i18n.T("roots.switchLabel")).Tooltip(i18n.T("roots.switchTooltip")).
 		WidthPercent(100).Height(30).Padding(8, 0)
 	if sel.Clicked() {
 		a.rootsOpen = !a.rootsOpen
@@ -168,14 +170,14 @@ func (a *app) librarySelector(c *ui.Context) {
 					a.switchLibrary(r.Path)
 				}
 			}
-			if ui.Button(c, "打开文件夹…").Clicked() {
+			if ui.Button(c, i18n.T("app.menuOpenFolder")).Clicked() {
 				a.rootsOpen = false
 				a.pickFolder()
 			}
 			if cur := a.currentRootEntry(); cur != nil {
-				label := "置顶此库"
+				label := i18n.T("roots.pin")
 				if cur.Pinned {
-					label = "取消置顶此库"
+					label = i18n.T("roots.unpin")
 				}
 				if ui.Button(c, label).Clicked() {
 					a.rootsList = libraryroots.TogglePinned(a.rootsList, a.root)

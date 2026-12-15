@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/datatable"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -17,16 +18,16 @@ import (
 // metadata keeps the stable datatable.FieldType identifiers; these Chinese
 // labels are only the UI side of that mapping.
 var tableTypeLabels = map[datatable.FieldType]string{
-	datatable.TypeText:     "文本",
-	datatable.TypeNumber:   "数字",
-	datatable.TypeDate:     "日期",
-	datatable.TypeCheckbox: "勾选",
-	datatable.TypeSelect:   "选择",
-	datatable.TypeFormula:  "公式",
-	datatable.TypeRelation: "关联",
+	datatable.TypeText:     i18n.T("dt.typeText"),
+	datatable.TypeNumber:   i18n.T("dt.typeNumber"),
+	datatable.TypeDate:     i18n.T("dt.typeDate"),
+	datatable.TypeCheckbox: i18n.T("dt.typeCheckbox"),
+	datatable.TypeSelect:   i18n.T("ap.choose"),
+	datatable.TypeFormula:  i18n.T("dt.typeFormula"),
+	datatable.TypeRelation: i18n.T("dt.typeRelation"),
 }
 
-var tableTypeLabelOrder = []string{"文本", "数字", "日期", "勾选", "选择", "公式", "关联"}
+var tableTypeLabelOrder = []string{i18n.T("dt.typeText"), i18n.T("dt.typeNumber"), i18n.T("dt.typeDate"), i18n.T("dt.typeCheckbox"), i18n.T("ap.choose"), i18n.T("dt.typeFormula"), i18n.T("dt.typeRelation")}
 
 func tableTypeLabel(t datatable.FieldType) string {
 	if label, ok := tableTypeLabels[t]; ok {
@@ -113,7 +114,7 @@ func (a *app) commitWorking() {
 	}
 	v := a.dtWorking
 	if v.Name == "" {
-		v.Name = "默认"
+		v.Name = i18n.T("dt.defaultView")
 	}
 	if err := a.dt.SaveView(a.root, v); err != nil {
 		log.Printf("datatable view metadata: %v", err)
@@ -157,7 +158,7 @@ func (a *app) dtToolbar(c *ui.Context) {
 	ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.TextInput(c, &a.dtFilter).Placeholder("筛选全表…").Width(160)
 
-		viewOpts := []string{"默认"}
+		viewOpts := []string{i18n.T("dt.defaultView")}
 		for _, v := range a.dt.MetaViews() {
 			viewOpts = append(viewOpts, v.Name)
 		}
@@ -173,7 +174,7 @@ func (a *app) dtToolbar(c *ui.Context) {
 			a.dtViewPick = pick
 			a.dtFormIdx = 0
 			switch {
-			case pick == "默认":
+			case pick == i18n.T("dt.defaultView"):
 				a.dtWorking = a.dt.LegacyView()
 				a.dtBasePick = ""
 				a.commitWorking()
@@ -199,17 +200,17 @@ func (a *app) dtToolbar(c *ui.Context) {
 		}
 
 		if a.dtWorking.Type == "" || a.dtWorking.Type == datatable.ViewTable {
-			groupOpts := []string{"不分组"}
+			groupOpts := []string{i18n.T("dt.noGroup")}
 			for _, f := range a.dt.Fields {
 				groupOpts = append(groupOpts, f.Name)
 			}
 			groupLabel := a.dtWorking.GroupBy
 			if groupLabel == "" {
-				groupLabel = "不分组"
+				groupLabel = i18n.T("dt.noGroup")
 			}
 			ui.Select(c, &groupLabel, groupOpts)
 			next := ""
-			if groupLabel != "不分组" {
+			if groupLabel != i18n.T("dt.noGroup") {
 				next = groupLabel
 			}
 			if next != a.dtWorking.GroupBy {
@@ -218,27 +219,27 @@ func (a *app) dtToolbar(c *ui.Context) {
 			}
 		}
 
-		if ui.Button(c, "增行").Clicked() {
+		if ui.Button(c, i18n.T("dt.addRow")).Clicked() {
 			a.dtAddRow()
 		}
-		del := ui.Button(c, "删行").Disabled(a.dtSelRow < 0)
+		del := ui.Button(c, i18n.T("dt.delRow")).Disabled(a.dtSelRow < 0)
 		if del.Clicked() {
 			a.dtRemoveRow()
 		}
-		if ui.Button(c, "字段…").Clicked() {
+		if ui.Button(c, i18n.T("dt.fields")).Clicked() {
 			a.dtFieldsOpen = true
 		}
-		if ui.Button(c, "源码").Clicked() {
+		if ui.Button(c, i18n.T("dt.source")).Clicked() {
 			a.dtSource = true
 		}
-		storage := ui.Button(c, "存储…").Label("存储").Tooltip("数据表后端：CSV / SQLite")
+		storage := ui.Button(c, i18n.T("dt.storage")).Label("存储").Tooltip(i18n.T("dt.storageTooltip"))
 		storage.PopoverMenuButton(func(m *ui.Menu) {
 			if a.dt != nil && a.dt.Backend() == datatable.BackendSQLite {
-				if m.Item("回退到 CSV 后端").Chosen() {
+				if m.Item(i18n.T("dt.backCSV")).Chosen() {
 					a.dtMigrateBackend()
 				}
 			} else {
-				if m.Item("迁移到 SQLite 后端").Chosen() {
+				if m.Item(i18n.T("dt.migrateSQLite")).Chosen() {
 					a.dtMigrateBackend()
 				}
 			}
@@ -270,9 +271,9 @@ func (a *app) dtTable(c *ui.Context) {
 		}
 		pv := a.preparedView()
 		if pv.Len() == 0 {
-			empty := "这张表还是空的"
+			empty := i18n.T("dt.emptyTable")
 			if len(a.dtWorking.Filter.Columns) > 0 {
-				empty = "没有匹配的记录"
+				empty = i18n.T("dt.emptyFilter")
 			}
 			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
 				ui.Text(c, empty).FontSize(12).TextColor(t.TextMuted)
@@ -307,9 +308,9 @@ func (a *app) dtTableLegacy(c *ui.Context, vis []int, query string) {
 	out := a.dt.RenderView(a.dtWorking)
 
 	if len(out.Flat) == 0 {
-		empty := "这张表还是空的"
+		empty := i18n.T("dt.emptyTable")
 		if query != "" || len(a.dtWorking.Filter.Columns) > 0 {
-			empty = "没有匹配的记录"
+			empty = i18n.T("dt.emptyFilter")
 		}
 		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
 			ui.Text(c, empty).FontSize(12).TextColor(t.TextMuted)
@@ -363,16 +364,16 @@ func (a *app) dtTableHeader(c *ui.Context, vis []int) {
 						label.Grow(1)
 					}
 					ui.Text(c, tableTypeLabel(f.Type)).FontSize(9.5).TextColor(t.TextMuted)
-					filterBtn := ui.Button(c, "⚑").Label("列筛选").Tooltip("列筛选").
+					filterBtn := ui.Button(c, "⚑").Label(i18n.T("dt.colFilter")).Tooltip(i18n.T("dt.colFilter")).
 						FontSize(11).Width(22).Height(22).Padding(0, 0)
 					filterBtn.PopoverMenuButton(func(m *ui.Menu) {
 						ops := []struct{ label, op string }{
-							{"等于", datatable.OpEqual},
-							{"包含", datatable.OpContains},
-							{"为空", datatable.OpEmpty},
-							{"非空", datatable.OpNotEmpty},
-							{"大于", datatable.OpGreater},
-							{"小于", datatable.OpLess},
+							{i18n.T("dt.opEqual"), datatable.OpEqual},
+							{i18n.T("dt.opContains"), datatable.OpContains},
+							{i18n.T("dt.opEmpty"), datatable.OpEmpty},
+							{i18n.T("dt.opNotEmpty"), datatable.OpNotEmpty},
+							{i18n.T("dt.opGreater"), datatable.OpGreater},
+							{i18n.T("dt.opLess"), datatable.OpLess},
 						}
 						for _, op := range ops {
 							if m.Item(op.label).Chosen() {
@@ -380,7 +381,7 @@ func (a *app) dtTableHeader(c *ui.Context, vis []int) {
 							}
 						}
 						if a.hasColumnFilter(ci) {
-							if m.Item("清除筛选").Chosen() {
+							if m.Item(i18n.T("dt.clearFilter")).Chosen() {
 								a.clearColumnFilter(ci)
 							}
 						}
@@ -412,7 +413,7 @@ func (a *app) dtFilterBar(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Row(c).Padding(6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "筛选").FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("dt.filterLabel")).FontSize(11).TextColor(t.TextMuted)
 		for i, fl := range a.dtWorking.Filter.Columns {
 			ci := a.dt.ColumnIndex(fl.Column)
 			field := fl.Column
@@ -434,7 +435,7 @@ func (a *app) dtFilterBar(c *ui.Context) {
 					}
 				}
 			}
-			clear := ui.Button(c, "✕").Label("清除该筛选").FontSize(11).Width(22).Height(22).Padding(0, 0)
+			clear := ui.Button(c, "✕").Label(i18n.T("dt.clearOne")).FontSize(11).Width(22).Height(22).Padding(0, 0)
 			if clear.Clicked() {
 				a.clearColumnFilter(ci)
 			}
@@ -445,17 +446,17 @@ func (a *app) dtFilterBar(c *ui.Context) {
 func filterOpLabel(op string) string {
 	switch op {
 	case datatable.OpEqual:
-		return "等于"
+		return i18n.T("dt.opEqual")
 	case datatable.OpContains:
-		return "包含"
+		return i18n.T("dt.opContains")
 	case datatable.OpEmpty:
-		return "为空"
+		return i18n.T("dt.opEmpty")
 	case datatable.OpNotEmpty:
-		return "非空"
+		return i18n.T("dt.opNotEmpty")
 	case datatable.OpGreater:
-		return "大于"
+		return i18n.T("dt.opGreater")
 	case datatable.OpLess:
-		return "小于"
+		return i18n.T("dt.opLess")
 	}
 	return op
 }
@@ -464,7 +465,7 @@ func (a *app) dtGroup(c *ui.Context, key string, rows []datatable.ViewRow, vis [
 	t := c.Theme()
 	title := key
 	if title == "" {
-		title = "全部"
+		title = i18n.T("cm.filterAll")
 	}
 	open := !a.dtCollapsed[key]
 	head := ui.Row(c).Height(32).Background(t.SurfaceHover).
@@ -742,7 +743,7 @@ func (a *app) dtBoard(c *ui.Context) {
 	ui.Row(c).Grow(1).Children(func() {
 		if len(out.BoardColumns) == 0 {
 			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
-				ui.Text(c, "看板需要一个选择或勾选字段").FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("dt.kanbanNoField")).FontSize(12).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -774,7 +775,7 @@ func (a *app) boardCard(c *ui.Context, r datatable.ViewRow, titleField int, vis 
 			title = r.Cells[titleField]
 		}
 		if title == "" {
-			title = "（未命名）"
+			title = i18n.T("dt.unnamed")
 		}
 		ui.Text(c, title).FontSize(12.5).Bold().MaxLines(2)
 		for _, ci := range vis {
@@ -827,11 +828,11 @@ func (a *app) dtCalendar(c *ui.Context) {
 
 	ui.Column(c).Fill().Padding(10, 14).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, "‹").Label("上一月").Width(26).Height(24).Padding(0, 0).Clicked() {
+			if ui.Button(c, "‹").Label(i18n.T("dt.prevMonth")).Width(26).Height(24).Padding(0, 0).Clicked() {
 				a.dtCalMonth = time.Date(y, time.Month(m-1), 1, 0, 0, 0, 0, time.Local)
 			}
 			ui.Text(c, fmt.Sprintf("%d 年 %d 月", y, m)).FontSize(14).Bold().Grow(1)
-			if ui.Button(c, "›").Label("下一月").Width(26).Height(24).Padding(0, 0).Clicked() {
+			if ui.Button(c, "›").Label(i18n.T("dt.nextMonth")).Width(26).Height(24).Padding(0, 0).Clicked() {
 				a.dtCalMonth = time.Date(y, time.Month(m+1), 1, 0, 0, 0, 0, time.Local)
 			}
 		})
@@ -905,7 +906,7 @@ func (a *app) dtForm(c *ui.Context) {
 	n := len(out.Flat)
 	if n == 0 {
 		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
-			ui.Text(c, "这张表还是空的").FontSize(12).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("dt.emptyTable")).FontSize(12).TextColor(t.TextMuted)
 		})
 		return
 	}
@@ -917,12 +918,12 @@ func (a *app) dtForm(c *ui.Context) {
 
 	ui.Column(c).Fill().Padding(16, 28).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			prev := ui.Button(c, "‹ 上一条").Disabled(a.dtFormIdx == 0)
+			prev := ui.Button(c, i18n.T("dt.formPrev")).Disabled(a.dtFormIdx == 0)
 			if prev.Clicked() {
 				a.dtFormIdx--
 			}
 			ui.Text(c, fmt.Sprintf("第 %d / %d 条", a.dtFormIdx+1, n)).FontSize(12).TextColor(t.TextMuted).Grow(1)
-			next := ui.Button(c, "下一条 ›").Disabled(a.dtFormIdx == n-1)
+			next := ui.Button(c, i18n.T("dt.formNext")).Disabled(a.dtFormIdx == n-1)
 			if next.Clicked() {
 				a.dtFormIdx++
 			}
@@ -1025,7 +1026,7 @@ func (a *app) relationChip(c *ui.Context, cell string) {
 		if bad {
 			label = ref.Key + "（失效）"
 		}
-		btn := ui.Button(c, label).Label("打开关联记录").Disabled(bad)
+		btn := ui.Button(c, label).Label(i18n.T("dt.openRelation")).Disabled(bad)
 		if status == datatable.RelOK && btn.Clicked() {
 			a.openRelation(ref)
 		}
@@ -1189,11 +1190,11 @@ func (a *app) datatableSource(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Fill().Children(func() {
 		ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-			if ui.Button(c, "← 网格").Clicked() {
+			if ui.Button(c, i18n.T("dt.backGrid")).Clicked() {
 				a.dtSource = false
 			}
 			ui.Column(c).Grow(1)
-			ui.Text(c, "CSV 源码 · 只读").FontSize(11.5).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("dt.csvSource")).FontSize(11.5).TextColor(t.TextMuted)
 		})
 		ui.Scroll(c).Grow(1).Padding(20, 28).Children(func() {
 			ui.Text(c, a.content).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
@@ -1209,7 +1210,7 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 	}
 	ui.Modal(c, &a.dtFieldsOpen, func() {
 		ui.Column(c).Width(460).Gap(10).Padding(18).Children(func() {
-			ui.Text(c, "字段管理").FontSize(15).Bold()
+			ui.Text(c, i18n.T("dt.fieldsTitle")).FontSize(15).Bold()
 			for i := range a.dt.Fields {
 				f := a.dt.Fields[i]
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -1237,7 +1238,7 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 							a.persistTableMeta()
 						}
 					}
-					del := ui.Button(c, "删除")
+					del := ui.Button(c, i18n.T("cm.delete"))
 					if del.Clicked() {
 						a.dtRemoveField(i)
 					}
@@ -1246,16 +1247,16 @@ func (a *app) datatableFieldsModal(c *ui.Context) {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				name := a.dtNewName
 				typ := a.dtNewType
-				ui.TextInput(c, &name).Placeholder("字段名").Width(140)
+				ui.TextInput(c, &name).Placeholder(i18n.T("dt.fieldNamePlaceholder")).Width(140)
 				ui.Select(c, &typ, tableTypeLabelOrder)
-				if ui.PrimaryButton(c, "加字段").Clicked() {
+				if ui.PrimaryButton(c, i18n.T("dt.addField")).Clicked() {
 					a.dtNewType = typ
 					a.dtNewName = name
 					a.dtAddField()
 				}
 			})
 			ui.Row(c).Justify(ui.End).Children(func() {
-				if ui.Button(c, "关闭").Clicked() {
+				if ui.Button(c, i18n.T("ac.close")).Clicked() {
 					a.dtFieldsOpen = false
 				}
 			})

@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/prefs"
 	"github.com/gexiaosen/gedit/internal/safety"
 	"github.com/gexiaosen/gedit/internal/trash"
@@ -135,17 +136,17 @@ func (a *app) versionNameDialog(c *ui.Context) {
 	v := a.versionNameTarget
 	ui.Modal(c, &a.versionNameOpen, func() {
 		ui.Column(c).Width(380).Gap(10).Children(func() {
-			ui.Text(c, "命名历史版本").FontSize(15).Bold()
+			ui.Text(c, i18n.T("hk.renameTitle")).FontSize(15).Bold()
 			ui.Text(c, v.At.Local().Format("2006-01-02 15:04:05")).FontSize(11).TextColor(c.Theme().TextMuted)
-			field := ui.TextInput(c, &a.versionName).Label("名称").Placeholder("例如：投稿前的定稿").AutoFocus()
+			field := ui.TextInput(c, &a.versionName).Label(i18n.T("ap.addNameLabel")).Placeholder(i18n.T("hk.namePlaceholder")).AutoFocus()
 			if field.Submitted() {
 				a.nameVersion(v, a.versionName)
 			}
 			ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-				if ui.Button(c, "取消").Clicked() {
+				if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 					a.versionNameOpen = false
 				}
-				if ui.PrimaryButton(c, "保存名称").Clicked() {
+				if ui.PrimaryButton(c, i18n.T("hk.saveName")).Clicked() {
 					a.nameVersion(v, a.versionName)
 				}
 			})
@@ -157,7 +158,7 @@ func (a *app) versionNameDialog(c *ui.Context) {
 func (a *app) trashRetentionMenu(m *ui.Menu) {
 	for _, days := range trashDayChoices {
 		days := days
-		label := "永久保留"
+		label := i18n.T("tr.keepForever")
 		if days > 0 {
 			label = fmt.Sprintf("保留 %d 天", days)
 		}

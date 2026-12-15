@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -9,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/search"
 )
@@ -195,8 +195,8 @@ func (a *app) searchSidebar(c *ui.Context) {
 	t := c.Theme()
 	if len(a.searchHits) == 0 {
 		ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(6).Children(func() {
-			ui.Text(c, "没有找到正文匹配").FontSize(13).TextColor(t.TextMuted)
-			ui.Text(c, "搜索文档标题、路径和正文").FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("sr.noMatch")).FontSize(13).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("sr.placeholderHint")).FontSize(11).TextColor(t.TextMuted)
 		})
 		return
 	}
@@ -238,10 +238,10 @@ func (a *app) searchRow(c *ui.Context, h searchHit, i int) {
 				}
 				ui.Text(c, detail).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1).Grow(1)
 				if h.Total > 0 {
-					ui.Text(c, fmt.Sprintf("%d 处", h.Total)).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("sr.hits", map[string]any{"Count": h.Total})).FontSize(10).TextColor(t.TextMuted)
 				}
 				if h.More > 0 {
-					ui.Text(c, fmt.Sprintf("还有 %d 处", h.More)).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("sr.more", map[string]any{"Count": h.More})).FontSize(10).TextColor(t.TextMuted)
 				}
 			})
 		})

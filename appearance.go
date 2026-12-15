@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/prefs"
 )
@@ -18,7 +19,7 @@ import (
 // offer; "system" resolves against the desktop appearance at runtime.
 var themeChoices = []string{"light", "dark", "paper", "midnight", "system"}
 var builtinThemes = []string{themeLight, themeDark, themePaper, themeMidnight}
-var builtinThemeLabels = []string{"浅色", "深色", "纸感", "夜色"}
+var builtinThemeLabels = []string{i18n.T("gal.themeLight"), i18n.T("gal.themeDark"), "纸感", "夜色"}
 var pageWidthChoices = []int{prefs.PageWidthUnlimited, 620, 720, 820}
 
 func themeIndex(theme string) int {
@@ -132,7 +133,7 @@ func (a *app) commitAppearance() {
 // control changes the preference in place, applies it, and writes it to disk.
 func (a *app) appearancePanel(c *ui.Context) {
 	ui.Column(c).Width(272).Padding(14).Gap(12).Children(func() {
-		ui.Text(c, "主题").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.theme")).FontSize(12).Bold()
 		ui.Row(c).Gap(8).Children(func() {
 			for i, key := range builtinThemes {
 				tw := themeForID(key)
@@ -149,7 +150,7 @@ func (a *app) appearancePanel(c *ui.Context) {
 			}
 		})
 		systemOn := a.prefs.Theme == themeSystem
-		if system := ui.Switch(c, &systemOn).Label("跟随系统"); system.Changed() {
+		if system := ui.Switch(c, &systemOn).Label(i18n.T("ap.followSystem")); system.Changed() {
 			if systemOn {
 				a.prefs.Theme = themeSystem
 			} else {
@@ -158,77 +159,77 @@ func (a *app) appearancePanel(c *ui.Context) {
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "界面字体").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.uiFont")).FontSize(12).Bold()
 		uiFont := fontDisplay(a.prefs.UIFont)
-		if ui.Combobox(c, &uiFont, fontOptions(prefs.CommonFontsProportional)).Label("界面字体").Changed() {
+		if ui.Combobox(c, &uiFont, fontOptions(prefs.CommonFontsProportional)).Label(i18n.T("ap.uiFont")).Changed() {
 			a.prefs.UIFont = fontFromDisplay(uiFont)
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "正文字体").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.bodyFont")).FontSize(12).Bold()
 		bodyFont := fontDisplay(a.prefs.BodyFont)
-		if ui.Combobox(c, &bodyFont, fontOptions(prefs.CommonFontsProportional)).Label("正文字体").Changed() {
+		if ui.Combobox(c, &bodyFont, fontOptions(prefs.CommonFontsProportional)).Label(i18n.T("ap.bodyFont")).Changed() {
 			a.prefs.BodyFont = fontFromDisplay(bodyFont)
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "等宽字体").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.monoFont")).FontSize(12).Bold()
 		monoFont := fontDisplay(a.prefs.MonoFont)
-		if ui.Combobox(c, &monoFont, fontOptions(prefs.CommonFontsMono)).Label("等宽字体").Changed() {
+		if ui.Combobox(c, &monoFont, fontOptions(prefs.CommonFontsMono)).Label(i18n.T("ap.monoFont")).Changed() {
 			a.prefs.MonoFont = fontFromDisplay(monoFont)
 			a.commitAppearance()
 		}
 
 		ui.Text(c, "代码高亮").FontSize(12).Bold()
-		if highlight := ui.Switch(c, &a.prefs.HighlightFollowTheme).Label("代码高亮跟随主题"); highlight.Changed() {
+		if highlight := ui.Switch(c, &a.prefs.HighlightFollowTheme).Label(i18n.T("ap.highlightFollowTheme")); highlight.Changed() {
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "字号").FontSize(12).Bold()
-		fontSize := ui.Slider(c, &a.prefs.FontSize, prefs.MinFontSize, prefs.MaxFontSize).Label("字号")
+		ui.Text(c, i18n.T("ap.fontSize")).FontSize(12).Bold()
+		fontSize := ui.Slider(c, &a.prefs.FontSize, prefs.MinFontSize, prefs.MaxFontSize).Label(i18n.T("ap.fontSize"))
 		if fontSize.Changed() {
 			a.prefs.FontSize = math.Round(a.prefs.FontSize*2) / 2
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "行高").FontSize(12).Bold()
-		lineHeight := ui.Slider(c, &a.prefs.LineHeight, prefs.MinLineHeight, prefs.MaxLineHeight).Label("行高")
+		ui.Text(c, i18n.T("ap.lineHeight")).FontSize(12).Bold()
+		lineHeight := ui.Slider(c, &a.prefs.LineHeight, prefs.MinLineHeight, prefs.MaxLineHeight).Label(i18n.T("ap.lineHeight"))
 		if lineHeight.Changed() {
 			a.prefs.LineHeight = math.Round(a.prefs.LineHeight*20) / 20
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "页宽").FontSize(12).Bold()
-		pageWidth := ui.Segmented(c, &a.pageChoice, "不限", "620", "720", "820").FillEqually()
+		ui.Text(c, i18n.T("ap.pageWidth")).FontSize(12).Bold()
+		pageWidth := ui.Segmented(c, &a.pageChoice, i18n.T("ap.pageUnlimited"), "620", "720", "820").FillEqually()
 		if pageWidth.Changed() {
 			a.prefs.PageWidth = pageWidthChoices[a.pageChoice]
 			a.commitAppearance()
 		}
 
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, "打字机模式").Grow(1)
-			typewriter := ui.Switch(c, &a.prefs.Typewriter).Label("打字机模式")
+			ui.Text(c, i18n.T("ap.typewriter")).Grow(1)
+			typewriter := ui.Switch(c, &a.prefs.Typewriter).Label(i18n.T("ap.typewriter"))
 			if typewriter.Changed() {
 				a.commitAppearance()
 			}
 		})
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, "段落聚焦").Grow(1)
-			focus := ui.Switch(c, &a.prefs.ParagraphFocus).Label("段落聚焦")
+			ui.Text(c, i18n.T("ap.paragraphFocus")).Grow(1)
+			focus := ui.Switch(c, &a.prefs.ParagraphFocus).Label(i18n.T("ap.paragraphFocus"))
 			if focus.Changed() {
 				a.commitAppearance()
 			}
 		})
 
-		ui.Text(c, "拼写检查").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.spellCheck")).FontSize(12).Bold()
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, "检查英文拼写").Grow(1)
-			spell := ui.Switch(c, &a.prefs.SpellCheck).Label("检查英文拼写")
+			ui.Text(c, i18n.T("ap.spellEnglish")).Grow(1)
+			spell := ui.Switch(c, &a.prefs.SpellCheck).Label(i18n.T("ap.spellEnglish"))
 			if spell.Changed() {
 				a.commitAppearance()
 			}
 		})
-		lang := ui.Segmented(c, &a.spellLangChoice, "英语", "中文（不纠错）").FillEqually()
+		lang := ui.Segmented(c, &a.spellLangChoice, i18n.T("ap.spellEn"), i18n.T("ap.spellZh")).FillEqually()
 		if lang.Changed() {
 			if a.spellLangChoice == 1 {
 				a.prefs.SpellLang = "zh"
@@ -238,21 +239,38 @@ func (a *app) appearancePanel(c *ui.Context) {
 			a.commitAppearance()
 		}
 
-		ui.Text(c, "Vim 键位").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ap.vimKeys")).FontSize(12).Bold()
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, "启用 Vim 模式").Grow(1)
-			vimKeys := ui.Switch(c, &a.prefs.VimKeys).Label("启用 Vim 模式")
+			ui.Text(c, i18n.T("ap.vimKeysLabel")).Grow(1)
+			vimKeys := ui.Switch(c, &a.prefs.VimKeys).Label(i18n.T("ap.vimKeysLabel"))
 			if vimKeys.Changed() {
 				a.commitAppearance()
 			}
 		})
 		ui.Row(c).Gap(12).Children(func() {
-			ui.Text(c, "共用系统剪贴板").Grow(1)
-			shared := ui.Switch(c, &a.prefs.VimClipboard).Label("共用系统剪贴板")
+			ui.Text(c, i18n.T("ap.vimClipboard")).Grow(1)
+			shared := ui.Switch(c, &a.prefs.VimClipboard).Label(i18n.T("ap.vimClipboard"))
 			if shared.Changed() {
 				a.commitAppearance()
 			}
 		})
+
+		ui.Text(c, i18n.T("ap.language")).FontSize(12).Bold()
+		langs := i18n.Supported
+		langNames := make([]string, len(langs))
+		langChoice := 0
+		for i, loc := range langs {
+			langNames[i] = loc.NativeName
+			if loc.Code == a.prefs.Language {
+				langChoice = i
+			}
+		}
+		langSeg := ui.Segmented(c, &langChoice, langNames...).FillEqually()
+		if langSeg.Changed() {
+			a.prefs.Language = langs[langChoice].Code
+			a.commitAppearance()
+		}
+		ui.Text(c, i18n.T("ap.langRestart")).FontSize(10.5).TextColor(c.Theme().TextMuted)
 	})
 }
 

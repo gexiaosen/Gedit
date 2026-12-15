@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/ui/components"
 )
 
@@ -40,21 +41,21 @@ func (a *app) gallerySections() []gallerySection {
 			Title:    "按钮",
 			Detail:   "四种视觉权重 × 五种状态；Primary 为每个表面唯一的主操作。",
 			Keywords: "button primary secondary ghost danger hover pressed disabled loading",
-			Snippet:  `components.Button(c, components.ButtonOptions{Variant: components.ButtonPrimary, Label: "保存"})`,
+			Snippet:  `components.Button(c, components.ButtonOptions{Variant: components.ButtonPrimary, Label: i18n.T("app.btnSave")})`,
 			Body:     a.galleryButtons,
 		},
 		{
 			Title:    "图标按钮",
 			Detail:   "方形工具栏按钮、图标加文字按钮，以及分组与分隔线。",
 			Keywords: "icon button toolbar group separator glyph",
-			Snippet:  `components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: "后退"})`,
+			Snippet:  `components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: i18n.T("palette.cmd.back")})`,
 			Body:     a.galleryIconButtons,
 		},
 		{
 			Title:    "单行输入框",
 			Detail:   "单行输入，可带前置图标、错误态与只读态。",
 			Keywords: "text field input icon error readonly disabled",
-			Snippet:  `components.TextField(c, components.TextFieldOptions{Value: &name, Label: "名称", Placeholder: "请输入"})`,
+			Snippet:  `components.TextField(c, components.TextFieldOptions{Value: &name, Label: i18n.T("ap.addNameLabel"), Placeholder: "请输入"})`,
 			Body:     a.galleryTextFields,
 		},
 		{
@@ -93,7 +94,7 @@ func (a *app) gallerySections() []gallerySection {
 			Body:     a.galleryListItem,
 		},
 		{
-			Title:    "标签",
+			Title:    i18n.T("ext.propTags"),
 			Detail:   "小号标签 pill，标记分类、状态或筛选条件。",
 			Keywords: "chip tag pill active",
 			Snippet:  `components.Chip(c, components.ChipOptions{Text: "Markdown", Active: active})`,
@@ -145,7 +146,7 @@ func (a *app) gallerySections() []gallerySection {
 			Title:    "对话框",
 			Detail:   "居中模态面板，含标题、内容与底部操作区。",
 			Keywords: "modal sheet header footer overlay",
-			Snippet:  `components.Modal(c, components.ModalOptions{Open: &open, Title: "对话框", CloseLabel: "关闭"})`,
+			Snippet:  `components.Modal(c, components.ModalOptions{Open: &open, Title: "对话框", CloseLabel: i18n.T("ac.close")})`,
 			Body:     a.galleryModal,
 		},
 		{
@@ -196,15 +197,15 @@ func (a *app) galleryView(c *ui.Context) {
 
 	ui.Column(c).Fill().Background(t.Background).Children(func() {
 		ui.Row(c).Gap(12).Padding(16, 20).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "组件画廊").FontSize(16).Bold()
-			ui.Text(c, "按钮 · 输入框 · 弹层 · 列表与反馈组件").FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("gal.title")).FontSize(16).Bold()
+			ui.Text(c, i18n.T("gal.subtitle")).FontSize(11).TextColor(t.TextMuted)
 			ui.Spacer(c)
-			search := ui.SearchField(c, &a.galleryQuery).Label("搜索组件").Placeholder("搜索组件").Width(220)
+			search := ui.SearchField(c, &a.galleryQuery).Label(i18n.T("gal.searchLabel")).Placeholder(i18n.T("gal.searchLabel")).Width(220)
 			_ = search.Changed()
 			components.SegmentedControl(c, components.SegmentedOptions{
-				Selected: &a.galleryTheme, Labels: []string{"浅色", "深色"}, Label: "主题",
+				Selected: &a.galleryTheme, Labels: []string{i18n.T("gal.themeLight"), i18n.T("gal.themeDark")}, Label: i18n.T("ap.theme"),
 			})
-			close := components.Button(c, components.ButtonOptions{Variant: components.ButtonGhost, Label: "关闭"})
+			close := components.Button(c, components.ButtonOptions{Variant: components.ButtonGhost, Label: i18n.T("ac.close")})
 			if close.Clicked() {
 				a.galleryOpen = false
 			}
@@ -214,7 +215,7 @@ func (a *app) galleryView(c *ui.Context) {
 			sections := a.galleryFiltered()
 			if len(sections) == 0 {
 				components.EmptyState(c, components.EmptyStateOptions{
-					Title: "没有匹配的组件", Detail: "换个关键词试试",
+					Title: i18n.T("gal.emptyTitle"), Detail: i18n.T("gal.emptyDetail"),
 				})
 				return
 			}
@@ -249,16 +250,16 @@ func (a *app) galleryButtons(c *ui.Context) {
 		name, label string
 		variant     components.ButtonVariant
 	}{
-		{"Primary", "保存", components.ButtonPrimary},
-		{"Secondary", "取消", components.ButtonSecondary},
+		{"Primary", i18n.T("app.btnSave"), components.ButtonPrimary},
+		{"Secondary", i18n.T("ext.cancel"), components.ButtonSecondary},
 		{"Ghost", "详情", components.ButtonGhost},
-		{"Danger", "删除", components.ButtonDanger},
+		{"Danger", i18n.T("cm.delete"), components.ButtonDanger},
 	}
 	states := []struct {
 		name  string
 		state components.ButtonState
 	}{
-		{"默认", components.StateDefault},
+		{i18n.T("dt.defaultView"), components.StateDefault},
 		{"悬停", components.StateHovered},
 		{"按下", components.StatePressed},
 		{"禁用", components.StateDisabled},
@@ -286,11 +287,11 @@ func (a *app) galleryButtons(c *ui.Context) {
 
 func (a *app) galleryIconButtons(c *ui.Context) {
 	components.ToolbarGroup(c, func() {
-		components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: "后退"})
-		components.IconButton(c, components.IconButtonOptions{Glyph: "→", Label: "前进", Disabled: true})
-		components.IconButton(c, components.IconButtonOptions{Glyph: "⋯", Label: "更多", Active: true})
+		components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: i18n.T("palette.cmd.back")})
+		components.IconButton(c, components.IconButtonOptions{Glyph: "→", Label: i18n.T("palette.cmd.forward"), Disabled: true})
+		components.IconButton(c, components.IconButtonOptions{Glyph: "⋯", Label: i18n.T("app.more"), Active: true})
 		components.ToolbarSeparator(c)
-		components.IconTextButton(c, components.ButtonOptions{Icon: galleryIconDoc, Label: "导出"})
+		components.IconTextButton(c, components.ButtonOptions{Icon: galleryIconDoc, Label: i18n.T("dp.menuExport")})
 	})
 }
 
@@ -301,7 +302,7 @@ func (a *app) galleryTextFields(c *ui.Context) {
 	})
 	ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
 		components.TextField(c, components.TextFieldOptions{Label: "错误态", Error: "该项不能为空", Value: &a.galleryBio}).Grow(1)
-		components.TextField(c, components.TextFieldOptions{Label: "只读", ReadOnly: true, Value: &a.galleryFixed}).Grow(1)
+		components.TextField(c, components.TextFieldOptions{Label: i18n.T("ap.badgeReadonly"), ReadOnly: true, Value: &a.galleryFixed}).Grow(1)
 	})
 }
 
@@ -331,7 +332,7 @@ func (a *app) galleryCard(c *ui.Context) {
 		Detail: "次要说明文字，描述这张卡片的用途与上下文。",
 		Footer: func() {
 			ui.Row(c).Justify(ui.End).Children(func() {
-				components.Button(c, components.ButtonOptions{Variant: components.ButtonSecondary, Label: "查看"})
+				components.Button(c, components.ButtonOptions{Variant: components.ButtonSecondary, Label: i18n.T("versions.view")})
 			})
 		},
 	})
@@ -366,13 +367,13 @@ func (a *app) galleryBadge(c *ui.Context) {
 	ui.Row(c).Gap(8).Children(func() {
 		components.Badge(c, components.BadgeOptions{Text: "12", Tone: components.BadgeNeutral})
 		components.Badge(c, components.BadgeOptions{Text: "新", Tone: components.BadgeAccent})
-		components.Badge(c, components.BadgeOptions{Text: "失败", Tone: components.BadgeDanger})
+		components.Badge(c, components.BadgeOptions{Text: i18n.T("ap.badgeFailed"), Tone: components.BadgeDanger})
 	})
 }
 
 func (a *app) galleryEmpty(c *ui.Context) {
 	view := components.EmptyState(c, components.EmptyStateOptions{
-		Title: "这个文件夹还没有文档", Detail: "支持 .md、.markdown 和 .xml", ActionLabel: "新建文档",
+		Title: i18n.T("app.emptyFolderTitle"), Detail: i18n.T("app.emptyFolderDetail"), ActionLabel: i18n.T("palette.cmd.new"),
 	})
 	_ = view
 }
@@ -421,13 +422,13 @@ func (a *app) galleryModal(c *ui.Context) {
 		a.galleryModalOpen = true
 	}
 	components.Modal(c, components.ModalOptions{
-		Open: &a.galleryModalOpen, Title: "对话框标题", CloseLabel: "关闭",
+		Open: &a.galleryModalOpen, Title: "对话框标题", CloseLabel: i18n.T("ac.close"),
 		Content: func() {
 			ui.Text(c, "对话框内容区，承载需要用户确认的操作。").FontSize(12)
 		},
 		Footer: func() {
 			ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-				components.Button(c, components.ButtonOptions{Variant: components.ButtonGhost, Label: "取消"})
+				components.Button(c, components.ButtonOptions{Variant: components.ButtonGhost, Label: i18n.T("ext.cancel")})
 				components.Button(c, components.ButtonOptions{Variant: components.ButtonPrimary, Label: "确定"})
 			})
 		},
@@ -442,6 +443,6 @@ func (a *app) gallerySegmented(c *ui.Context) {
 
 func (a *app) galleryTabs(c *ui.Context) {
 	components.TabStrip(c, components.TabStripOptions{
-		Selected: &a.galleryTab, Labels: []string{"文件", "搜索", "历史"}, Label: "标签页",
+		Selected: &a.galleryTab, Labels: []string{"文件", "搜索", i18n.T("ap.tabHistory")}, Label: "标签页",
 	})
 }

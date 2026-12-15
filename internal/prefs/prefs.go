@@ -131,6 +131,10 @@ type Settings struct {
 	// document and expands child pages under the sidebar tree node. It is on
 	// by default; turning it off hides both without dropping the links.
 	ChildPages bool `json:"childPages"`
+	// Language is the interface locale code ("zh-Hans", "en", "ja", "ar").
+	// The empty string follows the LANG / LC_ALL environment, then the
+	// default locale. Switching it takes effect after a restart.
+	Language string `json:"language"`
 }
 
 // Default returns the factory settings.
@@ -186,6 +190,7 @@ type rawSettings struct {
 	VimKeys               *bool    `json:"vimKeys"`
 	VimClipboard          *bool    `json:"vimClipboard"`
 	ChildPages            *bool    `json:"childPages"`
+	Language              *string  `json:"language"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -260,7 +265,21 @@ func Load(root string) Settings {
 	} else {
 		out.ChildPages = true
 	}
+	if raw.Language != nil {
+		out.Language = normalizeLanguage(*raw.Language)
+	}
 	return out
+}
+
+// normalizeLanguage validates a stored locale against the supported set.
+// Unknown or empty values keep the environment / default resolution.
+func normalizeLanguage(v string) string {
+	for _, code := range []string{"zh-Hans", "en", "ja", "ar"} {
+		if strings.EqualFold(strings.TrimSpace(v), code) {
+			return code
+		}
+	}
+	return ""
 }
 
 // Save writes the settings atomically: a temporary file in the preferences
@@ -301,6 +320,7 @@ func (s Settings) Normalize() Settings {
 		VimKeys:               s.VimKeys,
 		VimClipboard:          s.VimClipboard,
 		ChildPages:            s.ChildPages,
+		Language:              normalizeLanguage(s.Language),
 	}
 }
 

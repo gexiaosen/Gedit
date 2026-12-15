@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -102,7 +103,7 @@ func (a *app) insertDocLinkMenu(c *ui.Context) {
 	if a.kind != library.DocxXML || a.openPath == "" {
 		return
 	}
-	btn := ui.Button(c, "插入").Label("插入").Tooltip("插入子文档链接").FontSize(12)
+	btn := ui.Button(c, i18n.T("dl.insert")).Label(i18n.T("dl.insert")).Tooltip(i18n.T("dl.insertTooltip")).FontSize(12)
 	btn.PopoverMenuButton(func(m *ui.Menu) {
 		n := 0
 		for i := range a.lib.Files {

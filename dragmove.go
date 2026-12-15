@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/docmove"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/pins"
 	"github.com/gexiaosen/gedit/internal/safety"
 )
@@ -107,7 +108,7 @@ func (a *app) moveDocTo(v dragDoc, dstDir, dstRel string) {
 	a.selectPath(res.Dest)
 	where := dstRel
 	if where == "" {
-		where = "库根目录"
+		where = i18n.T("tr.rootName")
 	}
 	if res.Renamed {
 		where = where + "（已自动改名）"

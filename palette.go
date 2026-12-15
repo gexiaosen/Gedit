@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/importer"
 	"github.com/gexiaosen/gedit/internal/library"
 )
@@ -82,15 +83,15 @@ func (a *app) openPalette(mode paletteMode) {
 	a.palette.mode = mode
 	a.palette.state.Query = ""
 	a.palette.state.Open = true
-	a.palette.state.Label = "快速打开"
-	a.palette.state.Placeholder = "搜索文档标题或路径"
+	a.palette.state.Label = i18n.T("palette.quickLabel")
+	a.palette.state.Placeholder = i18n.T("palette.quickPlaceholder")
 	switch mode {
 	case paletteCommands:
-		a.palette.state.Label = "命令"
-		a.palette.state.Placeholder = "搜索命令"
+		a.palette.state.Label = i18n.T("ap.addCommandLabel")
+		a.palette.state.Placeholder = i18n.T("palette.commandsPlaceholder")
 	case paletteRecent:
-		a.palette.state.Label = "最近浏览"
-		a.palette.state.Placeholder = "最近打开的文档"
+		a.palette.state.Label = i18n.T("palette.recentLabel")
+		a.palette.state.Placeholder = i18n.T("palette.recentPlaceholder")
 	}
 }
 
@@ -144,33 +145,33 @@ func (a *app) quickItems() []command.Item {
 func (a *app) commandItems() []command.Item {
 	st := command.Shortcut{Mods: ui.Cmd}
 	items := []command.Item{
-		{ID: "cmd:quick", Title: "快速打开文档", Detail: "按标题或路径搜索整个库", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyP}},
-		{ID: "cmd:new", Title: "新建文档", Detail: "在当前文件夹新建 Markdown"},
-		{ID: "cmd:newfolder", Title: "新建文件夹"},
-		{ID: "cmd:open", Title: "打开文件夹…"},
-		{ID: "cmd:import", Title: "导入 Markdown 文件夹…"},
-		{ID: "cmd:refresh", Title: "刷新库"},
-		{ID: "cmd:save", Title: "保存", Shortcut: st, Disabled: !a.dirty},
-		{ID: "cmd:find", Title: "查找与替换", Shortcut: st},
-		{ID: "cmd:edit", Title: "编辑 / 完成", Disabled: a.openPath == ""},
-		{ID: "cmd:source", Title: "源码 / 阅读", Disabled: a.openPath == ""},
-		{ID: "cmd:outline", Title: "显示 / 收起大纲", Disabled: a.openPath == ""},
-		{ID: "cmd:recent", Title: "最近浏览", Detail: "跨库查看最近打开的文档"},
-		{ID: "cmd:childpages", Title: "子页面列表", Detail: "显示或隐藏文档末尾的子页面区块"},
-		{ID: "cmd:versions", Title: "历史版本", Disabled: a.openPath == ""},
-		{ID: "cmd:export", Title: "导出 HTML", Disabled: a.openPath == ""},
-		{ID: "cmd:focus", Title: "专注模式"},
-		{ID: "cmd:trash", Title: "回收站"},
-		{ID: "cmd:close", Title: "关闭当前标签", Disabled: a.openPath == ""},
-		{ID: "cmd:newwindow", Title: "新建窗口", Detail: "同一库的独立窗口", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
-		{ID: "cmd:split", Title: "切换分屏", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyBackslash}},
-		{ID: "cmd:note", Title: "快速笔记", Detail: "追加一行到 收件箱.md", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyN}},
-		{ID: "cmd:spell", Title: "拼写建议", Detail: "查看疑似拼写错误与修正建议"},
-		{ID: "cmd:vim", Title: "切换 Vim 键位", Detail: "Normal / Insert / Visual 模式"},
-		{ID: "cmd:back", Title: "后退", Disabled: !a.hist.CanBack()},
-		{ID: "cmd:forward", Title: "前进", Disabled: !a.hist.CanForward()},
-		{ID: "cmd:shortcuts", Title: "快捷键一览", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeySlash}},
-		{ID: "cmd:gallery", Title: "组件画廊", Detail: "查看按钮、输入框、弹层等组件与状态", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyG}},
+		{ID: "cmd:quick", Title: i18n.T("palette.cmd.quick"), Detail: i18n.T("palette.cmd.quickDetail"), Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyP}},
+		{ID: "cmd:new", Title: i18n.T("palette.cmd.new"), Detail: i18n.T("palette.cmd.newDetail")},
+		{ID: "cmd:newfolder", Title: i18n.T("menu.newFolder")},
+		{ID: "cmd:open", Title: i18n.T("app.menuOpenFolder")},
+		{ID: "cmd:import", Title: i18n.T("palette.cmd.importfolder")},
+		{ID: "cmd:refresh", Title: i18n.T("palette.cmd.refresh")},
+		{ID: "cmd:save", Title: i18n.T("app.btnSave"), Shortcut: st, Disabled: !a.dirty},
+		{ID: "cmd:find", Title: i18n.T("palette.cmd.find"), Shortcut: st},
+		{ID: "cmd:edit", Title: i18n.T("palette.cmd.edit"), Disabled: a.openPath == ""},
+		{ID: "cmd:source", Title: i18n.T("palette.cmd.source"), Disabled: a.openPath == ""},
+		{ID: "cmd:outline", Title: i18n.T("palette.cmd.outline"), Disabled: a.openPath == ""},
+		{ID: "cmd:recent", Title: i18n.T("palette.recentLabel"), Detail: i18n.T("palette.cmd.recentDetail")},
+		{ID: "cmd:childpages", Title: i18n.T("palette.cmd.childpages"), Detail: i18n.T("palette.cmd.childpagesDetail")},
+		{ID: "cmd:versions", Title: i18n.T("versions.title"), Disabled: a.openPath == ""},
+		{ID: "cmd:export", Title: i18n.T("dp.exportHTML"), Disabled: a.openPath == ""},
+		{ID: "cmd:focus", Title: i18n.T("palette.cmd.focus")},
+		{ID: "cmd:trash", Title: i18n.T("app.trashLabel")},
+		{ID: "cmd:close", Title: i18n.T("palette.cmd.closeTab"), Disabled: a.openPath == ""},
+		{ID: "cmd:newwindow", Title: i18n.T("palette.cmd.newwindow"), Detail: i18n.T("palette.cmd.newwindowDetail"), Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
+		{ID: "cmd:split", Title: i18n.T("palette.cmd.split"), Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyBackslash}},
+		{ID: "cmd:note", Title: i18n.T("palette.cmd.quicknote"), Detail: i18n.T("palette.cmd.quicknoteDetail"), Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyN}},
+		{ID: "cmd:spell", Title: i18n.T("palette.cmd.spell"), Detail: i18n.T("palette.cmd.spellDetail")},
+		{ID: "cmd:vim", Title: i18n.T("palette.cmd.vim"), Detail: i18n.T("palette.cmd.vimDetail")},
+		{ID: "cmd:back", Title: i18n.T("palette.cmd.back"), Disabled: !a.hist.CanBack()},
+		{ID: "cmd:forward", Title: i18n.T("palette.cmd.forward"), Disabled: !a.hist.CanForward()},
+		{ID: "cmd:shortcuts", Title: i18n.T("palette.cmd.shortcuts"), Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeySlash}},
+		{ID: "cmd:gallery", Title: i18n.T("gal.title"), Detail: i18n.T("palette.cmd.galleryDetail"), Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyG}},
 	}
 	return items
 }
@@ -284,18 +285,18 @@ type shortcutRow struct{ keys, what string }
 // shortcutRows is the sheet's content: the bindings the app really handles.
 func shortcutRows() []shortcutRow {
 	return []shortcutRow{
-		{"⌘P", "快速打开文档"},
+		{"⌘P", i18n.T("palette.cmd.quick")},
 		{"⌘K", "命令面板"},
-		{"⌘/", "快捷键一览"},
-		{"⌘⇧G", "组件画廊"},
+		{"⌘/", i18n.T("palette.cmd.shortcuts")},
+		{"⌘⇧G", i18n.T("gal.title")},
 		{"⌘F", "查找与替换（富文本、源码）"},
 		{"⌘Z", "撤销编辑，或撤销最近一次文件操作"},
 		{"Esc", "关闭弹层；专注模式下退出专注"},
 		{"⌘S", "立即保存当前文档"},
-		{"⌘\\", "切换分屏"},
+		{"⌘\\", i18n.T("palette.cmd.split")},
 		{"⌘1 / ⌘2", "聚焦主栏 / 第二栏"},
-		{"⌘N", "新建窗口"},
-		{"⌘⇧N", "快速笔记"},
+		{"⌘N", i18n.T("palette.cmd.newwindow")},
+		{"⌘⇧N", i18n.T("palette.cmd.quicknote")},
 		{"F2", "拼写建议 / 修正菜单"},
 		{"Vim", "Normal / Insert / Visual 模式（外观设置中开启）"},
 	}
@@ -308,7 +309,7 @@ func (a *app) shortcutsSheet(c *ui.Context) {
 	t := c.Theme()
 	ui.Modal(c, &a.shortcutsOpen, func() {
 		ui.Column(c).Width(460).Gap(10).Children(func() {
-			ui.Text(c, "快捷键").FontSize(15).Bold()
+			ui.Text(c, i18n.T("shortcuts.title")).FontSize(15).Bold()
 			for _, row := range shortcutRows() {
 				row := row
 				ui.Row(c).WidthPercent(100).Gap(12).Children(func() {
@@ -316,9 +317,9 @@ func (a *app) shortcutsSheet(c *ui.Context) {
 					ui.Text(c, row.what).FontSize(12.5).Grow(1).TextColor(t.Text)
 				})
 			}
-			ui.Text(c, "中文输入法与系统快捷键优先于以上绑定。").FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("shortcuts.note")).FontSize(11).TextColor(t.TextMuted)
 			ui.Row(c).WidthPercent(100).Justify(ui.End).Children(func() {
-				if ui.Button(c, "关闭").Clicked() {
+				if ui.Button(c, i18n.T("ac.close")).Clicked() {
 					a.shortcutsOpen = false
 				}
 			})

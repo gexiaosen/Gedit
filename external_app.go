@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 )
 
 // onClose asks what to do with unsaved changes before the single-file window
@@ -17,9 +18,9 @@ func (e *extDoc) onClose(ev *mygo.CloseEvent) {
 	res, _ := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:       e.win,
 		Type:         mygo.MessageQuestion,
-		Title:        "未保存改动",
+		Title:        i18n.T("ext.unsavedTitle"),
 		Message:      "当前文件有未保存的改动。",
-		Buttons:      []string{"保存并退出", "放弃改动", "取消"},
+		Buttons:      []string{"保存并退出", i18n.T("ext.unsavedDiscard"), i18n.T("ext.cancel")},
 		CancelButton: 2,
 	})
 	switch res.Button {

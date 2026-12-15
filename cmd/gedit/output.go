@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -27,6 +28,7 @@ const (
 type cli struct {
 	root   string
 	json   bool
+	locale string
 	stdout io.Writer
 	stderr io.Writer
 }
@@ -39,13 +41,18 @@ func (c *cli) fail(code int, format string, args ...any) int {
 	if c.json {
 		_ = json.NewEncoder(c.stderr).Encode(map[string]string{"error": msg})
 	} else {
-		fmt.Fprintln(c.stderr, "错误: "+msg)
+		fmt.Fprintln(c.stderr, i18n.In(c.locale, "cli.errorPrefix")+msg)
 	}
 	return code
 }
 
 func (c *cli) failBusiness(format string, args ...any) int {
 	return c.fail(exitBusiness, format, args...)
+}
+
+// t localizes a message for the resolved CLI locale.
+func (c *cli) t(key string, args map[string]any) string {
+	return i18n.In(c.locale, key, args)
 }
 
 func (c *cli) failUsage(format string, args ...any) int {
@@ -78,10 +85,10 @@ func (c *cli) scan() (library.Result, int) {
 func (c *cli) findDoc(res library.Result, rel string) (*library.File, int) {
 	f := findFile(res, rel)
 	if f == nil {
-		return nil, c.failBusiness("未找到: %s", cleanRel(rel))
+		return nil, c.failBusiness("%s", c.t("cli.errNotFound", map[string]any{"Rel": cleanRel(rel)}))
 	}
 	if f.Kind == library.Unsupported {
-		return nil, c.failBusiness("不支持的类型: %s", f.Rel)
+		return nil, c.failBusiness("%s", c.t("cli.errUnsupportedType", map[string]any{"Rel": f.Rel}))
 	}
 	return f, exitOK
 }
@@ -108,7 +115,7 @@ func docSourceText(f library.File) string {
 func (c *cli) safeRelArg(arg string) (string, int) {
 	rel, ok := safeRel(arg)
 	if !ok {
-		return "", c.failUsage("非法相对路径: %s", arg)
+		return "", c.failUsage("%s", c.t("cli.errInvalidRelPath", map[string]any{"Rel": arg}))
 	}
 	return rel, exitOK
 }

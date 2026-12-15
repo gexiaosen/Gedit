@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	linkspkg "github.com/gexiaosen/gedit/internal/links"
 	outlinepkg "github.com/gexiaosen/gedit/internal/outline"
@@ -253,10 +254,10 @@ func (a *app) outlinePane(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Fill().Background(t.Background).Padding(0, 14, 8, 14).Children(func() {
 		ui.Row(c).Height(58).Children(func() {
-			ui.Text(c, "大纲").FontSize(14).Bold().Grow(1)
+			ui.Text(c, i18n.T("ext.outlineTitle")).FontSize(14).Bold().Grow(1)
 			ui.Text(c, strings.TrimSpace(a.rel)).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
 		})
-		ui.Segmented(c, &a.outlineTab, "大纲", "反向链接", "引用")
+		ui.Segmented(c, &a.outlineTab, i18n.T("ext.outlineTitle"), i18n.T("ol.tabBacklinks"), i18n.T("ol.tabRefs"))
 		ui.Scroll(c).Grow(1).Children(func() {
 			switch a.outlineTab {
 			case 1:
@@ -275,7 +276,7 @@ func (a *app) outlineList(c *ui.Context) {
 	items := a.outlineItems()
 	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
 		if len(items) == 0 {
-			ui.Text(c, "还没有标题").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+			ui.Text(c, i18n.T("ol.noHeadings")).FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
 		}
 		for _, it := range items {
 			it := it
@@ -306,7 +307,7 @@ func (a *app) outlineList(c *ui.Context) {
 func (a *app) backlinkList(c *ui.Context) {
 	t := c.Theme()
 	if len(a.backlinks) == 0 {
-		ui.Text(c, "还没有反向链接").FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
+		ui.Text(c, i18n.T("ol.noBacklinks")).FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
 		return
 	}
 	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
@@ -333,7 +334,7 @@ func (a *app) outgoingList(c *ui.Context) {
 	t := c.Theme()
 	links := a.outgoingLinks()
 	if len(links) == 0 {
-		ui.Text(c, "还没有引用").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+		ui.Text(c, i18n.T("ol.noRefs")).FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
 		return
 	}
 	ui.Column(c).WidthPercent(100).Gap(1).Children(func() {
@@ -349,7 +350,7 @@ func (a *app) outgoingList(c *ui.Context) {
 			row.Children(func() {
 				ui.Column(c).Gap(1).Children(func() {
 					ui.Text(c, l.Target).FontSize(12).MaxLines(1)
-					sub := "未链接到库内文档"
+					sub := i18n.T("ol.unlinkedNote")
 					if l.File != nil {
 						sub = l.File.Title
 					}

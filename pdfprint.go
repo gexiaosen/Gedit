@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/pdfexport"
 )
 
@@ -68,7 +69,7 @@ func (a *app) printDocument() {
 		a.opErr = "打印失败：无法打开默认程序：" + err.Error()
 		return
 	}
-	a.status = "已在默认程序中打开，请在打印对话框中打印"
+	a.status = i18n.T("pdf.printReady")
 }
 
 // writeScratchHTML exports the open document to a scratch HTML file and

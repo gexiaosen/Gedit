@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/safety"
 )
@@ -18,8 +19,10 @@ import (
 var bootAt = time.Now()
 
 func main() {
+	langFlag := langFromArgs(os.Args)
+	i18n.SetActive(i18n.ResolveEnv(langFlag, ""))
 	if ext := externalTarget(); ext != "" {
-		runExternal(ext)
+		runExternal(langFlag, ext)
 		return
 	}
 	root, err := initialRoot()
@@ -44,6 +47,10 @@ func main() {
 		log.Printf("recovered %d leftover temp files", len(gone))
 	}
 	a := newApp(root)
+	a.langFlag = langFlag
+	// newApp's bootLibrary ran before langFlag was assigned; resolve the
+	// locale again so an explicit --lang flag wins over preferences/env.
+	i18n.SetActive(i18n.ResolveEnv(a.langFlag, a.prefs.Language))
 	if lock != nil {
 		a.lock = lock
 	}
@@ -251,6 +258,21 @@ func main() {
 	}
 }
 
+// langFromArgs extracts the --lang <locale> override from argv, leaving all
+// other flags to the external-file detection below.
+func langFromArgs(argv []string) string {
+	for i := 0; i < len(argv); i++ {
+		a := argv[i]
+		switch {
+		case a == "--lang" && i+1 < len(argv):
+			return argv[i+1]
+		case strings.HasPrefix(a, "--lang="):
+			return strings.TrimPrefix(a, "--lang=")
+		}
+	}
+	return ""
+}
+
 // externalTarget resolves a document path passed on the command line (or the
 // GEDIT_OPEN_FILE test hook) that sits outside any library. The library
 // selector wins over a bare path so existing library test hooks keep working.
@@ -298,7 +320,8 @@ func externalTargetFromArgs(argv []string, envFile string) string {
 
 // runExternal opens a single outside-library document in an independent
 // window: no library scan, no library lock, no shared session state.
-func runExternal(path string) {
+func runExternal(langFlag, path string) {
+	i18n.SetActive(i18n.ResolveEnv(langFlag, ""))
 	ext, err := newExtDoc(path)
 	if err != nil {
 		log.Fatal(err)

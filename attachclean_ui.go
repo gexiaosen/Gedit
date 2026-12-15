@@ -5,11 +5,11 @@ package main
 // 展示和接线。
 
 import (
-	"fmt"
 	"os"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/attachclean"
+	"github.com/gexiaosen/gedit/internal/i18n"
 )
 
 func (a *app) openAttachClean() {
@@ -38,7 +38,7 @@ func (a *app) applyAttachClean() {
 		return
 	}
 	a.attachRun = run
-	a.attachMsg = fmt.Sprintf("已清理 %d 项，释放 %s", len(run.Entries), sizeText(a.attachPlan.FreeBytes))
+	a.attachMsg = i18n.T("ac.cleaned", map[string]any{"Count": len(run.Entries), "Size": sizeText(a.attachPlan.FreeBytes)})
 	a.refreshAttachPlan()
 }
 
@@ -82,8 +82,8 @@ func (a *app) attachOverlay(c *ui.Context) {
 			ui.Column(c).WidthPercent(90).MaxWidth(560).Gap(10).Padding(20).Radius(12).
 				Background(t.Surface).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.SpaceBetween).Children(func() {
-					ui.Text(c, "清理未使用附件").FontSize(15).Bold()
-					ui.Text(c, "仅移入回收站，可撤销").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("ac.title")).FontSize(15).Bold()
+					ui.Text(c, i18n.T("ac.subtitle")).FontSize(11).TextColor(t.TextMuted)
 				})
 				if a.attachErr != "" {
 					ui.Text(c, a.attachErr).FontSize(11.5).TextColor(t.Danger)
@@ -91,14 +91,14 @@ func (a *app) attachOverlay(c *ui.Context) {
 					ui.Text(c, a.attachMsg).FontSize(11).TextColor(t.TextMuted)
 				}
 				if a.attachPlan == nil {
-					ui.Text(c, "没有可扫描的库").FontSize(12).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("ac.noLibrary")).FontSize(12).TextColor(t.TextMuted)
 				} else {
-					ui.Text(c, fmt.Sprintf("未引用 %d 项 · 可释放 %s · 已引用 %d 项",
-						len(a.attachPlan.Unused), sizeText(a.attachPlan.FreeBytes), a.attachPlan.UsedCount)).
-						FontSize(11.5).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("ac.summary", map[string]any{
+						"Unused": len(a.attachPlan.Unused), "Free": sizeText(a.attachPlan.FreeBytes), "Used": a.attachPlan.UsedCount,
+					})).FontSize(11.5).TextColor(t.TextMuted)
 					list := ui.Column(c).FillWidth().MaxHeight(260).Gap(2).Children(func() {
 						if len(a.attachPlan.Unused) == 0 {
-							ui.Text(c, "没有未使用的附件").FontSize(12).TextColor(t.TextMuted)
+							ui.Text(c, i18n.T("ac.empty")).FontSize(12).TextColor(t.TextMuted)
 						}
 						for _, cand := range a.attachPlan.Unused {
 							ui.Row(c).Gap(8).Padding(4, 0).Children(func() {
@@ -111,24 +111,24 @@ func (a *app) attachOverlay(c *ui.Context) {
 					_ = list
 				}
 				ui.Row(c).WidthPercent(100).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "刷新").Clicked() {
+					if ui.Button(c, i18n.T("ac.refresh")).Clicked() {
 						a.refreshAttachPlan()
 					}
 					if infos, _ := attachclean.ListTrash(a.root); len(infos) > 0 {
-						if ui.Button(c, "撤销上次清理").Clicked() {
+						if ui.Button(c, i18n.T("ac.undoLast")).Clicked() {
 							a.undoLatestAttachClean()
 						}
 					}
 					if a.attachRun != nil {
-						if ui.Button(c, "撤销本次清理").Clicked() {
+						if ui.Button(c, i18n.T("ac.undoCurrent")).Clicked() {
 							a.undoCurrentAttachClean()
 						}
 					}
-					if ui.Button(c, "关闭").Clicked() {
+					if ui.Button(c, i18n.T("ac.close")).Clicked() {
 						a.attachOpen = false
 					}
 					if a.attachPlan != nil && len(a.attachPlan.Unused) > 0 {
-						if ui.Button(c, "确认清理").Clicked() {
+						if ui.Button(c, i18n.T("ac.confirm")).Clicked() {
 							a.applyAttachClean()
 						}
 					}

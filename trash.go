@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/safety"
 	trashpkg "github.com/gexiaosen/gedit/internal/trash"
 )
@@ -110,7 +111,7 @@ func (a *app) trashLabel(e trashEntry) string {
 	if e.Original != "" {
 		return filepath.ToSlash(e.Original)
 	}
-	return "库根目录"
+	return i18n.T("tr.rootName")
 }
 
 // restoreEntry moves one trash entry back into the library and returns its
@@ -195,21 +196,21 @@ func (a *app) trashHeader(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Height(58).Padding(0, 24).Children(func() {
 		ui.Column(c).Grow(1).Gap(2).Children(func() {
-			ui.Text(c, "回收站").FontSize(16).Bold()
+			ui.Text(c, i18n.T("app.trashLabel")).FontSize(16).Bold()
 			note := fmt.Sprintf("%d 项 · 删除的文档和文件夹会保留在回收站", len(a.trashItems))
 			if a.prefs.TrashRetentionDays > 0 {
 				note = fmt.Sprintf("%d 项 · 超过 %d 天的条目会在下次启动时清理", len(a.trashItems), a.prefs.TrashRetentionDays)
 			}
 			ui.Text(c, note).FontSize(11).TextColor(t.TextMuted)
 		})
-		keep := "永久保留"
+		keep := i18n.T("tr.keepForever")
 		if a.prefs.TrashRetentionDays > 0 {
 			keep = fmt.Sprintf("保留 %d 天", a.prefs.TrashRetentionDays)
 		}
-		ret := ui.Button(c, keep).Label("回收站保留时间")
+		ret := ui.Button(c, keep).Label(i18n.T("tr.keepLabel"))
 		ret.PopoverMenuButton(a.trashRetentionMenu)
 		if len(a.trashItems) > 0 {
-			if ui.Button(c, "清空回收站").Clicked() {
+			if ui.Button(c, i18n.T("tr.emptyAll")).Clicked() {
 				a.askPurgeAll()
 			}
 		}
@@ -229,7 +230,7 @@ func (a *app) trashPane(c *ui.Context) {
 				}
 				if len(a.trashItems) == 0 {
 					ui.Column(c).Grow(1).Padding(60, 0).Justify(ui.Center).AlignItems(ui.Center).Gap(6).Children(func() {
-						ui.Text(c, "回收站还没有内容").FontSize(14).TextColor(t.TextMuted)
+						ui.Text(c, i18n.T("tr.empty")).FontSize(14).TextColor(t.TextMuted)
 					})
 					return
 				}
@@ -254,10 +255,10 @@ func (a *app) trashPane(c *ui.Context) {
 							}
 							ui.Text(c, meta).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1)
 						})
-						if ui.Button(c, "恢复").Clicked() {
+						if ui.Button(c, i18n.T("tr.restore")).Clicked() {
 							a.restoreTrash(e)
 						}
-						if ui.Button(c, "彻底删除").Clicked() {
+						if ui.Button(c, i18n.T("tr.purge")).Clicked() {
 							a.askPurge(e)
 						}
 					})

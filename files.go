@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/props"
 	"github.com/gexiaosen/gedit/internal/safety"
@@ -141,7 +142,7 @@ func (a *app) newFolder() {
 		return
 	}
 	dir := a.targetDir()
-	p := uniqueDir(dir, "新建文件夹")
+	p := uniqueDir(dir, i18n.T("menu.newFolder"))
 	if err := os.Mkdir(p, 0o755); err != nil {
 		a.opErr = "新建文件夹失败：" + err.Error()
 		return
@@ -390,58 +391,58 @@ func (a *app) clearOpen() {
 
 func (a *app) fileMenu(m *ui.Menu, n *treeNode) {
 	if a.undo.Len() > 0 {
-		if m.Item("撤销上一步文件操作").Chosen() {
+		if m.Item(i18n.T("menu.undoFile")).Chosen() {
 			a.undoLastFileOp()
 		}
 		m.Separator()
 	}
 	if n.dir {
-		if m.Item("新建 Markdown").Chosen() {
+		if m.Item(i18n.T("menu.newMarkdown")).Chosen() {
 			a.selected = a.rowForFolder(n.rel)
 			a.newDocument()
 		}
-		if m.Item("新建文件夹").Chosen() {
+		if m.Item(i18n.T("menu.newFolder")).Chosen() {
 			a.selected = a.rowForFolder(n.rel)
 			a.newFolder()
 		}
 		m.Separator()
 	}
 	if !n.dir && (n.file.Kind == library.Markdown || n.file.Kind == library.DocxXML) {
-		label := "置顶文档"
+		label := i18n.T("menu.pinDoc")
 		if a.isDocPinned(n.file.Rel) {
-			label = "取消置顶"
+			label = i18n.T("menu.unpinDoc")
 		}
 		if m.Item(label).Chosen() {
 			a.toggleDocPin(n.file)
 		}
 	}
 	if !n.dir {
-		if m.Item("在新窗口打开").Chosen() {
+		if m.Item(i18n.T("menu.openNewWindow")).Chosen() {
 			a.openNewWindow(n.file.Rel)
 		}
 	}
-	if m.Item("重命名").Chosen() {
+	if m.Item(i18n.T("fs.rename")).Chosen() {
 		a.startRename(n)
 	}
-	if m.Item("移到回收站").Chosen() {
+	if m.Item(i18n.T("fs.moveTrash")).Chosen() {
 		a.startDelete(n)
 	}
 	if !n.dir && (n.file.Kind == library.Markdown || n.file.Kind == library.DocxXML) {
-		if m.Item("导出 HTML").Chosen() {
+		if m.Item(i18n.T("dp.exportHTML")).Chosen() {
 			a.exportFile(n.file.Rel)
 		}
 	}
 }
 
 func (a *app) newMenu(m *ui.Menu) {
-	if m.Item("新建 Markdown").Chosen() {
+	if m.Item(i18n.T("menu.newMarkdown")).Chosen() {
 		a.newDocument()
 	}
-	if m.Item("新建文件夹").Chosen() {
+	if m.Item(i18n.T("menu.newFolder")).Chosen() {
 		a.newFolder()
 	}
 	if names, err := props.Templates(a.root); err == nil && len(names) > 0 {
-		m.Submenu("模板新建", func(sub *ui.Menu) {
+		m.Submenu(i18n.T("menu.templateNew"), func(sub *ui.Menu) {
 			for _, name := range names {
 				if sub.Item(name).Chosen() {
 					a.newFromTemplate(name)
@@ -482,7 +483,7 @@ func (a *app) newFromTemplate(name string) {
 	a.selectPath(p)
 	a.editing = true
 	a.focusRich = true
-	a.status = "已从模板新建"
+	a.status = i18n.T("fs.fromTemplate")
 }
 
 func (a *app) dialogs(c *ui.Context) {
@@ -490,14 +491,14 @@ func (a *app) dialogs(c *ui.Context) {
 		a.datatableFieldsModal(c)
 	}
 	if a.renameOpen {
-		title := "重命名文档"
+		title := i18n.T("fs.renameDocTitle")
 		if a.renameIsDir {
-			title = "重命名文件夹"
+			title = i18n.T("fs.renameFolderTitle")
 		}
 		ui.Modal(c, &a.renameOpen, func() {
 			ui.Column(c).Width(360).Gap(10).Children(func() {
 				ui.Text(c, title).FontSize(15).Bold()
-				field := ui.TextInput(c, &a.renameName).Label("名称").AutoFocus()
+				field := ui.TextInput(c, &a.renameName).Label(i18n.T("ap.addNameLabel")).AutoFocus()
 				if field.Submitted() {
 					a.applyRename()
 				}
@@ -505,10 +506,10 @@ func (a *app) dialogs(c *ui.Context) {
 					ui.Text(c, a.renameErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
 				}
 				ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "取消").Clicked() {
+					if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 						a.renameOpen = false
 					}
-					if ui.PrimaryButton(c, "重命名").Clicked() {
+					if ui.PrimaryButton(c, i18n.T("fs.rename")).Clicked() {
 						a.applyRename()
 					}
 				})
@@ -518,10 +519,10 @@ func (a *app) dialogs(c *ui.Context) {
 	if a.deleteOpen {
 		ui.Modal(c, &a.deleteOpen, func() {
 			ui.Column(c).Width(380).Gap(10).Children(func() {
-				ui.Text(c, "移到回收站？").FontSize(15).Bold()
-				what := "文档"
+				ui.Text(c, i18n.T("fs.trashConfirmTitle")).FontSize(15).Bold()
+				what := i18n.T("fs.trashDocWhat")
 				if a.deleteIsDir {
-					what = "文件夹（以及其中的所有文档）"
+					what = i18n.T("fs.trashFolderWhat")
 				}
 				ui.Text(c, fmt.Sprintf("“%s”这个%s会移到回收站，之后可以在侧栏的回收站里恢复。", a.deleteName, what)).
 					FontSize(12).TextColor(c.Theme().TextMuted).MaxLines(3)
@@ -529,10 +530,10 @@ func (a *app) dialogs(c *ui.Context) {
 					ui.Text(c, a.deleteErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
 				}
 				ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "取消").Clicked() {
+					if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 						a.deleteOpen = false
 					}
-					if ui.PrimaryButton(c, "移到回收站").Clicked() {
+					if ui.PrimaryButton(c, i18n.T("fs.moveTrash")).Clicked() {
 						a.applyDelete()
 					}
 				})
@@ -540,11 +541,11 @@ func (a *app) dialogs(c *ui.Context) {
 		})
 	}
 	if a.purgeOpen {
-		title := "彻底删除？"
+		title := i18n.T("fs.purgeTitle")
 		body := fmt.Sprintf("“%s”会从回收站永久删除，不能再恢复。", a.purgeName)
 		if a.purgeAll {
-			title = "清空回收站？"
-			body = "回收站里的所有文档和文件夹会永久删除，不能再恢复。"
+			title = i18n.T("fs.purgeAllTitle")
+			body = i18n.T("fs.purgeAllBody")
 		}
 		ui.Modal(c, &a.purgeOpen, func() {
 			ui.Column(c).Width(380).Gap(10).Children(func() {
@@ -554,10 +555,10 @@ func (a *app) dialogs(c *ui.Context) {
 					ui.Text(c, a.purgeErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
 				}
 				ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "取消").Clicked() {
+					if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 						a.purgeOpen = false
 					}
-					if ui.PrimaryButton(c, "彻底删除").Clicked() {
+					if ui.PrimaryButton(c, i18n.T("tr.purge")).Clicked() {
 						a.applyPurge()
 					}
 				})
