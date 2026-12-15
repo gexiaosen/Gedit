@@ -187,6 +187,18 @@ func (a *app) dtToolbar(c *ui.Context) {
 		if ui.Button(c, "源码").Clicked() {
 			a.dtSource = true
 		}
+		storage := ui.Button(c, "存储…").Label("存储").Tooltip("数据表后端：CSV / SQLite")
+		storage.PopoverMenuButton(func(m *ui.Menu) {
+			if a.dt != nil && a.dt.Backend() == datatable.BackendSQLite {
+				if m.Item("回退到 CSV 后端").Chosen() {
+					a.dtMigrateBackend()
+				}
+			} else {
+				if m.Item("迁移到 SQLite 后端").Chosen() {
+					a.dtMigrateBackend()
+				}
+			}
+		})
 		ui.Column(c).Grow(1)
 		if a.saveErr != "" {
 			ui.Text(c, a.saveErr).FontSize(11).TextColor(t.Danger).MaxLines(2)
@@ -966,6 +978,35 @@ func (a *app) dtRemoveRow() {
 	}
 	a.dtSelRow = -1
 	a.tableDirty()
+}
+
+// dtMigrateBackend moves the current table between the CSV and SQLite row
+// backends. Migration snapshots the CSV and backs it up under
+// .gedit/migrate-backup-<ts>/; revert keeps the database file and restores
+// the CSV marker. Failures are reported in the status bar, nothing is
+// deleted.
+func (a *app) dtMigrateBackend() {
+	if a.dt == nil || a.rel == "" {
+		return
+	}
+	var rep *datatable.MigrationReport
+	var err error
+	if a.dt.Backend() == datatable.BackendSQLite {
+		rep, err = datatable.RevertToCSV(a.root, a.rel)
+	} else {
+		rep, err = datatable.MigrateToSQLite(a.root, a.rel, false)
+	}
+	if err != nil {
+		a.status = "后端迁移失败：" + err.Error()
+		return
+	}
+	a.status = fmt.Sprintf("已切换到 %s：%d 行，备份 %s", rep.TargetBackend, rep.Rows, rep.BackupDir)
+	if t, reloadErr := datatable.Open(a.root, a.rel); reloadErr == nil {
+		a.dt = t
+		a.dtSortCol = t.DefaultSortColumn()
+		a.dtSortDesc = t.DefaultSortDesc()
+		a.initDtViewState(t)
+	}
 }
 
 func (a *app) dtRenameField(i int, name string) {

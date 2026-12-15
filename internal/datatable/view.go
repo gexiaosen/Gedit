@@ -206,6 +206,13 @@ func matchFilter(f Field, cell string, fl ColumnFilter) bool {
 			return Compare(have, want, f.Type) == 0
 		}
 		return strings.EqualFold(have, want)
+	case OpNotEqual:
+		want := strings.TrimSpace(fl.Value)
+		have := strings.TrimSpace(cell)
+		if f.Type == TypeNumber || f.Type == TypeDate {
+			return Compare(have, want, f.Type) != 0
+		}
+		return !strings.EqualFold(have, want)
 	case OpContains:
 		return strings.Contains(strings.ToLower(strings.TrimSpace(cell)), strings.ToLower(strings.TrimSpace(fl.Value)))
 	case OpGreater:
