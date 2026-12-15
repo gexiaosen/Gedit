@@ -16,6 +16,7 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 | 拼写检查 | 内置约 2 万高频词（gzip 55 KB），跳过代码、URL、双链、驼峰、缩写与中文；波浪线标注 + 建议菜单 + 用户词典 |
 | Vim 键位 | 源码编辑器 `hjkl w b e 0 $ gg G i I a A o O x dd yy p P u Ctrl-r v y d / ? n N :w :q :noh`，Normal 模式绕过输入法；状态栏显示 `-- NORMAL --` / `-- INSERT --` / `-- VISUAL --` |
 | MCP 与 Agent 面板 | stdio MCP 客户端（`Content-Length` 帧、4 MiB 上限、30 s 超时、握手与 tools/resources/prompts）；内置 Agent 动作 read-doc / search-library / replace-text / new-doc / insert-block / organize-tags，dry-run 预览差异，应用走快照 + 原子写，写操作记账到 `agent-log.jsonl` |
+| 导航与搜索 | 文档内 `[TOC]` / `<!-- toc -->` 渲染目录块，文末自动列出子页面（反链推导，可在侧栏懒展开）；跨库「最近浏览」20 条（`⌘K` 面板与 `gedit recent`）；全库搜索逐行命中元信息（行号、片段、同文件折叠）与 `gedit search --lines` |
 | 组件库 | `internal/ui/components` 21 个基础控件（按钮/输入/弹层/反馈/导航）带变体矩阵与共享主题 token，`⌘⇧G` 打开应用内画廊逐项预览 |
 | 数据表 v3 | 10 万行虚拟化（载入 67 ms、排序 42 ms、二次排序 12.5 ms、跳行取窗口 5 µs、常驻堆 14 MiB）；XLSX 读写（标准库 zip+xml，含日期与布尔）；Obsidian `.base` 只读视图；文件夹数据源生成只读表；CLI `table page` / `export-csv` / `export-xlsx` / `import-xlsx` |
 | CLI | 新增 `mcp list|call`、`agent run`、`migrate --dry-run|--apply` |
