@@ -20,6 +20,7 @@ import (
 	"github.com/eason/gedit/internal/prefs"
 	"github.com/eason/gedit/internal/safety"
 	"github.com/eason/gedit/internal/session"
+	"github.com/eason/gedit/internal/ui/components"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -118,6 +119,24 @@ type app struct {
 	purgeTrash string
 	purgeName  string
 	purgeErr   string
+
+	// Component gallery (⌘⇧G): the overlay, its search box, local theme
+	// choice and the little state the example controls keep across frames.
+	galleryOpen          bool
+	galleryQuery         string
+	galleryTheme         int
+	gallerySectionOffset int
+	gallerySeg           int
+	galleryTab           int
+	galleryOn            bool
+	galleryChecked       bool
+	galleryStatus        string
+	galleryName          string
+	galleryBio           string
+	galleryFixed         string
+	galleryIconQuery     string
+	galleryPopoverOpen   bool
+	galleryModalOpen     bool
 
 	// DocxXML pages show a structured preview, or the source on request.
 	// Simple pages edit as rich text; other pages edit as source, with
@@ -1404,7 +1423,17 @@ func (a *app) view(c *ui.Context) {
 			a.versionPreviewTitle = ""
 		case a.focus:
 			a.focus = false
+		case a.galleryOpen:
+			a.galleryOpen = false
 		}
+	}
+
+	// The gallery owns the whole window while open; it keeps the command
+	// palette reachable but hides the editor, sidebar and toolbars behind it.
+	if a.galleryOpen {
+		a.galleryView(c)
+		a.paletteOverlay(c)
+		return
 	}
 
 	ui.Column(c).Fill().Background(t.Background).Children(func() {
@@ -1602,9 +1631,9 @@ func (a *app) sidebarView(c *ui.Context) {
 		if a.searching() {
 			a.searchSidebar(c)
 		} else if len(a.rows) == 0 {
-			ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(6).Children(func() {
-				ui.Text(c, "这个文件夹还没有文档").FontSize(13).TextColor(t.TextMuted)
-				ui.Text(c, "支持 .md、.markdown 和 .xml").FontSize(11).TextColor(t.TextMuted)
+			components.EmptyState(c, components.EmptyStateOptions{
+				Title:  "这个文件夹还没有文档",
+				Detail: "支持 .md、.markdown 和 .xml",
 			})
 		} else {
 			rows := a.rows
@@ -2509,11 +2538,11 @@ func (a *app) documentHeader(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Height(58).Padding(0, 24).Children(func() {
 		if a.openPath != "" {
-			back := ui.Button(c, "←").Label("后退").Tooltip("后退").FontSize(12).Width(24).Height(22).Padding(0, 0).Disabled(!a.hist.CanBack())
+			back := components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: "后退", Tooltip: "后退", Disabled: !a.hist.CanBack()})
 			if back.Clicked() {
 				a.navigateBack()
 			}
-			fwd := ui.Button(c, "→").Label("前进").Tooltip("前进").FontSize(12).Width(24).Height(22).Padding(0, 0).Disabled(!a.hist.CanForward())
+			fwd := components.IconButton(c, components.IconButtonOptions{Glyph: "→", Label: "前进", Tooltip: "前进", Disabled: !a.hist.CanForward()})
 			if fwd.Clicked() {
 				a.navigateForward()
 			}

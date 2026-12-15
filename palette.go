@@ -72,6 +72,8 @@ func (a *app) paletteKeys(c *ui.Context) {
 		a.openPalette(paletteCommands)
 	case c.Shortcut(ui.Cmd, ui.KeySlash):
 		a.shortcutsOpen = true
+	case c.Shortcut(ui.Cmd|ui.Shift, ui.KeyG):
+		a.galleryOpen = true
 	}
 }
 
@@ -159,6 +161,7 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:back", Title: "后退", Disabled: !a.hist.CanBack()},
 		{ID: "cmd:forward", Title: "前进", Disabled: !a.hist.CanForward()},
 		{ID: "cmd:shortcuts", Title: "快捷键一览", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeySlash}},
+		{ID: "cmd:gallery", Title: "组件画廊", Detail: "查看按钮、输入框、弹层等组件与状态", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyG}},
 	}
 	return items
 }
@@ -242,6 +245,8 @@ func (a *app) runCommand(id string) {
 		a.navigateForward()
 	case "shortcuts":
 		a.shortcutsOpen = true
+	case "gallery":
+		a.galleryOpen = true
 	}
 }
 
@@ -254,6 +259,7 @@ func shortcutRows() []shortcutRow {
 		{"⌘P", "快速打开文档"},
 		{"⌘K", "命令面板"},
 		{"⌘/", "快捷键一览"},
+		{"⌘⇧G", "组件画廊"},
 		{"⌘F", "查找与替换（富文本、源码）"},
 		{"⌘Z", "撤销编辑，或撤销最近一次文件操作"},
 		{"Esc", "关闭弹层；专注模式下退出专注"},
