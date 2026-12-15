@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/agent"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/mcp"
 )
 
@@ -113,7 +114,7 @@ func (a *app) agentPanel(c *ui.Context) {
 	}
 
 	ui.Column(c).Fill().Background(t.Background).Padding(8, 10, 8, 10).Gap(8).Children(func() {
-		ui.Segmented(c, &s.tab, "MCP", "动作", "历史").FillEqually()
+		ui.Segmented(c, &s.tab, "MCP", i18n.T("ap.tabActions"), i18n.T("ap.tabHistory")).FillEqually()
 		switch s.tab {
 		case 0:
 			a.mcpPanel(c)
@@ -132,8 +133,8 @@ func (a *app) mcpPanel(c *ui.Context) {
 	s := &a.agent
 
 	ui.Row(c).Gap(6).Children(func() {
-		ui.Text(c, "MCP 服务器").Bold().Grow(1)
-		if ui.Button(c, "刷新").FontSize(11).Height(22).Padding(0, 6).Clicked() {
+		ui.Text(c, i18n.T("ap.mcpServers")).Bold().Grow(1)
+		if ui.Button(c, i18n.T("ac.refresh")).FontSize(11).Height(22).Padding(0, 6).Clicked() {
 			a.refreshMCP()
 		}
 	})
@@ -153,7 +154,7 @@ func (a *app) mcpPanel(c *ui.Context) {
 						ui.Text(c, st.Detail).FontSize(10).TextColor(t.Danger).MaxLines(2)
 					}
 				})
-				if ui.Button(c, "选择").FontSize(11).Height(22).Padding(0, 6).Clicked() {
+				if ui.Button(c, i18n.T("ap.choose")).FontSize(11).Height(22).Padding(0, 6).Clicked() {
 					s.selServer = i
 					s.selTool = 0
 					s.toolResult, s.toolErr = "", ""
@@ -162,7 +163,7 @@ func (a *app) mcpPanel(c *ui.Context) {
 				if sw.Changed() {
 					a.toggleServer(st.Name, st.Enabled)
 				}
-				if ui.Button(c, "删").FontSize(11).Height(22).Padding(0, 6).Clicked() {
+				if ui.Button(c, i18n.T("ap.delete")).FontSize(11).Height(22).Padding(0, 6).Clicked() {
 					a.removeServer(st.Name)
 				}
 			})
@@ -191,8 +192,8 @@ func (a *app) toolList(c *ui.Context, st *mcp.Status) {
 				FontSize(10.5).TextColor(t.TextMuted).MaxLines(2)
 		}
 		if len(st.Tools) > 0 && s.selTool < len(st.Tools) {
-			ui.TextInput(c, &s.toolArgs).Label("工具参数 JSON").Placeholder(`{"key": "value"}`)
-			if ui.PrimaryButton(c, "调用工具").Clicked() {
+			ui.TextInput(c, &s.toolArgs).Label(i18n.T("ap.toolArgsLabel")).Placeholder(`{"key": "value"}`)
+			if ui.PrimaryButton(c, i18n.T("ap.callTool")).Clicked() {
 				a.callSelectedTool(st, st.Tools[s.selTool].Name)
 			}
 			if s.toolErr != "" {
@@ -212,7 +213,7 @@ func (a *app) resourcePromptLines(c *ui.Context, st *mcp.Status) {
 	t := c.Theme()
 	var res, prompt string
 	if st.ResourcesUnsupported {
-		res = "资源: 不支持"
+		res = i18n.T("ap.resourceUnsupported")
 	} else {
 		names := make([]string, 0, len(st.Resources))
 		for _, r := range st.Resources {
@@ -220,11 +221,11 @@ func (a *app) resourcePromptLines(c *ui.Context, st *mcp.Status) {
 		}
 		res = "资源: " + strings.Join(names, ", ")
 		if len(names) == 0 {
-			res = "资源: 无"
+			res = i18n.T("ap.resourceNone")
 		}
 	}
 	if st.PromptsUnsupported {
-		prompt = "提示词: 不支持"
+		prompt = i18n.T("ap.promptUnsupported")
 	} else {
 		names := make([]string, 0, len(st.Prompts))
 		for _, p := range st.Prompts {
@@ -232,7 +233,7 @@ func (a *app) resourcePromptLines(c *ui.Context, st *mcp.Status) {
 		}
 		prompt = "提示词: " + strings.Join(names, ", ")
 		if len(names) == 0 {
-			prompt = "提示词: 无"
+			prompt = i18n.T("ap.promptNone")
 		}
 	}
 	ui.Text(c, res).FontSize(10).TextColor(t.TextMuted).MaxLines(1)
@@ -243,14 +244,14 @@ func (a *app) addServerForm(c *ui.Context) {
 	t := c.Theme()
 	s := &a.agent
 	ui.Column(c).Gap(6).Padding(6, 0).Children(func() {
-		ui.Text(c, "添加服务器").Bold()
-		ui.TextInput(c, &s.addName).Label("名称").Placeholder("my-server")
-		ui.TextInput(c, &s.addCommand).Label("命令").Placeholder("npx")
-		ui.TextInput(c, &s.addArgs).Label("参数（空格分隔）").Placeholder("-y my-mcp-server")
+		ui.Text(c, i18n.T("ap.addServer")).Bold()
+		ui.TextInput(c, &s.addName).Label(i18n.T("ap.addNameLabel")).Placeholder("my-server")
+		ui.TextInput(c, &s.addCommand).Label(i18n.T("ap.addCommandLabel")).Placeholder("npx")
+		ui.TextInput(c, &s.addArgs).Label(i18n.T("ap.addArgsLabel")).Placeholder("-y my-mcp-server")
 		if s.addErr != "" {
 			ui.Text(c, s.addErr).FontSize(10.5).TextColor(t.Danger)
 		}
-		if ui.Button(c, "添加并启用").Clicked() {
+		if ui.Button(c, i18n.T("ap.addEnable")).Clicked() {
 			a.addServer()
 		}
 	})
@@ -290,10 +291,10 @@ func (a *app) actionPanel(c *ui.Context) {
 	}
 
 	ui.Row(c).Gap(6).Children(func() {
-		if ui.Button(c, "预览 dry-run").Clicked() {
+		if ui.Button(c, i18n.T("ap.previewDry")).Clicked() {
 			a.planAction()
 		}
-		if ui.PrimaryButton(c, "应用").Clicked() {
+		if ui.PrimaryButton(c, i18n.T("ap.apply")).Clicked() {
 			a.applyAction()
 		}
 	})
@@ -331,7 +332,7 @@ func (a *app) historyPanel(c *ui.Context) {
 	}
 	if len(s.history) == 0 {
 		ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, "还没有执行记录").FontSize(13).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("ap.noHistory")).FontSize(13).TextColor(t.TextMuted)
 		})
 		return
 	}
@@ -341,12 +342,12 @@ func (a *app) historyPanel(c *ui.Context) {
 				ui.Row(c).Gap(6).Children(func() {
 					ui.Text(c, e.At).FontSize(10.5).TextColor(t.TextMuted)
 					ui.Text(c, e.Label).FontSize(12.5).Bold().Grow(1)
-					badge := "只读"
+					badge := i18n.T("ap.badgeReadonly")
 					if e.Applied {
-						badge = "已应用"
+						badge = i18n.T("ap.badgeApplied")
 					}
 					if e.Status == "failed" {
-						badge = "失败"
+						badge = i18n.T("ap.badgeFailed")
 					}
 					ui.Text(c, badge).FontSize(10).TextColor(t.TextMuted)
 				})
@@ -425,7 +426,7 @@ func (a *app) planAction() {
 	}
 	plan, err := s.runner.Plan(act.ID, params)
 	if err != nil {
-		s.agentMsg = "错误: " + err.Error()
+		s.agentMsg = i18n.T("cli.errorPrefix") + err.Error()
 		return
 	}
 	s.plan = &plan
@@ -444,7 +445,7 @@ func (a *app) applyAction() {
 	}
 	res, err := s.runner.Apply(*s.plan)
 	if err != nil {
-		s.agentMsg = "错误: " + err.Error()
+		s.agentMsg = i18n.T("cli.errorPrefix") + err.Error()
 		return
 	}
 	s.agentMsg = res.Message
@@ -511,11 +512,11 @@ func (a *app) removeServer(name string) {
 func mcpStateZh(state string, tools int, resUnsupported, promptUnsupported bool) string {
 	switch state {
 	case mcp.StateConnected:
-		return fmt.Sprintf("已连接 · 工具 %d", tools)
+		return i18n.T("ap.statusConnected", map[string]any{"Tools": tools})
 	case mcp.StateDisabled:
-		return "已禁用"
+		return i18n.T("ap.statusDisabled")
 	case mcp.StateError:
-		return "连接错误"
+		return i18n.T("ap.statusError")
 	}
 	return state
 }

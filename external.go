@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/outline"
@@ -195,9 +196,9 @@ func (e *extDoc) openFile(path string) {
 		res, _ := mygo.Dialog.Message(mygo.MessageOptions{
 			Parent:  e.win,
 			Type:    mygo.MessageQuestion,
-			Title:   "未保存改动",
-			Message: "当前文件有未保存的改动，是否保存后再打开？",
-			Buttons: []string{"保存并打开", "放弃改动", "取消"},
+			Title:   i18n.T("ext.unsavedTitle"),
+			Message: i18n.T("ext.unsavedMessage"),
+			Buttons: []string{i18n.T("ext.unsavedSave"), i18n.T("ext.unsavedDiscard"), i18n.T("ext.cancel")},
 		})
 		switch res.Button {
 		case 0:
@@ -246,7 +247,11 @@ func (e *extDoc) pickFile() {
 func (e *extDoc) view(c *ui.Context) {
 	e.dirty = e.content != e.savedContent
 	t := c.Theme()
-	ui.Column(c).Fill().Background(t.Background).Children(func() {
+	root := ui.Column(c).Fill().Background(t.Background)
+	if i18n.IsRTL(i18n.Active()) {
+		root = root.Direction(ui.RightToLeft)
+	}
+	root.Children(func() {
 		e.topbar(c)
 		ui.Row(c).Fill().Children(func() {
 			e.sidebar(c)
@@ -273,20 +278,20 @@ func (e *extDoc) topbar(c *ui.Context) {
 		if ui.Button(c, "打开文件…").Clicked() {
 			e.pickFile()
 		}
-		toggle := "预览"
+		toggle := i18n.T("ext.togglePreview")
 		if e.preview {
-			toggle = "源码"
+			toggle = i18n.T("dt.source")
 		}
 		if ui.Button(c, toggle).Clicked() {
 			e.preview = !e.preview
 		}
-		if ui.Button(c, "另存到库内…").Clicked() {
+		if ui.Button(c, i18n.T("ext.saveIntoLibrary")).Clicked() {
 			e.saveOpen = true
 			e.saveMsg = ""
 			e.saveErr = ""
 		}
 		if e.dirty {
-			if ui.Button(c, "保存").Clicked() {
+			if ui.Button(c, i18n.T("app.btnSave")).Clicked() {
 				e.save()
 			}
 		}
@@ -296,28 +301,28 @@ func (e *extDoc) topbar(c *ui.Context) {
 func (e *extDoc) sidebar(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Width(240).Background(t.Surface).Padding(14).Gap(12).Children(func() {
-		ui.Text(c, "大纲").FontSize(12).Bold()
+		ui.Text(c, i18n.T("ext.outlineTitle")).FontSize(12).Bold()
 		if len(e.outline) == 0 {
-			ui.Text(c, "（无标题）").FontSize(11).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("ext.noTitle")).FontSize(11).TextColor(t.TextMuted)
 		} else {
 			for _, it := range e.outline {
 				ui.Text(c, strings.Repeat("  ", it.Level-1)+it.Text).FontSize(11.5).MaxLines(1)
 			}
 		}
-		ui.Text(c, "文档属性").FontSize(12).Bold()
-		e.propRow(c, "标签", strings.Join(e.pr.Tags, ", "))
-		e.propRow(c, "别名", strings.Join(e.pr.Aliases, ", "))
-		e.propRow(c, "图标", e.pr.Icon)
-		e.propRow(c, "封面", e.pr.Cover)
-		e.propRow(c, "日期", e.pr.Date)
-		ui.Text(c, "单文件模式：不参与库锁与库级操作。").FontSize(10.5).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("dp.title")).FontSize(12).Bold()
+		e.propRow(c, i18n.T("ext.propTags"), strings.Join(e.pr.Tags, ", "))
+		e.propRow(c, i18n.T("ext.propAliases"), strings.Join(e.pr.Aliases, ", "))
+		e.propRow(c, i18n.T("ext.propIcon"), e.pr.Icon)
+		e.propRow(c, i18n.T("ext.propCover"), e.pr.Cover)
+		e.propRow(c, i18n.T("dt.typeDate"), e.pr.Date)
+		ui.Text(c, i18n.T("ext.singleFileNote")).FontSize(10.5).TextColor(t.TextMuted)
 	})
 }
 
 func (e *extDoc) propRow(c *ui.Context, label, value string) {
 	t := c.Theme()
 	if value == "" {
-		value = "（无）"
+		value = i18n.T("ext.none")
 	}
 	ui.Row(c).Gap(6).Children(func() {
 		ui.Text(c, label).FontSize(11).TextColor(t.TextMuted).Width(44)
@@ -388,9 +393,9 @@ func (e *extDoc) saveToLibrary() {
 		res, _ := mygo.Dialog.Message(mygo.MessageOptions{
 			Parent:  e.win,
 			Type:    mygo.MessageQuestion,
-			Title:   "目标已存在",
+			Title:   i18n.T("ext.overwriteTitle"),
 			Message: "库内已存在 " + rel + "，是否覆盖？",
-			Buttons: []string{"覆盖", "取消"},
+			Buttons: []string{i18n.T("ext.overwrite"), i18n.T("ext.cancel")},
 		})
 		if res.Button != 0 {
 			return
@@ -453,21 +458,21 @@ func (e *extDoc) saveOverlay(c *ui.Context) {
 			ui.Column(c).WidthPercent(90).MaxWidth(520).Gap(10).Padding(20).Radius(12).
 				Background(t.Surface).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.SpaceBetween).Children(func() {
-					ui.Text(c, "另存到库内").FontSize(15).Bold()
-					ui.Text(c, "附件不会随文档复制").FontSize(11).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("ext.savePanelTitle")).FontSize(15).Bold()
+					ui.Text(c, i18n.T("ext.savePanelHint")).FontSize(11).TextColor(t.TextMuted)
 				})
-				ui.Text(c, "库目录").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("ext.libDir")).FontSize(11).TextColor(t.TextMuted)
 				ui.Row(c).Gap(8).Children(func() {
 					ui.TextArea(c, &e.saveRoot).FillWidth().Height(36)
-					if ui.Button(c, "选择库…").Clicked() {
+					if ui.Button(c, i18n.T("ext.chooseLib")).Clicked() {
 						if paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: e.win, Directory: true, Title: "选择库目录"}); err == nil && len(paths) > 0 {
 							e.saveRoot = paths[0]
 						}
 					}
 				})
-				ui.Text(c, "目标子目录（相对库根，可留空）").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("ext.targetSubdir")).FontSize(11).TextColor(t.TextMuted)
 				ui.TextArea(c, &e.saveDir).FillWidth().Height(32)
-				ui.Text(c, "文件名").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("ext.fileName")).FontSize(11).TextColor(t.TextMuted)
 				ui.TextArea(c, &e.saveName).FillWidth().Height(32)
 				if e.saveErr != "" {
 					ui.Text(c, e.saveErr).FontSize(11.5).TextColor(t.Danger)
@@ -476,15 +481,15 @@ func (e *extDoc) saveOverlay(c *ui.Context) {
 					ui.Text(c, e.saveMsg).FontSize(11).TextColor(t.TextMuted)
 				}
 				ui.Row(c).WidthPercent(100).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "取消").Clicked() {
+					if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 						e.saveOpen = false
 					}
 					if e.savedLib == "" {
-						if ui.Button(c, "保存入库").Clicked() {
+						if ui.Button(c, i18n.T("ext.saveInto")).Clicked() {
 							e.saveToLibrary()
 						}
 					} else {
-						if ui.Button(c, "在库窗口打开").Clicked() {
+						if ui.Button(c, i18n.T("ext.openInLib")).Clicked() {
 							e.launchLibrary()
 						}
 					}

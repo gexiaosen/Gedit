@@ -39,6 +39,10 @@ type Client struct {
 	stdout io.ReadCloser
 	stderr io.ReadCloser
 
+	// writeMu serialises whole frames on stdin: two concurrent writers would
+	// otherwise interleave a Content-Length header with the other request's
+	// body and the server could not decode either.
+	writeMu   sync.Mutex
 	mu        sync.Mutex
 	nextID    int64
 	pending   map[int64]chan *rpcResponse
@@ -303,6 +307,8 @@ func (c *Client) write(msg any) error {
 	if closed {
 		return ErrClosed
 	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	if err := WriteFrame(c.stdin, data); err != nil {
 		// A broken pipe means the subprocess is gone; report the lifecycle
 		// error rather than a raw write error so callers can tell the two

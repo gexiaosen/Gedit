@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/comment"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -485,7 +486,7 @@ func (a *app) locateQuote(th *comment.Thread) {
 		return
 	}
 	if res.Status == comment.ResolveWhole {
-		a.status = "全文评论"
+		a.status = i18n.T("cm.quoteFull")
 		return
 	}
 	if doc := a.richDoc(); doc != nil {
@@ -584,16 +585,16 @@ func (a *app) commentPanel(c *ui.Context) {
 	ui.Column(c).Fill().Background(t.Background).Padding(0, 14, 8, 14).Children(func() {
 		open, solved, orphan := a.commentCounts()
 		ui.Row(c).Height(58).Children(func() {
-			ui.Text(c, "评论").FontSize(14).Bold().Grow(1)
-			ui.Text(c, fmt.Sprintf("未解决 %d · 已解决 %d · 已失效 %d", open, solved, orphan)).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("cm.submit")).FontSize(14).Bold().Grow(1)
+			ui.Text(c, i18n.T("cm.summary", map[string]any{"Open": open, "Solved": solved, "Orphan": orphan})).FontSize(10).TextColor(t.TextMuted)
 		})
-		ui.Segmented(c, &a.commentFilter, "未解决", "已解决", "全部").FillEqually()
+		ui.Segmented(c, &a.commentFilter, i18n.T("cm.filterOpen"), i18n.T("cm.filterSolved"), i18n.T("cm.filterAll")).FillEqually()
 		ui.Row(c).Gap(6).Padding(4, 0).Children(func() {
-			field := ui.TextInput(c, &a.commentNewText).Placeholder("写下评论，选中文字后可引用…").Grow(1)
+			field := ui.TextInput(c, &a.commentNewText).Placeholder(i18n.T("cm.inputPlaceholder")).Grow(1)
 			if field.Submitted() {
 				a.submitNewComment()
 			}
-			if ui.PrimaryButton(c, "评论").Clicked() {
+			if ui.PrimaryButton(c, i18n.T("cm.submit")).Clicked() {
 				a.submitNewComment()
 			}
 		})
@@ -603,7 +604,7 @@ func (a *app) commentPanel(c *ui.Context) {
 		ui.Scroll(c).Grow(1).Children(func() {
 			ui.Column(c).WidthPercent(100).Gap(8).Children(func() {
 				if len(threads) == 0 {
-					ui.Text(c, "还没有评论").FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
+					ui.Text(c, i18n.T("cm.empty")).FontSize(11.5).TextColor(t.TextMuted).Padding(6, 4)
 				}
 				for _, th := range threads {
 					a.commentThreadCard(c, th)
@@ -614,13 +615,13 @@ func (a *app) commentPanel(c *ui.Context) {
 	if a.commentDeleteOpen {
 		ui.Modal(c, &a.commentDeleteOpen, func() {
 			ui.Column(c).Width(360).Gap(10).Children(func() {
-				ui.Text(c, "删除这条评论？").FontSize(15).Bold()
-				ui.Text(c, "删除后回复与讨论都会移除，且不能恢复。").FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("cm.deleteTitle")).FontSize(15).Bold()
+				ui.Text(c, i18n.T("cm.deleteBody")).FontSize(12).TextColor(c.Theme().TextMuted)
 				ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "取消").Clicked() {
+					if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 						a.commentDeleteOpen = false
 					}
-					if ui.PrimaryButton(c, "删除").Clicked() {
+					if ui.PrimaryButton(c, i18n.T("cm.delete")).Clicked() {
 						a.confirmDeleteThread()
 					}
 				})
@@ -634,7 +635,7 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 	missing := !a.resolved(th).Found
 	ui.Column(c).Padding(10, 10).Radius(8).Background(semSurface(t)).
 		Border(1, semBorder(t)).Gap(6).Children(func() {
-		quote := "全文评论"
+		quote := i18n.T("cm.quoteFull")
 		if !th.Whole && th.Quote != "" {
 			quote = truncateRunes(th.Quote, 40)
 		}
@@ -642,10 +643,10 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 		quoteRow.Children(func() {
 			ui.Text(c, "“"+quote+"”").FontSize(12).Bold().MaxLines(2).Grow(1)
 			if missing {
-				ui.Text(c, "原文已修改").FontSize(10.5).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("cm.originalModified")).FontSize(10.5).TextColor(t.TextMuted)
 			}
 			if th.Solved {
-				ui.Text(c, "已解决").FontSize(10.5).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("cm.filterSolved")).FontSize(10.5).TextColor(t.TextMuted)
 			}
 		})
 		if quoteRow.Clicked() {
@@ -668,14 +669,14 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 			})
 		}
 		ui.Row(c).Gap(6).Children(func() {
-			label := "解决"
+			label := i18n.T("cm.resolve")
 			if th.Solved {
-				label = "重开"
+				label = i18n.T("cm.reopen")
 			}
 			if ui.Button(c, label).Clicked() {
 				a.toggleSolve(th)
 			}
-			if ui.Button(c, "删除").Clicked() {
+			if ui.Button(c, i18n.T("cm.delete")).Clicked() {
 				a.askDeleteThread(th.ID)
 			}
 			ui.Row(c).Grow(1)
@@ -684,11 +685,11 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {
-			field := ui.TextInput(c, a.replyDraft(th.ID)).Placeholder("回复…").Grow(1)
+			field := ui.TextInput(c, a.replyDraft(th.ID)).Placeholder(i18n.T("cm.replyPlaceholder")).Grow(1)
 			if field.Submitted() {
 				a.submitReply(th.ID)
 			}
-			if ui.Button(c, "回复").Clicked() {
+			if ui.Button(c, i18n.T("cm.reply")).Clicked() {
 				a.submitReply(th.ID)
 			}
 		})

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/recent"
 )
@@ -75,9 +76,9 @@ func (a *app) tocBlock(c *ui.Context) {
 	t := c.Theme()
 	items := a.outlineItems()
 	ui.Column(c).WidthPercent(100).Gap(2).Padding(8, 12).Radius(8).Background(bannerColor(t)).Children(func() {
-		ui.Text(c, "目录").FontSize(12.5).Bold().TextColor(t.TextMuted).Padding(6, 0)
+		ui.Text(c, i18n.T("nav.tocTitle")).FontSize(12.5).Bold().TextColor(t.TextMuted).Padding(6, 0)
 		if len(items) == 0 {
-			ui.Text(c, "本文没有标题").FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
+			ui.Text(c, i18n.T("nav.tocEmpty")).FontSize(11).TextColor(t.TextMuted).Padding(6, 4)
 			return
 		}
 		for _, it := range items {
@@ -116,7 +117,7 @@ func (a *app) tocFallbackNote(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Row(c).WidthPercent(100).Padding(10, 12).Radius(6).Background(bannerColor(t)).Children(func() {
-		ui.Text(c, "目录块在当前阅读视图不可用；可打开大纲面板查看标题与跳转").FontSize(11.5).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("nav.tocUnavailable")).FontSize(11.5).TextColor(t.TextMuted)
 	})
 }
 
@@ -150,7 +151,7 @@ func (a *app) childPages(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Column(c).WidthPercent(100).Gap(6).Padding(18, 0, 0, 0).Children(func() {
-		ui.Text(c, "子页面").FontSize(12.5).Bold().TextColor(t.TextMuted).Padding(6, 0)
+		ui.Text(c, i18n.T("nav.childPagesTitle")).FontSize(12.5).Bold().TextColor(t.TextMuted).Padding(6, 0)
 		for _, f := range children {
 			f := f
 			row := ui.Row(c).WidthPercent(100).Padding(6, 8).Radius(6).Gap(8)
@@ -211,7 +212,7 @@ func (a *app) recentDetail(e recent.Entry, now time.Time, exists bool) string {
 	}
 	detail := lib + " · " + e.Path + " · " + recent.RelativeTime(e.OpenedAt, now)
 	if !exists {
-		detail += " · 已不存在"
+		detail += i18n.T("nav.missingSuffix")
 	}
 	return detail
 }

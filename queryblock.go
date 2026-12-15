@@ -1,11 +1,10 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/gexiaosen/gedit/internal/datatable"
+	"github.com/gexiaosen/gedit/internal/i18n"
 )
 
 // queryCodeHook renders fenced ```query blocks as read-only result tables.
@@ -31,7 +30,7 @@ func (a *app) queryCodeHook() map[string]func(*ui.Context, *markdown.CodeBlockVi
 				return
 			}
 			ui.Column(c).Gap(4).Padding(8).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d 行 · 来源 %s", res.Total, res.Source))
+				ui.Text(c, i18n.T("qb.summary", map[string]any{"Rows": res.Total, "Source": res.Source}))
 				queryRow(c, res.Columns)
 				for _, row := range res.Rows {
 					queryRow(c, row)

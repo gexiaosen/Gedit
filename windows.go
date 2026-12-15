@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/inbox"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/safety"
@@ -367,13 +368,17 @@ const (
 // secondaryWindow is the content of a secondary native window.
 func (a *app) secondaryWindow(c *ui.Context, w *topWindow) {
 	t := c.Theme()
-	ui.Column(c).Fill().Background(t.Background).Children(func() {
+	root := ui.Column(c).Fill().Background(t.Background)
+	if i18n.IsRTL(i18n.Active()) {
+		root = root.Direction(ui.RightToLeft)
+	}
+	root.Children(func() {
 		ui.Row(c).Height(48).PaddingX(16).Gap(10).Children(func() {
 			ui.Column(c).Grow(1).Gap(2).Children(func() {
-				ui.Text(c, "Gedit · 窗口 "+strconv.Itoa(w.id)).FontSize(14).Bold()
+				ui.Text(c, "Gedit · "+i18n.T("win.titleSuffix", map[string]any{"ID": w.id})).FontSize(14).Bold()
 				ui.Text(c, a.root).FontSize(11).TextColor(t.TextMuted).MaxLines(1)
 			})
-			if ui.Button(c, "快速笔记").Clicked() {
+			if ui.Button(c, i18n.T("palette.cmd.quicknote")).Clicked() {
 				a.openQuickNote()
 			}
 		})
@@ -422,7 +427,7 @@ func (a *app) paneView(c *ui.Context, p *paneState, mode paneMode) {
 	ui.Column(c).Fill().Background(t.Surface).Shadow(-1, 0, 12, 0, ui.RGBA(0, 0, 0, 0.06)).Children(func() {
 		ui.Row(c).Height(44).Padding(0, 16).Gap(8).Children(func() {
 			if mode == paneSplit {
-				if ui.Button(c, "×").Label("关闭分栏").Tooltip("关闭分栏").FontSize(12).Width(22).Height(22).Padding(0, 0).Clicked() {
+				if ui.Button(c, "×").Label(i18n.T("win.closeSplit")).Tooltip(i18n.T("win.closeSplit")).FontSize(12).Width(22).Height(22).Padding(0, 0).Clicked() {
 					a.closeSplit()
 				}
 			}
@@ -436,12 +441,12 @@ func (a *app) paneView(c *ui.Context, p *paneState, mode paneMode) {
 					ui.Text(c, p.rel).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1)
 				}
 			})
-			chip := "第二栏"
+			chip := i18n.T("win.chipSecond")
 			if mode == paneWindow {
-				chip = "窗口"
+				chip = i18n.T("win.chipWindow")
 			}
 			if focused {
-				chip = "聚焦 · 第二栏"
+				chip = i18n.T("win.chipFocusSecond")
 			}
 			ui.Text(c, chip).FontSize(10).TextColor(t.TextMuted).Padding(3, 8).Radius(5).Background(chipColor(t))
 		})
@@ -450,8 +455,8 @@ func (a *app) paneView(c *ui.Context, p *paneState, mode paneMode) {
 		}
 		if p.active == "" {
 			ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(8).Children(func() {
-				ui.Text(c, "没有打开的文档").FontSize(13).TextColor(t.TextMuted)
-				ui.Text(c, "从侧栏菜单选择“在新窗口打开”").FontSize(11).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("win.emptyDoc")).FontSize(13).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("win.emptyDocHint")).FontSize(11).TextColor(t.TextMuted)
 			})
 			return
 		}
@@ -474,7 +479,7 @@ func (a *app) paneView(c *ui.Context, p *paneState, mode paneMode) {
 			})
 		default:
 			ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "此类型在主窗口中查看").FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("win.unsupportedInMain")).FontSize(12).TextColor(t.TextMuted)
 			})
 		}
 	})
@@ -509,7 +514,7 @@ func (a *app) submitQuickNote(text string) {
 		return
 	}
 	a.quickDraft = ""
-	a.noteStatus = "已记录到 收件箱.md"
+	a.noteStatus = i18n.T("win.noteSaved")
 	a.quickNoteOpen = false
 }
 
@@ -529,7 +534,7 @@ func (a *app) quickNoteOverlay(c *ui.Context) {
 			ui.Column(c).WidthPercent(90).MaxWidth(520).Gap(12).Padding(20).Radius(12).
 				Background(t.Surface).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.SpaceBetween).Children(func() {
-					ui.Text(c, "快速笔记").FontSize(15).Bold()
+					ui.Text(c, i18n.T("palette.cmd.quicknote")).FontSize(15).Bold()
 					ui.Text(c, "追加到 "+inbox.FileName).FontSize(11).TextColor(t.TextMuted)
 				})
 				ui.TextArea(c, &a.quickDraft).Height(80).FillWidth()
@@ -537,10 +542,10 @@ func (a *app) quickNoteOverlay(c *ui.Context) {
 					ui.Text(c, a.noteStatus).FontSize(11).TextColor(t.TextMuted)
 				}
 				ui.Row(c).WidthPercent(100).Justify(ui.End).Gap(8).Children(func() {
-					if ui.Button(c, "取消").Clicked() {
+					if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 						a.quickNoteOpen = false
 					}
-					if ui.Button(c, "记录").Clicked() {
+					if ui.Button(c, i18n.T("win.record")).Clicked() {
 						a.submitQuickNote(a.quickDraft)
 					}
 				})
@@ -601,9 +606,9 @@ func (a *app) applyWindowQAHooks() {
 // stay, and the failure is logged rather than aborting startup.
 func (a *app) setupTrayAndShortcuts() {
 	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "打开主窗口", Click: func(*mygo.MenuItem, *mygo.Window) { a.focusPrimary() }},
-		{Label: "新建快速笔记", Accelerator: "CmdOrCtrl+Shift+N", Click: func(*mygo.MenuItem, *mygo.Window) { a.openQuickNote() }},
-		{Role: mygo.RoleQuit, Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
+		{Label: i18n.T("menu.openPrimary"), Click: func(*mygo.MenuItem, *mygo.Window) { a.focusPrimary() }},
+		{Label: i18n.T("menu.newQuickNote"), Accelerator: "CmdOrCtrl+Shift+N", Click: func(*mygo.MenuItem, *mygo.Window) { a.openQuickNote() }},
+		{Role: mygo.RoleQuit, Label: i18n.T("menu.quit"), Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
 	})
 	if tray, err := mygo.NewTray(mygo.TrayOptions{
 		ID:      "gedit",

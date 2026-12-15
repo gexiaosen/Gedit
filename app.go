@@ -21,6 +21,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/datatable"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/prefs"
@@ -265,6 +266,7 @@ type app struct {
 	// snapshots. themeChoice and pageChoice mirror themeChoices/pageWidthChoices
 	// for the Segmented controls; appearanceDirty rebuilds derived themes.
 	prefs            prefs.Settings
+	langFlag         string
 	themeChoice      int
 	pageChoice       int
 	lastBuiltinTheme string
@@ -1290,9 +1292,9 @@ func (a *app) confirmRestoreVersion(v safety.Version) {
 	a.versionAsk = true
 	res, err := mygo.Dialog.Message(mygo.MessageOptions{
 		Type:               mygo.MessageQuestion,
-		Title:              "恢复历史版本？",
+		Title:              i18n.T("versions.restoreTitle"),
 		Message:            "当前内容会先保存为一个历史快照，然后被这个版本覆盖。",
-		Buttons:            []string{"取消", "恢复"},
+		Buttons:            []string{i18n.T("ext.cancel"), i18n.T("tr.restore")},
 		DestructiveButtons: []int{1},
 		DefaultButton:      0,
 		CancelButton:       0,
@@ -1366,7 +1368,7 @@ func (a *app) versionPreviewOverlay(c *ui.Context) {
 			ui.Column(c).WidthPercent(90).MaxWidth(800).HeightPercent(80).Gap(12).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.SpaceBetween).Children(func() {
 					ui.Text(c, a.versionPreviewTitle).FontSize(15).Bold()
-					if ui.Button(c, "关闭").Clicked() {
+					if ui.Button(c, i18n.T("ac.close")).Clicked() {
 						a.versionPreview = ""
 						a.versionPreviewTitle = ""
 					}
@@ -1387,9 +1389,9 @@ func (a *app) versionsModal(c *ui.Context) {
 	}
 	ui.Modal(c, &a.versionsOpen, func() {
 		ui.Column(c).Width(480).Gap(10).Children(func() {
-			ui.Text(c, "历史版本").FontSize(15).Bold()
+			ui.Text(c, i18n.T("versions.title")).FontSize(15).Bold()
 			if len(a.versionItems) == 0 {
-				ui.Text(c, "还没有历史快照").FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("versions.empty")).FontSize(12).TextColor(c.Theme().TextMuted)
 			} else {
 				ui.Scroll(c).Height(320).Children(func() {
 					for _, v := range a.versionItems {
@@ -1403,18 +1405,18 @@ func (a *app) versionsModal(c *ui.Context) {
 								ui.Text(c, label).FontSize(12.5).MaxLines(1)
 								ui.Text(c, sizeText(v.Size)).FontSize(10.5).TextColor(c.Theme().TextMuted)
 							})
-							if ui.Button(c, "查看").Clicked() {
+							if ui.Button(c, i18n.T("versions.view")).Clicked() {
 								a.previewVersion(v)
 							}
-							if ui.Button(c, "命名").Clicked() {
+							if ui.Button(c, i18n.T("versions.rename")).Clicked() {
 								a.versionNameTarget = v
 								a.versionName = v.Name
 								a.versionNameOpen = true
 							}
-							if ui.Button(c, "另存").Clicked() {
+							if ui.Button(c, i18n.T("versions.saveAs")).Clicked() {
 								a.saveVersionAs(v)
 							}
-							if ui.Button(c, "恢复").Clicked() {
+							if ui.Button(c, i18n.T("tr.restore")).Clicked() {
 								a.confirmRestoreVersion(v)
 							}
 						})
@@ -1422,7 +1424,7 @@ func (a *app) versionsModal(c *ui.Context) {
 				})
 			}
 			ui.Row(c).WidthPercent(100).Justify(ui.End).Children(func() {
-				if ui.Button(c, "关闭").Clicked() {
+				if ui.Button(c, i18n.T("ac.close")).Clicked() {
 					a.versionsOpen = false
 				}
 			})
@@ -1527,7 +1529,11 @@ func (a *app) view(c *ui.Context) {
 		return
 	}
 
-	ui.Column(c).Fill().Background(t.Background).Children(func() {
+	root := ui.Column(c).Fill().Background(t.Background)
+	if i18n.IsRTL(i18n.Active()) {
+		root = root.Direction(ui.RightToLeft)
+	}
+	root.Children(func() {
 		if a.focus {
 			a.focusHeader(c)
 			a.readingPaneBody(c)
@@ -1597,7 +1603,7 @@ func (a *app) focusHeader(c *ui.Context) {
 			}
 			ui.Text(c, title).FontSize(16).Bold().MaxLines(1)
 		})
-		if ui.Button(c, "退出专注").Clicked() {
+		if ui.Button(c, i18n.T("app.exitFocus")).Clicked() {
 			a.focus = false
 		}
 	})
@@ -1615,32 +1621,32 @@ func (a *app) topbar(c *ui.Context) {
 			ui.Text(c, a.err).FontSize(11.5).TextColor(t.Danger).MaxLines(2).MaxWidth(280)
 		}
 		a.importMenu(c)
-		tools := ui.Button(c, "工具")
+		tools := ui.Button(c, i18n.T("app.menuTools"))
 		if tools.Clicked() {
 			a.toolsOpen = !a.toolsOpen
 		}
 		ui.Popover(c, tools, &a.toolsOpen, func() {
 			ui.Column(c).Padding(8).Gap(4).Children(func() {
-				if ui.Button(c, "打开外部文件…").Clicked() {
+				if ui.Button(c, i18n.T("app.tools.openExternal")).Clicked() {
 					a.toolsOpen = false
 					a.pickExternalFile()
 				}
-				if ui.Button(c, "清理未使用附件…").Clicked() {
+				if ui.Button(c, i18n.T("app.tools.cleanAttachments")).Clicked() {
 					a.toolsOpen = false
 					a.openAttachClean()
 				}
 			})
 		})
-		if ui.Button(c, "打开文件夹…").Clicked() {
+		if ui.Button(c, i18n.T("app.menuOpenFolder")).Clicked() {
 			a.pickFolder()
 		}
-		if ui.Button(c, "刷新").Clicked() {
+		if ui.Button(c, i18n.T("ac.refresh")).Clicked() {
 			a.reload(a.query)
 		}
-		if ui.Button(c, "Agent").Clicked() {
+		if ui.Button(c, i18n.T("app.menuAgent")).Clicked() {
 			a.agent.open = !a.agent.open
 		}
-		appearance := ui.Button(c, "外观")
+		appearance := ui.Button(c, i18n.T("app.menuAppearance"))
 		if appearance.Clicked() {
 			a.appearanceOpen = !a.appearanceOpen
 		}
@@ -1700,7 +1706,7 @@ func (a *app) sidebarView(c *ui.Context) {
 	ui.Column(c).Fill().Background(t.Background).Padding(8, 14, 8, 14).Gap(8).Children(func() {
 		a.dropRel = ""
 		a.librarySelector(c)
-		search := ui.SearchField(c, &a.query).Label("搜索文档").Placeholder("搜索文档")
+		search := ui.SearchField(c, &a.query).Label(i18n.T("app.searchLabel")).Placeholder(i18n.T("app.searchLabel"))
 		if search.Changed() {
 			a.queryChanged()
 		}
@@ -1713,21 +1719,21 @@ func (a *app) sidebarView(c *ui.Context) {
 				count = fmt.Sprintf("%d 个结果", len(a.searchHits))
 			}
 			ui.Text(c, count).FontSize(11).TextColor(t.TextMuted).Grow(1)
-			re := ui.Button(c, ".*").Label("正则搜索").Tooltip("正则搜索").FontSize(11).Width(24).Height(22).Padding(0, 0)
+			re := ui.Button(c, ".*").Label(i18n.T("app.searchRegex")).Tooltip(i18n.T("app.searchRegex")).FontSize(11).Width(24).Height(22).Padding(0, 0)
 			if a.searchRegex {
 				re.Background(rowSelected(t))
 			}
 			if re.Clicked() {
 				a.toggleSearchRegex()
 			}
-			py := ui.Button(c, "拼").Label("拼音搜索").Tooltip("拼音搜索").FontSize(11).Width(24).Height(22).Padding(0, 0)
+			py := ui.Button(c, "拼").Label(i18n.T("app.searchPinyin")).Tooltip(i18n.T("app.searchPinyin")).FontSize(11).Width(24).Height(22).Padding(0, 0)
 			if a.searchPinyin {
 				py.Background(rowSelected(t))
 			}
 			if py.Clicked() {
 				a.toggleSearchPinyin()
 			}
-			add := ui.Button(c, "＋").Label("新建").Tooltip("新建").FontSize(13).Width(24).Height(22).Padding(0, 0)
+			add := ui.Button(c, "＋").Label(i18n.T("app.newDoc")).Tooltip(i18n.T("app.newDoc")).FontSize(13).Width(24).Height(22).Padding(0, 0)
 			add.PopoverMenuButton(a.newMenu)
 		})
 		if a.searchErr != "" {
@@ -1740,8 +1746,8 @@ func (a *app) sidebarView(c *ui.Context) {
 			a.searchSidebar(c)
 		} else if len(a.rows) == 0 {
 			components.EmptyState(c, components.EmptyStateOptions{
-				Title:  "这个文件夹还没有文档",
-				Detail: "支持 .md、.markdown 和 .xml",
+				Title:  i18n.T("app.emptyFolderTitle"),
+				Detail: i18n.T("app.emptyFolderDetail"),
 			})
 		} else {
 			rows := a.rows
@@ -1781,7 +1787,7 @@ func (a *app) trashFooter(c *ui.Context) {
 		ui.Row(c).Width(20).Height(20).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, iconTrash).FontSize(14.5).TextColor(t.TextMuted)
 		})
-		ui.Text(c, "回收站").FontSize(12.5).Grow(1)
+		ui.Text(c, i18n.T("app.trashLabel")).FontSize(12.5).Grow(1)
 		if len(a.trashItems) > 0 {
 			ui.Text(c, fmt.Sprintf("%d", len(a.trashItems))).FontSize(10.5).TextColor(t.TextMuted)
 		}
@@ -1870,10 +1876,10 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		}
 		ui.Text(c, r.title()).FontSize(12.5).MaxLines(1).Grow(1)
 		if !r.node.dir && r.node.file.Kind == library.Unsupported {
-			ui.Text(c, "不支持").FontSize(9.5).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("app.docUnsupported")).FontSize(9.5).TextColor(t.TextMuted)
 		}
 		if i == a.selected || row.Hovered() {
-			more := ui.Button(c, "⋯").Label("更多").Tooltip("更多").FontSize(12).Width(22).Height(22).Padding(0, 0)
+			more := ui.Button(c, "⋯").Label(i18n.T("app.more")).Tooltip(i18n.T("app.more")).FontSize(12).Width(22).Height(22).Padding(0, 0)
 			more.PopoverMenuButton(func(m *ui.Menu) { a.fileMenu(m, r.node) })
 		}
 	})
@@ -1986,7 +1992,7 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 					ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
 						ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(900)).Padding(28, 42).Gap(14).Children(func() {
 							ui.Row(c).Padding(10, 12).Radius(6).Background(bannerColor(t)).Children(func() {
-								ui.Text(c, "DocxXML 源码视图 · 点“编辑”可修改；复杂块按原样保留").FontSize(12).TextColor(t.TextMuted)
+								ui.Text(c, i18n.T("app.xmlSourceHint")).FontSize(12).TextColor(t.TextMuted)
 							})
 							ui.Text(c, a.content).Font("monospace").FontSize(12).LineHeight(1.5).Selectable()
 						})
@@ -2056,7 +2062,7 @@ func (a *app) docxRichEditor(c *ui.Context) {
 		a.richBlockBar(c)
 		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
 			ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
-				ui.Text(c, "结构化编辑：标题、段落、列表、待办、引用、代码；表格、图片等复杂块请切回源码").FontSize(11.5).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("app.richStructuredHint")).FontSize(11.5).TextColor(t.TextMuted)
 			})
 		})
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
@@ -2064,7 +2070,7 @@ func (a *app) docxRichEditor(c *ui.Context) {
 				ed := richtext.EditorBase(c, a.xmlRich, richtext.EditorOptions{
 					Theme:        a.rtTheme,
 					Font:         a.editorFont(),
-					Placeholder:  "开始写作…",
+					Placeholder:  i18n.T("app.placeholderWrite"),
 					Label:        "DocxXML 正文",
 					Spans:        a.spanHook,
 					SpansVersion: a.focusPara + a.spellVersion,
@@ -2091,8 +2097,8 @@ func (a *app) docxEditorView(c *ui.Context) {
 	}
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).WidthPercent(100).Padding(10, 28, 0, 28).Gap(6).Children(func() {
-			ui.Text(c, "DocxXML 源码编辑 · 保存前校验 XML，无法解析时不会写入文件").FontSize(11.5).TextColor(c.Theme().TextMuted)
-			btn := ui.Button(c, "表格").Label("表格").Tooltip("合并 / 拆分单元格、列宽").FontSize(12)
+			ui.Text(c, i18n.T("app.xmlEditHint")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			btn := ui.Button(c, i18n.T("app.tableBtn")).Label(i18n.T("app.tableBtn")).Tooltip(i18n.T("app.tableTooltip")).FontSize(12)
 			btn.PopoverMenuButton(func(m *ui.Menu) {
 				if m.Item("合并单元格").Chosen() {
 					a.xmlTableMerge()
@@ -2391,23 +2397,23 @@ func (a *app) findBar(c *ui.Context) {
 			a.findRegex = !a.findRegex
 			a.findErr = ""
 		}
-		if ui.Button(c, "上一个").Clicked() {
+		if ui.Button(c, i18n.T("app.findPrevious")).Clicked() {
 			a.findNext(false)
 		}
-		if ui.Button(c, "下一个").Clicked() {
+		if ui.Button(c, i18n.T("app.findNext")).Clicked() {
 			a.findNext(true)
 		}
 		ui.SearchField(c, &a.findReplace).Placeholder("替换为").Width(160)
-		if ui.Button(c, "替换").Clicked() {
+		if ui.Button(c, i18n.T("app.findReplace")).Clicked() {
 			a.replaceFind()
 		}
-		if ui.Button(c, "关闭").Clicked() {
+		if ui.Button(c, i18n.T("ac.close")).Clicked() {
 			a.findOpen = false
 		}
 		if a.findErr != "" {
 			ui.Text(c, a.findErr).FontSize(10.5).TextColor(t.Danger)
 		} else if a.findQuery != "" {
-			ui.Text(c, "输入即查找").FontSize(10.5).TextColor(t.TextMuted)
+			ui.Text(c, i18n.T("app.findInputHint")).FontSize(10.5).TextColor(t.TextMuted)
 		}
 	})
 }
@@ -2474,13 +2480,13 @@ func (a *app) markdownEditor(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).WidthPercent(100).Padding(10, 52, 0, 52).Gap(6).Children(func() {
-			if ui.Button(c, "粘贴图片").Clicked() {
+			if ui.Button(c, i18n.T("app.pasteImage")).Clicked() {
 				a.pasteClipboardImage()
 			}
-			if ui.Button(c, "插入表格").Clicked() {
+			if ui.Button(c, i18n.T("app.insertTable")).Clicked() {
 				a.insertTable()
 			}
-			table := ui.Button(c, "表格…").Label("表格").Tooltip("表格行列").FontSize(12)
+			table := ui.Button(c, "表格…").Label(i18n.T("app.tableBtn")).Tooltip(i18n.T("app.tableMenuTooltip")).FontSize(12)
 			table.PopoverMenuButton(func(m *ui.Menu) {
 				if m.Item("下插一行").Chosen() {
 					a.applyTableOp(tableRowBelow)
@@ -2500,7 +2506,7 @@ func (a *app) markdownEditor(c *ui.Context) {
 		if a.frontmatter != "" {
 			ui.Row(c).WidthPercent(100).Padding(18, 52, 0, 52).Children(func() {
 				ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
-					ui.Text(c, "顶部 Front matter 会原样保留，编辑区只显示正文").FontSize(11.5).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("app.frontMatterHint")).FontSize(11.5).TextColor(t.TextMuted)
 				})
 			})
 		}
@@ -2512,7 +2518,7 @@ func (a *app) markdownEditor(c *ui.Context) {
 				ed := richtext.EditorBase(c, a.rt, richtext.EditorOptions{
 					Theme:        a.rtTheme,
 					Font:         a.editorFont(),
-					Placeholder:  "开始写作…",
+					Placeholder:  i18n.T("app.placeholderWrite"),
 					Label:        "Markdown 正文",
 					Spans:        a.spanHook,
 					SpansVersion: a.focusPara + a.spellVersion,
@@ -2646,7 +2652,7 @@ func (a *app) stateLabel() string {
 			return "保存失败"
 		}
 		if a.mdSource {
-			return "源码"
+			return i18n.T("dt.source")
 		}
 		return "可编辑"
 	case library.DocxXML:
@@ -2666,7 +2672,7 @@ func (a *app) stateLabel() string {
 			return "保存失败"
 		}
 		if a.xmlSource {
-			return "源码"
+			return i18n.T("dt.source")
 		}
 		if a.xmlStructured {
 			return "结构化阅读"
@@ -2680,11 +2686,11 @@ func (a *app) stateLabel() string {
 			return "未保存…"
 		}
 		if a.dtSource {
-			return "源码"
+			return i18n.T("dt.source")
 		}
 		return "数据表 · 已保存"
 	default:
-		return "只读"
+		return i18n.T("ap.badgeReadonly")
 	}
 }
 
@@ -2692,11 +2698,11 @@ func (a *app) documentHeader(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Height(58).Padding(0, 24).Children(func() {
 		if a.openPath != "" {
-			back := components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: "后退", Tooltip: "后退", Disabled: !a.hist.CanBack()})
+			back := components.IconButton(c, components.IconButtonOptions{Glyph: "←", Label: i18n.T("palette.cmd.back"), Tooltip: i18n.T("palette.cmd.back"), Disabled: !a.hist.CanBack()})
 			if back.Clicked() {
 				a.navigateBack()
 			}
-			fwd := components.IconButton(c, components.IconButtonOptions{Glyph: "→", Label: "前进", Tooltip: "前进", Disabled: !a.hist.CanForward()})
+			fwd := components.IconButton(c, components.IconButtonOptions{Glyph: "→", Label: i18n.T("palette.cmd.forward"), Tooltip: i18n.T("palette.cmd.forward"), Disabled: !a.hist.CanForward()})
 			if fwd.Clicked() {
 				a.navigateForward()
 			}
@@ -2713,12 +2719,12 @@ func (a *app) documentHeader(c *ui.Context) {
 			ui.Text(c, a.status).FontSize(10.5).TextColor(t.TextMuted)
 		}
 		if a.dirty {
-			if ui.Button(c, "保存").Clicked() {
+			if ui.Button(c, i18n.T("app.btnSave")).Clicked() {
 				a.saveNow()
 			}
 		}
 		if a.kind == library.Markdown || a.kind == library.DocxXML {
-			label := "大纲"
+			label := i18n.T("ext.outlineTitle")
 			if a.outlineOpen {
 				label = "收起大纲"
 			}
@@ -2734,7 +2740,7 @@ func (a *app) documentHeader(c *ui.Context) {
 			a.insertDocLinkMenu(c)
 		}
 		if a.openPath != "" && (a.kind == library.Markdown || a.kind == library.DocxXML) {
-			if ui.Button(c, "历史").Clicked() {
+			if ui.Button(c, i18n.T("ap.tabHistory")).Clicked() {
 				a.openVersions()
 			}
 			a.exportMenu(c)
@@ -2756,11 +2762,11 @@ func (a *app) documentHeader(c *ui.Context) {
 				a.toggleSplitOrientation()
 			}
 		}
-		if ui.Button(c, "专注").Clicked() {
+		if ui.Button(c, i18n.T("app.btnFocus")).Clicked() {
 			a.focus = true
 		}
 		if len(a.imagePaths()) > 0 {
-			if ui.Button(c, "图片").Clicked() {
+			if ui.Button(c, i18n.T("app.btnImage")).Clicked() {
 				a.openViewer()
 			}
 		}
@@ -2774,7 +2780,7 @@ func (a *app) documentHeader(c *ui.Context) {
 				a.toggleEdit()
 			}
 			if !a.editing && !a.mdCodeEditing {
-				sourceLabel := "源码"
+				sourceLabel := i18n.T("dt.source")
 				if a.mdSource {
 					sourceLabel = "阅读"
 				}
@@ -2791,7 +2797,7 @@ func (a *app) documentHeader(c *ui.Context) {
 				a.toggleEdit()
 			}
 			if !a.xmlEditing {
-				sourceLabel := "源码"
+				sourceLabel := i18n.T("dt.source")
 				if a.xmlSource {
 					sourceLabel = "阅读"
 				}
@@ -2815,8 +2821,8 @@ func (a *app) emptyPane(c *ui.Context) {
 	t := c.Theme()
 	ui.Column(c).Grow(1).Justify(ui.Center).AlignItems(ui.Center).Gap(10).Children(func() {
 		ui.Text(c, "Gedit").FontSize(28).Bold()
-		ui.Text(c, "Gedit · 本地 Markdown 与 DocxXML 编辑器").FontSize(13).TextColor(t.TextMuted)
-		ui.Text(c, "打开左侧文档，或选择一个文件夹").FontSize(12).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("app.subtitle")).FontSize(13).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("app.welcomeHint")).FontSize(12).TextColor(t.TextMuted)
 	})
 }
 
@@ -2829,7 +2835,7 @@ func kindShort(k library.Kind) string {
 	case library.DataTable:
 		return "CSV"
 	default:
-		return "不支持"
+		return i18n.T("app.docUnsupported")
 	}
 }
 

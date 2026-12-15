@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 )
 
 // This file holds the DocxXML rich-block toolbar: Callout insertion, image
@@ -30,7 +31,7 @@ var calloutPresets = []calloutPreset{
 	{"提示", "💡", "light-orange", "orange", "orange"},
 	{"注意", "⚠️", "light-yellow", "yellow", "yellow"},
 	{"警告", "❗", "light-red", "red", "red"},
-	{"信息", "ℹ️", "light-blue", "blue", "blue"},
+	{i18n.T("dp.infoButton"), "ℹ️", "light-blue", "blue", "blue"},
 }
 
 // imgProps keeps the image-property popover's draft until it closes; only one
@@ -76,7 +77,7 @@ func (a *app) richBlockBar(c *ui.Context) {
 // --- Callout ---------------------------------------------------------------
 
 func (a *app) calloutButton(c *ui.Context) {
-	b := ui.Button(c, "Callout").Label("Callout").Tooltip("插入 Callout").FontSize(12)
+	b := ui.Button(c, i18n.T("rb.calloutButton")).Label(i18n.T("rb.calloutButton")).Tooltip("插入 Callout").FontSize(12)
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		for _, p := range calloutPresets {
 			if m.Item(p.label).Chosen() {
@@ -109,7 +110,7 @@ func (a *app) insertCallout(p calloutPreset) {
 		Order: []string{"emoji", "background-color", "border-color", "text-color"},
 	})
 	a.markXMLDirty()
-	a.status = "已插入 Callout"
+	a.status = i18n.T("rb.calloutInserted")
 }
 
 // --- image properties ------------------------------------------------------
@@ -118,7 +119,7 @@ func (a *app) imagePropsButton(c *ui.Context) {
 	at := a.caretAttachment()
 	meta := docxml.AttachmentMeta(at)
 	disabled := meta == nil || meta.Kind != "img"
-	btn := ui.Button(c, "图片属性").Label("图片属性").Tooltip("宽度、对齐、图注").FontSize(12).Disabled(disabled)
+	btn := ui.Button(c, i18n.T("rb.imageProps")).Label(i18n.T("rb.imageProps")).Tooltip(i18n.T("rb.imagePropsTooltip")).FontSize(12).Disabled(disabled)
 	if btn.Clicked() {
 		if !disabled {
 			imgProps.meta = meta
@@ -128,7 +129,7 @@ func (a *app) imagePropsButton(c *ui.Context) {
 	}
 	ui.Popover(c, btn, &imgProps.open, func() {
 		ui.Column(c).Padding(12).Gap(8).Children(func() {
-			ui.Text(c, "图注").FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.Text(c, i18n.T("rb.caption")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 			ui.TextInput(c, &imgProps.caption)
 			ui.Row(c).Gap(6).Children(func() {
 				for _, w := range []struct{ label, value string }{
@@ -165,7 +166,7 @@ func (a *app) specialPropsButton(c *ui.Context) {
 	at := a.caretAttachment()
 	meta := docxml.AttachmentMeta(at)
 	disabled := meta == nil || (meta.Kind != "countdown" && meta.Kind != "button" && meta.Kind != "time")
-	btn := ui.Button(c, "块属性").Label("块属性").Tooltip("倒计时 / 按钮 / 提醒的文字与属性").FontSize(12).Disabled(disabled)
+	btn := ui.Button(c, i18n.T("rb.blockProps")).Label(i18n.T("rb.blockProps")).Tooltip(i18n.T("rb.blockPropsTooltip")).FontSize(12).Disabled(disabled)
 	if btn.Clicked() && !disabled {
 		specialProps.meta = meta
 		specialProps.at = at
@@ -178,22 +179,22 @@ func (a *app) specialPropsButton(c *ui.Context) {
 	}
 	ui.Popover(c, btn, &specialProps.open, func() {
 		ui.Column(c).Padding(12).Gap(8).Children(func() {
-			ui.Text(c, "文字").FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.Text(c, i18n.T("rb.textLabel")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 			ui.TextInput(c, &specialProps.label)
 			if specialProps.meta == nil {
 				return
 			}
 			switch specialProps.meta.Kind {
 			case "button":
-				ui.Text(c, "链接 / 命令地址").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("rb.linkAddress")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.src)
 			case "countdown":
-				ui.Text(c, "目标日期 YYYY-MM-DD").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("rb.targetDate")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.date)
-				ui.Text(c, "目标时间 HH:mm").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("rb.targetTime")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.clock)
 			case "time":
-				ui.Text(c, "截止时间戳（毫秒）").FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("rb.deadlineStamp")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.expire)
 			}
 		})
@@ -245,7 +246,7 @@ func (a *app) applyAttachmentLayouts() {
 // --- attachments -----------------------------------------------------------
 
 func (a *app) attachButton(c *ui.Context) {
-	if ui.Button(c, "插入附件").Label("插入附件").Tooltip("选择文件复制到 .assets").FontSize(12).Clicked() {
+	if ui.Button(c, i18n.T("rb.insertAttachment")).Label(i18n.T("rb.insertAttachment")).Tooltip(i18n.T("rb.attachmentTooltip")).FontSize(12).Clicked() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Parent: a.win, Title: "选择附件", Multiple: true})
 		if err != nil {
 			a.status = "选择附件失败：" + err.Error()
@@ -263,7 +264,7 @@ func (a *app) openAttachmentButton(c *ui.Context) {
 	if meta == nil || meta.Kind != "source" {
 		return
 	}
-	if !ui.Button(c, "打开附件").Label("打开附件").Tooltip("用系统默认程序打开").FontSize(12).Clicked() {
+	if !ui.Button(c, i18n.T("rb.openAttachment")).Label(i18n.T("rb.openAttachment")).Tooltip(i18n.T("rb.openAttachmentTooltip")).FontSize(12).Clicked() {
 		return
 	}
 	abs, ok := a.localImagePath(a.openPath, at.URL)
@@ -384,7 +385,7 @@ func isImageName(name string) bool {
 // --- text color ------------------------------------------------------------
 
 func (a *app) colorButton(c *ui.Context) {
-	b := ui.Button(c, "文字颜色").Label("文字颜色").Tooltip("文字与背景颜色").FontSize(12)
+	b := ui.Button(c, i18n.T("rb.textColor")).Label(i18n.T("rb.textColor")).Tooltip("文字与背景颜色").FontSize(12)
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		for _, n := range docxml.ColorNames() {
 			if m.Item("文字 · " + n).Chosen() {
@@ -398,7 +399,7 @@ func (a *app) colorButton(c *ui.Context) {
 			}
 		}
 		m.Separator()
-		if m.Item("清除颜色").Chosen() {
+		if m.Item(i18n.T("rb.clearColor")).Chosen() {
 			a.applyRichColor("", false, true)
 		}
 	})

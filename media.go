@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -84,7 +85,7 @@ func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
 		at.Image = img
 		at.Width, at.Height = fitImage(img)
 		if at.Name == "" {
-			at.Name = "图片"
+			at.Name = i18n.T("app.btnImage")
 		}
 		changed = true
 	}
@@ -140,7 +141,7 @@ func (a *app) pasteClipboardImage() bool {
 	if len(data) == 0 {
 		return false
 	}
-	if err := a.insertImageData(data, "粘贴的图片"); err != nil {
+	if err := a.insertImageData(data, i18n.T("media.pastedImage")); err != nil {
 		a.status = "插入图片失败：" + err.Error()
 		return false
 	}
@@ -178,7 +179,7 @@ func (a *app) insertImageData(data []byte, name string) error {
 	at := &richtext.Attachment{Image: img, Width: w, Height: h, Name: name, URL: rel}
 	a.appendBlock(func() { a.rt.InsertAttachment(at) })
 	a.markDirty()
-	a.status = "已插入图片"
+	a.status = i18n.T("media.imageInserted")
 	return nil
 }
 
@@ -246,7 +247,7 @@ func (a *app) insertTable() {
 	const table = "| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n"
 	a.appendBlock(func() { a.rt.Insert(richtext.ParseMarkdown(table)) })
 	a.markDirty()
-	a.status = "已插入 3 列表格"
+	a.status = i18n.T("media.tableInserted")
 }
 
 // appendBlock puts a pasted image or a new table on a paragraph of its

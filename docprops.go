@@ -13,6 +13,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/docinfo"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/importer"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/props"
@@ -78,19 +79,19 @@ func (a *app) propsModal(c *ui.Context) {
 	}
 	ui.Modal(c, &a.propsOpen, func() {
 		ui.Column(c).Width(380).Gap(10).Children(func() {
-			ui.Text(c, "文档属性").FontSize(15).Bold()
-			propsField(c, "标签（逗号分隔）", &a.propsTags)
-			propsField(c, "别名（逗号分隔）", &a.propsAliases)
-			propsField(c, "图标（emoji）", &a.propsIcon)
-			propsField(c, "封面图路径（相对路径）", &a.propsCover)
+			ui.Text(c, i18n.T("dp.title")).FontSize(15).Bold()
+			propsField(c, i18n.T("dp.fieldTags"), &a.propsTags)
+			propsField(c, i18n.T("dp.fieldAliases"), &a.propsAliases)
+			propsField(c, i18n.T("dp.fieldIcon"), &a.propsIcon)
+			propsField(c, i18n.T("dp.fieldCover"), &a.propsCover)
 			if a.propsErr != "" {
 				ui.Text(c, a.propsErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
 			}
 			ui.Row(c).Justify(ui.End).Gap(8).Children(func() {
-				if ui.Button(c, "取消").Clicked() {
+				if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 					a.propsOpen = false
 				}
-				if ui.PrimaryButton(c, "保存").Clicked() {
+				if ui.PrimaryButton(c, i18n.T("app.btnSave")).Clicked() {
 					a.applyProps()
 				}
 			})
@@ -141,7 +142,7 @@ func (a *app) headerTitleAndTags(c *ui.Context) {
 		p := props.Parse(a.content)
 		label := strings.Join(p.Tags, " · ")
 		if label == "" {
-			label = "属性"
+			label = i18n.T("dp.propButton")
 		}
 		row := ui.Row(c).Padding(2, 4).Radius(5).Gap(4)
 		if row.Hovered() {
@@ -193,22 +194,22 @@ func (a *app) exportMenu(c *ui.Context) {
 	if a.openPath == "" || (a.kind != library.Markdown && a.kind != library.DocxXML) {
 		return
 	}
-	ui.PopoverMenuButton(c, "导出", func(m *ui.Menu) {
-		if m.Item("导出 HTML").Chosen() {
+	ui.PopoverMenuButton(c, i18n.T("dp.menuExport"), func(m *ui.Menu) {
+		if m.Item(i18n.T("dp.exportHTML")).Chosen() {
 			a.exportHTML()
 		}
-		if m.Item("导出 Markdown").Chosen() {
+		if m.Item(i18n.T("dp.exportMD")).Chosen() {
 			a.exportMarkdown()
 		}
-		if m.Item("导出 PDF…").Chosen() {
+		if m.Item(i18n.T("dp.exportPDF")).Chosen() {
 			a.exportPDF()
 		}
 		m.Separator()
-		if m.Item("打印…").Chosen() {
+		if m.Item(i18n.T("dp.print")).Chosen() {
 			a.printDocument()
 		}
 		m.Separator()
-		if m.Item("保存为模板").Chosen() {
+		if m.Item(i18n.T("dp.saveTemplate")).Chosen() {
 			a.saveAsTemplate()
 		}
 	}, ui.PopoverMenuButtonOptions{Open: &a.exportMenuOpen})
@@ -217,14 +218,14 @@ func (a *app) exportMenu(c *ui.Context) {
 // importMenu offers the source format the folder came from; the importer
 // detects the same markers when the user leaves it on the generic entry.
 func (a *app) importMenu(c *ui.Context) {
-	ui.PopoverMenuButton(c, "导入", func(m *ui.Menu) {
-		if m.Item("Markdown 文件夹").Chosen() {
+	ui.PopoverMenuButton(c, i18n.T("dp.menuImport"), func(m *ui.Menu) {
+		if m.Item(i18n.T("dp.importMD")).Chosen() {
 			a.importSource(importer.SourceGeneric)
 		}
-		if m.Item("Obsidian 库").Chosen() {
+		if m.Item(i18n.T("dp.importObsidian")).Chosen() {
 			a.importSource(importer.SourceObsidian)
 		}
-		if m.Item("Typora 目录").Chosen() {
+		if m.Item(i18n.T("dp.importTypora")).Chosen() {
 			a.importSource(importer.SourceTypora)
 		}
 		if m.Item("Logseq").Chosen() {
@@ -235,7 +236,7 @@ func (a *app) importMenu(c *ui.Context) {
 
 func (a *app) importSource(kind importer.Source) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Title:       "导入目录",
+		Title:       i18n.T("dp.importTitle"),
 		Directory:   true,
 		DefaultPath: a.root,
 	})
@@ -254,8 +255,9 @@ func (a *app) importSource(kind importer.Source) {
 	if !a.rescan() {
 		return
 	}
-	a.status = fmt.Sprintf("导入 %d 篇，跳过 %d 项，附件 %d 个",
-		len(rep.Imported), len(rep.Skipped), len(rep.Attachments))
+	a.status = i18n.T("dp.importResult", map[string]any{
+		"Docs": len(rep.Imported), "Skipped": len(rep.Skipped), "Assets": len(rep.Attachments),
+	})
 }
 
 // exportMarkdown writes the current document to a Markdown file chosen in the
@@ -277,7 +279,7 @@ func (a *app) exportMarkdown() {
 		a.opErr = "导出失败：" + err.Error()
 		return
 	}
-	a.status = "已导出 Markdown"
+	a.status = i18n.T("dp.exportedMD")
 }
 
 // saveAsTemplate writes the current document's body to
@@ -354,7 +356,7 @@ func (a *app) infoButton(c *ui.Context) {
 	if a.openPath == "" {
 		return
 	}
-	anchor := ui.Button(c, "信息")
+	anchor := ui.Button(c, i18n.T("dp.infoButton"))
 	if anchor.Clicked() {
 		a.infoOpen = !a.infoOpen
 	}
@@ -363,14 +365,14 @@ func (a *app) infoButton(c *ui.Context) {
 		f := a.currentFile()
 		modified := "—"
 		if !f.ModTime.IsZero() {
-			modified = f.ModTime.Format("2006-01-02 15:04")
+			modified = i18n.FormatDateTime(f.ModTime, i18n.Active())
 		}
 		ui.Column(c).Width(240).Gap(6).Padding(12).Children(func() {
-			ui.Text(c, "文档信息").FontSize(13).Bold()
-			infoRow(c, "字数", fmt.Sprintf("%d（中文 %d · 英文 %d）", stats.Words, stats.CJK, stats.Latin))
-			infoRow(c, "段落", fmt.Sprintf("%d", stats.Paragraphs))
-			infoRow(c, "阅读时长", readingLabel(stats.Minutes))
-			infoRow(c, "修改时间", modified)
+			ui.Text(c, i18n.T("dp.infoTitle")).FontSize(13).Bold()
+			infoRow(c, i18n.T("dp.infoWords"), i18n.T("dp.infoWordsDetail", map[string]any{"Words": stats.Words, "CJK": stats.CJK, "Latin": stats.Latin}))
+			infoRow(c, i18n.T("dp.infoParagraphs"), i18n.FormatNumber(int64(stats.Paragraphs), i18n.Active()))
+			infoRow(c, i18n.T("dp.infoReading"), readingLabel(stats.Minutes))
+			infoRow(c, i18n.T("dp.infoModified"), modified)
 		})
 	})
 }
@@ -387,9 +389,9 @@ func readingLabel(minutes int) string {
 		return "—"
 	}
 	if minutes < 1 {
-		return "不足 1 分钟"
+		return i18n.T("dp.readingShort")
 	}
-	return fmt.Sprintf("%d 分钟", minutes)
+	return i18n.T("dp.readingMinutes", map[string]any{"Minutes": minutes})
 }
 
 // infoText returns the text the statistics are counted over: the Markdown

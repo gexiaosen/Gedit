@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/spell"
 	"github.com/gexiaosen/gedit/internal/vim"
@@ -260,17 +261,17 @@ func (a *app) spellBar(c *ui.Context) {
 		return
 	}
 	ui.Row(c).WidthPercent(100).Padding(10, 52, 0, 52).Gap(8).Children(func() {
-		ui.Text(c, fmt.Sprintf("%d 处疑似拼写错误", len(issues))).FontSize(11.5).TextColor(c.Theme().TextMuted)
+		ui.Text(c, i18n.T("sp.issueCount", map[string]any{"Count": len(issues)})).FontSize(11.5).TextColor(c.Theme().TextMuted)
 		ui.Row(c).Grow(1)
-		if ui.Button(c, "上一处").Clicked() {
+		if ui.Button(c, i18n.T("sp.prev")).Clicked() {
 			a.moveSpellSelection(-1)
 			a.jumpSpellIssue()
 		}
-		if ui.Button(c, "下一处").Clicked() {
+		if ui.Button(c, i18n.T("sp.next")).Clicked() {
 			a.moveSpellSelection(1)
 			a.jumpSpellIssue()
 		}
-		if ui.Button(c, "拼写建议").Clicked() {
+		if ui.Button(c, i18n.T("palette.cmd.spell")).Clicked() {
 			a.openSpellMenu()
 		}
 	})
@@ -364,9 +365,9 @@ func (a *app) spellOverlay(c *ui.Context) {
 	issues := a.spellIssues()
 	ui.Modal(c, &a.spellMenuOpen, func() {
 		ui.Column(c).Width(480).Gap(10).Children(func() {
-			ui.Text(c, "拼写建议").FontSize(15).Bold()
+			ui.Text(c, i18n.T("palette.cmd.spell")).FontSize(15).Bold()
 			if len(issues) == 0 {
-				ui.Text(c, "没有发现疑似拼写错误").FontSize(12).TextColor(c.Theme().TextMuted)
+				ui.Text(c, i18n.T("sp.noIssues")).FontSize(12).TextColor(c.Theme().TextMuted)
 				return
 			}
 			plain := a.content
@@ -380,7 +381,7 @@ func (a *app) spellOverlay(c *ui.Context) {
 						ui.Row(c).WidthPercent(100).Gap(8).Children(func() {
 							ui.Text(c, fmt.Sprintf("行 %d", spellLine(plain, is.Start))).Font("monospace").FontSize(11).Width(48)
 							ui.Text(c, is.Word).FontSize(12).Grow(1)
-							if ui.Button(c, "定位").Clicked() {
+							if ui.Button(c, i18n.T("sp.locate")).Clicked() {
 								a.spellSel = row
 								a.jumpSpellIssue()
 								a.refreshSpellSuggestions()
@@ -389,7 +390,7 @@ func (a *app) spellOverlay(c *ui.Context) {
 						if row == a.spellSel {
 							ui.Column(c).Padding(8).Gap(6).Children(func() {
 								if len(a.spellSuggest) == 0 {
-									ui.Text(c, "没有可用建议").FontSize(11).TextColor(c.Theme().TextMuted)
+									ui.Text(c, i18n.T("sp.noSuggestions")).FontSize(11).TextColor(c.Theme().TextMuted)
 								}
 								for j, sug := range a.spellSuggest {
 									if ui.Button(c, sug).Clicked() {
@@ -397,10 +398,10 @@ func (a *app) spellOverlay(c *ui.Context) {
 									}
 								}
 								ui.Row(c).Gap(8).Children(func() {
-									if ui.Button(c, "加入词典").Clicked() {
+									if ui.Button(c, i18n.T("sp.addDict")).Clicked() {
 										a.addSelectedToDictionary()
 									}
-									if ui.Button(c, "忽略本次").Clicked() {
+									if ui.Button(c, i18n.T("sp.ignoreOnce")).Clicked() {
 										a.ignoreSelectedWord()
 									}
 								})
@@ -559,7 +560,7 @@ func (a *app) vimCmdRow(c *ui.Context) {
 	}
 	m := &a.vimMachine
 	ui.Row(c).WidthPercent(100).Padding(10, 52, 0, 52).Children(func() {
-		field := ui.SearchField(c, &a.vimCmd).Placeholder("命令 (:w :q :noh) 或搜索 (/ 关键词)")
+		field := ui.SearchField(c, &a.vimCmd).Placeholder(i18n.T("vim.cmdPlaceholder"))
 		if field.Changed() {
 			m.SetCmd(a.vimCmd)
 		}
@@ -571,7 +572,7 @@ func (a *app) vimCmdRow(c *ui.Context) {
 			a.vimCmd = ""
 			a.vimCmdOpen = false
 		}
-		if ui.Button(c, "取消").Clicked() {
+		if ui.Button(c, i18n.T("ext.cancel")).Clicked() {
 			m.Cancel()
 			a.vimCmd = ""
 			a.vimCmdOpen = false
