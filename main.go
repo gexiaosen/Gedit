@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/gexiaosen/gedit/internal/appurl"
+	"github.com/gexiaosen/gedit/internal/crash"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/prefs"
@@ -48,6 +49,9 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// Global panic recovery (Z02): record the crash locally (upload only if
+	// enabled + endpoint configured), show a one-shot notice, then exit 1.
+	defer crash.RecoverGUI(root, nil)
 	safety.MigrateMetaDir(root)
 	// One window per library: a second instance would fight the first
 	// over the same pages and their saves.

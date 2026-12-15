@@ -406,10 +406,7 @@ func gitStatus(rep GitReport) (GitReport, error) {
 }
 
 func runGit(dir string, args ...string) (string, error) {
-	cmd := execCommand("git", args...)
-	cmd.Dir = dir
-	out, err := cmd.CombinedOutput()
-	return strings.TrimSpace(string(out)), err
+	return gitRunner.Run(dir, args...)
 }
 
 const gitignoreBody = `# Gedit metadata excluded from snapshot commits

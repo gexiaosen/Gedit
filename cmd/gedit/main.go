@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/gexiaosen/gedit/internal/crash"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/prefs"
 )
@@ -31,6 +32,10 @@ func run(argv []string, stdout, stderr io.Writer) int {
 	if lib == "" {
 		lib = defaultLibrary()
 	}
+	// Global panic recovery (Z02): a panic writes a local crash report (and
+	// uploads only if enabled + endpoint configured), then exits with status
+	// 1, matching the pre-recover failure semantics.
+	defer crash.RecoverCLI(lib, nil)
 	// The CLI mirrors the GUI resolution: --lang flag, the persisted
 	// preference, the LANG / LC_ALL environment, then the default locale.
 	locale := i18n.ResolveEnv(langFlag, prefs.Load(lib).Language)
@@ -114,6 +119,12 @@ func (c *cli) dispatch(cmd string, args []string) int {
 		return c.cmdAutostart(args)
 	case "datatable":
 		return c.cmdDatatable(args)
+	case "privacy":
+		return c.cmdPrivacy(args)
+	case "update":
+		return c.cmdUpdate(args)
+	case "crash":
+		return c.cmdCrash(args)
 
 	// 0.3.0 read-only commands
 	case "blocks":

@@ -155,6 +155,18 @@ gedit backup git --init | --commit | --status
 - `--status`：`git status --porcelain` 汇报未提交变更。
 - 系统没有 `git` 时明确报错，并建议改用 `gedit backup mirror` 纯复制镜像。
 
+### 远程推送（Z04）
+
+- `gedit backup git remote add <名称> <URL>`：记录远程（`<库>/.gedit/git-backup.json`），
+  并在 git 可用时同步 `git remote add` / `set-url`。
+- `gedit backup git push [--remote origin] [--branch main] [--dry-run]`：显式推送
+  本地快照分支。**推送不会自动发生**，快照提交与推送是两件事；只有显式
+  `push`（或 GUI 备份按钮）才会执行 `git push -u <remote> <branch>`。
+- `gedit backup git status`：在未提交变更之外，汇报已配置远程与领先/落后
+  （`git rev-list --left-right --count`）。
+- 推送失败时 CLI 保留并打印 git 原始错误尾部（最后 10 行），不吞错；没有
+  git 二进制时仍报错并建议改用 `backup mirror`。
+
 ## 4. CJK 字体（A04）
 
 - `fontstore.IsCJK` 按名字白名单标注中日韩字形覆盖：Noto Sans/Serif SC/CJK、

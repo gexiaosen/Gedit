@@ -2078,6 +2078,7 @@ func (a *app) topbar(c *ui.Context) {
 		ui.Popover(c, appearance, &a.appearanceOpen, func() {
 			a.appearancePanel(c)
 		})
+		a.featuresMenu(c)
 	})
 }
 
