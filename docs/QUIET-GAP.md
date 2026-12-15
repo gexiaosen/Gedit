@@ -3,9 +3,10 @@
 - 基线：Quiet 仓库 `67c844c`，`quiet_md` v0.2.12（`Cargo.toml:5`）；Gedit 仓库 `module github.com/gexiaosen/gedit`（0.1.0, a14）。
 - 口径：只读分析，未修改两个仓库任何文件。证据均为真实存在的 `文件:行`；无法在源码中确认的标「未确认」并在备注说明。
 - 路径约定：Quiet 证据相对 `quiet-src-67c844c1/`；Gedit 证据相对 `gedit-eason/`。
-- 现状：**已有** = 两侧功能对齐；**部分** = 有骨架但缺明确子项（表内写清缺什么）；**缺失** = Gedit 无对应实现；**未确认** = Quiet 侧行为或 Gedit 侧实现未在源码中找到证据；**不做 / 暂缓** = 路线图已决定，不计入缺口。
+- 现状：**已有** = 两侧功能对齐；**部分** = 有骨架但缺明确子项（表内写清缺什么）；**进行中** = 代码正在做、尚未完成，不计入已有；**缺失** = Gedit 无对应实现；**未确认** = Quiet 侧行为或 Gedit 侧实现未在源码中找到证据；**不做 / 暂缓** = 路线图已决定，不计入缺口。
 - 优先级：P0 日常使用主路径；P1 近期闭环；P2 中下一批；P3 后置/外观/工程。工作量：S ≤ 0.5 人日，M 1–2 人日，L 3+ 人日，XL 独立批次。
-- 统计（不含不做/暂缓 16 项）：已有 22、部分 18、缺失 68、未确认 6；P0 8、P1 19、P2 46、P3 41。机器可读版本见 `gaps.tsv`。
+- 统计（a14 时点，不含不做/暂缓 16 项）：已有 22、部分 18、缺失 68、未确认 6；P0 8、P1 19、P2 46、P3 41。
+- 统计（a17，master `32545a6`；不含不做/暂缓 16 项）：已有 49（含 Gedit 反向额外 2）、部分 44、进行中 2、缺失 16、未确认 3；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。机器可读版本见 `quiet-gap.tsv`。
 
 ## 0. 明确不做 / 暂缓（只标注，不计缺口）
 
@@ -301,3 +302,78 @@
 | 画板、LaTeX/Mermaid、分栏、无障碍专项 | 不做 | 不做（LaTeX 源码保留不渲染） | — |
 
 量化：130 项中本轮把约 24 项从"缺失/部分"推到"已完成/部分完成"；按 a14 的 22/18/68/6 口径，现在大致是"已完成约 44、部分约 16、缺失约 42、未确认 6"，剩余缺失集中在数据表 v2/v3、窗口形态、外观与多语言、同步与移动端。
+
+## a17 更新表（master `32545a6`）
+
+本轮对照 master `32545a6` 逐项复核代码证据。下表「更新前」为 tsv 上一快照（a14 时点）状态；a16 更新表中 0.2.0 的叙事结论已并入本轮逐项证据。未列出的行状态维持上一快照结论，但 `quiet-gap.tsv` 的 evidence 列已按 master 复核。
+
+**a17 统计**：已有 49（含 Gedit 反向额外 2）、部分 44、进行中 2、缺失 16、未确认 3；不做 10、暂缓 6；合计 130（与 tsv 行数一致）。
+
+| 编号 | 名称 | 更新前 | a17 状态 | 证据 | 备注 |
+|---|---|---|---|---|---|
+| A01 | 多主题（Craft/飞书/Notion/Obsidian）+ 浅色推算深色 | 缺失 | 已有 | `theme_extra.go:themeLight;theme_extra.go:themeDark;theme_extra.go:themePaper;theme_extra.go:themeMidnight;theme_tokens.go;internal/prefs/prefs.go:329` | 主题包 + 设置；M；浅/深/纸张/午夜四套主题+跟随系统+代码高亮 token 随主题 |
+| A03 | 界面/文档/代码字体选择、收藏与近期字体 | 缺失 | 部分 | `internal/prefs/prefs.go:UIFont;internal/prefs/prefs.go:BodyFont;internal/prefs/prefs.go:MonoFont;fonts.go` | 字体菜单；M；界面/正文/代码三类字体选择已有；字体收藏与近期字体未做 |
+| A05 | Emoji 风格/Emoji 选择器 | 缺失 | 部分 | `internal/comment/comment.go:ToggleReaction;docprops.go:84` | 后置；M；评论表情回应与属性 emoji 已有；文档 Emoji 选择器与 Emoji 风格切换未做 |
+| A06 | 界面多语言（9 语言） | 缺失 | 进行中 | `—` | 词条抽取 + 切换；L；无 l10n 包；i18n 代理正在进行中，未完成，不计入已有 |
+| A07 | 阿拉伯语 RTL/Bidi 排版 | 缺失 | 进行中 | `—` | 随 i18n；M；无 bidi/RTL 排版代码；随 i18n 进行中 |
+| A08 | 基础组件库/画廊 | 缺失 | 已有 | `internal/ui/components;gallery.go` | 后置；L；基础组件库+应用内画廊 |
+| B06 | 附件/文件块（非图片文件嵌入） | 缺失 | 已有 | `internal/docxml/blocks.go:blockAttachmentParagraph;internal/docxml/blocks.go:supportedSource;media.go` | 附件块模型 + 插入/拖拽/列表；M；非图片 source/figure 附件块嵌入与 chip；视频预览未见 |
+| B07 | 文档封面 cover（属性与封面块渲染） | 部分 | 已有 | `docprops.go:renderCover;internal/props/props.go:Cover` | 封面渲染 + 选择入口；S/M；封面解析+头部渲染+属性入口 |
+| B08 | 子页面列表块 sub-page-list | 缺失 | 部分 | `nav.go:childFiles;nav.go:childPages;internal/docxml/docxml.go:writeSubPageList` | 块渲染 + 子文档数据源；M；文末子页面列表+侧栏懒展开已有；结构化 sub-page-list 块导出降级为注释，未作为可编辑块 |
+| B09 | 倒计时块 Countdown | 缺失 | 部分 | `internal/docxml/special.go:20;internal/docxml/special.go:53;richblocks.go:specialProps` | 后置；M；块模型/属性往返/编辑弹层已有；面板内实时倒计时渲染与到期通知未确认 |
+| B10 | 提醒 Reminder（行内日期/全天/通知） | 缺失 | 部分 | `internal/docxml/special.go:22;internal/docxml/special.go:57;richblocks.go` | 后置；M；<time> 提醒属性（到期/全天/通知标记）往返已有；系统通知触发未确认 |
+| B11 | 按钮 Button（行内动作/颜色/链接） | 缺失 | 部分 | `internal/docxml/special.go:21;internal/docxml/special.go:55;richblocks.go:187` | 后置；S/M；按钮块与 src/颜色属性已有；action 动作执行未确认 |
+| B12 | 内嵌数据表块 DataTable | 缺失 | 部分 | `queryblock.go:queryCodeHook;internal/datatable/RunQuery;internal/docxml/docxml.go:319` | 随数据表 I5 批次；XL；文档内 ```query 只读查询块已有；<datatable src> 内嵌活视图块未做（源码占位） |
+| B15 | 文档提及链接 DocLink/@ 引用与别名解析 | 部分 | 已有 | `internal/links/links.go:Match;doclinks.go:insertDocLink` | 别名匹配 + 提及选择器；S；别名参与链接匹配，提及选择菜单已有 |
+| E05 | 搜索结果标签/所属文件夹/改动时间展示与标签筛选 | 缺失 | 部分 | `internal/search/linematch.go:LineHit;search.go:Lines;search.go:Total;search.go:More` | 结果元信息展示；S/M；逐行命中行号/偏移/摘要与命中计数已有；结果标签、所属文件夹、改动时间展示与标签筛选未做 |
+| E07 | 反向链接列表 | 部分 | 已有 | `internal/links/links.go:Incoming;outline.go:259` | 配合 E08/E09 补齐三页签；反向链接含标题/相对路径/别名命中 |
+| E08 | 子文档（children）面板与“新建子文档” | 缺失 | 部分 | `nav.go:childFiles;nav.go:childPages;internal/prefs/prefs.go:ChildPages` | 子文档模型 + 面板 + 新建入口；L；入链推导子页面+文末列表+侧栏懒展开已有；显式子文档模型与「新建子文档」入口未做 |
+| E09 | 本文引用（outgoing refs）列表 | 缺失 | 已有 | `outline.go:outgoingLinks;outline.go:outgoingList` | 面板第三页签；S；本文引用第三页签已有 |
+| F02 | 多顶层文件夹并排（原地添加外部文件夹） | 缺失 | 部分 | `internal/libraryroots/libraryroots.go:Root;roots.go` | internal/library 支持多根登记与侧栏分组；M；库切换器+最近库/置顶库列表已有；单库内多顶层文件夹并排、外部文件夹原地挂载未做 |
+| F04 | 文档置顶（侧栏顶部、跨顶层文件夹保持顺序） | 缺失 | 已有 | `internal/pins/pins.go;pins.go` | 元数据 pins + 侧栏置顶分组；M |
+| F06 | 最近浏览文档（最近 20 条） | 缺失 | 已有 | `internal/recent/recent.go:Cap(20)` | 最近记录持久化 + 侧栏/搜索行；M；跨库最近浏览 20 条持久化 |
+| F07 | 未使用图片/附件扫描与确认清理 | 缺失 | 已有 | `internal/attachclean/attachclean.go;internal/attachclean/refs.go;cmd/gedit/attachments.go` | 引用计数 + 清理确认 UI；M；回收站+manifest+撤销 |
+| F08 | 库外本地 Markdown 文件原地打开编辑 | 未确认 | 已有 | `external.go:newExtDoc;external.go:saveToLibrary;external_app.go:openExternalWindow` | Quiet 窗口行为未确认；Gedit 库外打开后置；S；库外 md/markdown/xml 单文件窗口原地编辑，可另存到库内 |
+| H03 | 版本命名标签/单版本删除/从版本另存副本 | 缺失 | 部分 | `internal/safety/versions.go:SetName;app.go:1409;app.go:1414` | 版本元数据 + UI；M；快照命名+从版本另存已有；单版本删除未做 |
+| H04 | 回收站保留天数（1-30 可配，自动彻底删除） | 缺失 | 部分 | `internal/prefs/prefs.go:TrashRetentionDays;internal/trash/trash.go:PurgeExpired;housekeeping.go:30` | 保留天数 + 定时清理；M；保留天数(0/7/30)+到期自动清理已有；1–30 任意天数配置未做 |
+| I02 | 导入 Obsidian 库（[[双链]]保留） | 缺失 | 已有 | `internal/importer/importer.go:Detect;internal/importer/importer.go:SourceObsidian` | Obsidian 元数据/链接迁移；M；Obsidian 库识别与双链/元数据迁移 |
+| I04 | 导入 Typora 目录 | 缺失 | 已有 | `internal/importer/importer.go:SourceTypora` | 后置；S |
+| I05 | 导入 Logseq/iA Writer | 未确认 | 部分 | `internal/importer/importer.go:SourceLogseq;internal/importer/importer.go:SourceGeneric` | 未确认；按 MD 目录导入即可覆盖；S；Logseq 识别已有；iA Writer 专门约定未单列，由通用 Markdown 目录导入覆盖 |
+| I06 | 导出 Markdown | 缺失 | 已有 | `internal/export/export.go;cmd/gedit/cli_v2.go:cmdExport` | 正文写回，.xml 经 docxml.ToMarkdown；S；导出 Markdown（front matter 不进正文） |
+| I07 | 导出 PDF | 缺失 | 已有 | `internal/pdfexport/pdfexport.go;pdfprint.go` | 打印/PDF 管线；L |
+| I08 | 打印 | 缺失 | 已有 | `pdfprint.go:printDocument` | 随 PDF 管线；M；HTML 转交系统应用打印；非原生打印面板 |
+| P02 | aliases 解析 | 部分 | 已有 | `internal/links/links.go:41;docprops.go:46;docprops.go:84` | 展示 + 链接匹配；S；别名解析、头部展示并参与链接匹配 |
+| P03 | icon 属性解析与渲染/选择 | 部分 | 已有 | `docprops.go:129;internal/props/props.go:Icon` | 文档头图标渲染与选择；S；图标解析、头部渲染与属性入口 |
+| P04 | cover 属性渲染 | 部分 | 已有 | `docprops.go:renderCover` | 见 B07；S/M |
+| P05 | 标签编辑写回（SetTags）UI 入口 | 部分 | 已有 | `docprops.go:45;internal/props/props.go:SetTags` | 属性编辑 UI；M；属性面板写回 tags |
+| P07 | 模板占位符 {{time}}/{{weekday}}/格式串/中文别名 | 部分 | 已有 | `internal/props/props.go:RenderTemplate` | 扩充占位符；S；{{title}}/{{date}}/{{time}}/{{datetime}}/{{weekday}}/{{date:layout}} 及中文别名 |
+| P09 | 文档信息/字数统计/阅读时间 | 缺失 | 已有 | `internal/docinfo/docinfo.go` | 头部/侧栏统计；S；字数/阅读时长 |
+| P10 | 文档属性面板（宽度/阅读/引用/大纲/信息行开关） | 缺失 | 部分 | `docprops.go:propsModal` | 后置；M；标签/别名/图标/封面编辑已有；宽度/阅读/引用/大纲/信息行等文档级显示开关集中面板未做 |
+| R01 | 块/范围/全文评论：添加/回复/编辑/表情回应/解决/重开/删除 | 缺失 | 部分 | `internal/comment/comment.go:Thread;internal/comment/comment.go:Reply;internal/comment/comment.go:ToggleReaction;internal/comment/comment.go:Resolve;comments.go:617;comments.go:671;comments.go:691` | 评论锚点模型 + 编辑器 UI；L；添加/回复/表情回应/解决/重开/删除已有；原评论编辑未见 |
+| R02 | 评论面板与状态筛选（未解决/已解决/全部） | 缺失 | 已有 | `comments.go:590` | 随评论；M；未解决/已解决/全部筛选 |
+| T01 | SQLite 数据表 + 字段类型（文本/单选/日期/数字/公式/查找引用/关联/笔记列） | 缺失 | 部分 | `internal/datatable/store_sqlite.go;internal/datatable/migrate.go;internal/datatable/datatable.go:FieldType` | I5 批次；XL；SQLite 后端+迁移/回退+筛选排序下推已有；字段覆盖文本/数字/日期/勾选/单选/公式/关联；笔记列、查找引用字段未做 |
+| T02 | 表格视图/单元格编辑/文档内嵌数据表 | 缺失 | 部分 | `datatable_view.go;queryblock.go` | I5；L；网格视图与单元格编辑已有；文档内嵌数据表活视图块未做，仅有只读 query 查询块 |
+| T03 | 视图：筛选/排序/分组；看板/日历/甘特/表单 | 缺失 | 部分 | `internal/datatable/view.go:ViewTable;internal/datatable/view.go:ViewBoard;internal/datatable/view.go:ViewCalendar;internal/datatable/view.go:ViewForm;datatable_view.go:dtBoard;datatable_view.go:dtCalendar;datatable_view.go:dtForm` | I5 v2；XL；表格/看板/日历/表单+分组+逐列筛选+多列排序已有；甘特视图未做 |
+| T04 | 10 万行性能/CSV/xlsx 导入导出/Obsidian Base 文件夹数据源 | 缺失 | 已有 | `internal/datatable/xlsx.go;internal/datatable/folder.go;internal/datatable/base.go;internal/datatable/prepare.go;internal/datatable/perf_test.go` | I5 v3；XL；10 万行虚拟化、XLSX 导入导出、Obsidian .base 只读视图、文件夹数据源 |
+| T05 | 数据表 CLI（schema/记录 CRUD/字段/视图/导入） | 缺失 | 部分 | `cmd/gedit/table.go` | 随数据表；M；记录增/视图/页面/导入导出/迁移/sql/query 已有；schema 字段 CRUD 与记录删除未做 |
+| W02 | 分屏（右/下分屏，同窗口多面板） | 缺失 | 部分 | `windows.go:paneState;windows.go:splitOn;windows.go:splitVertical;windows.go:splitRatio` | 分屏模型；L；右/下分屏与比例已有；第二面板为只读查看，不可编辑 |
+| W03 | 多窗口/库外单文件独立窗口 | 缺失 | 部分 | `windows.go:openNewWindow;external.go:extDoc;external.go:saveToLibrary` | 窗口管理；L；多窗口+库外单文件窗口已有；辅助窗口/第二栏为只读查看 |
+| W04 | 快速笔记（全局快捷键小窗；指定文件夹/命名模板/拖入清空） | 缺失 | 部分 | `windows.go:toggleQuickNote;windows.go:openQuickNote;windows.go:submitQuickNote;windows.go:setupTrayAndShortcuts` | 全局快捷键 + 小窗；M；浮窗+全局快捷键（后端缺失时应用内降级）已有；固定写入收件箱，指定文件夹/命名模板未做 |
+| W05 | 托盘/关闭到托盘 | 缺失 | 已有 | `windows.go:setupTrayAndShortcuts:602` | 后置；S；托盘菜单+快捷键；托盘/全局快捷键后端缺失时应用内降级 |
+| W06 | 文件关联/URL scheme 打开 | 缺失 | 部分 | `internal/docxml/docxml.go:374;cmd/gedit/main.go:open` | 打包关联；S；内部 gedit-doc:// 链接与 CLI open 已有；系统文件类型关联/外部 URL scheme 注册未做 |
+| X02 | CLI 只读扩展：blocks/links/outline/path/info/check | 缺失 | 部分 | `cmd/gedit/main.go:outline;cmd/gedit/main.go:backlinks;cmd/gedit/main.go:tags;cmd/gedit/main.go:props;cmd/gedit/main.go:recent` | 只读子命令；M；只读子命令已有；blocks 列表、文档 info、完整性 check 未做 |
+| X03 | CLI 写入扩展：insert/replace/delete/move/set/rename/mv/duplicate/pin/unpin/mkdir | 缺失 | 部分 | `cmd/gedit/main.go:mv;cmd/gedit/main.go:rm;cmd/gedit/main.go:new;cmd/gedit/main.go:props;cmd/gedit/agent.go:run` | 写命令 + 校验与原子提交；M；写入命令+agent insert-block/replace-text 已有；duplicate/pin/unpin/mkdir 未做 |
+| X04 | CLI 评论/历史版本/回收站/属性/格式转换/替换文本/间距整理 | 缺失 | 部分 | `cmd/gedit/main.go:trash;cmd/gedit/main.go:version;cmd/gedit/main.go:props;cmd/gedit/main.go:export;cmd/gedit/agent.go:run` | 随对应功能落地；M；历史/回收站/属性/格式转换/替换文本已有；评论 CLI、间距整理未做 |
+| X05 | CLI 导出/资产清理/模板保存/指南导入 | 缺失 | 部分 | `cmd/gedit/main.go:export;cmd/gedit/attachments.go` | 后置；S；导出+无引用资产清理/撤销已有；保存模板、指南导入未做 |
+| X06 | MCP server | 缺失 | 部分 | `internal/mcp/client.go;cmd/gedit/mcp.go` | Agent 批次；M；MCP stdio 客户端（list/call）已有；对外暴露的 MCP server 未做 |
+| X07 | Agent 脚本 quiet run（QuickJS + prelude，会话提交） | 缺失 | 部分 | `internal/agent/agent.go;cmd/gedit/agent.go:run` | 后置；M；内置动作 dry-run/apply+原子写+版本快照+历史记账已有；无 QuickJS/prelude 自定义脚本 |
+| X08 | 应用内 Agent 面板（侧栏连 Codex/Claude，带位置引用） | 缺失 | 部分 | `agentpanel.go;internal/agent/agent.go` | 后置；L；应用内 Agent 面板+内置动作+MCP 工具调用已有；未接 Codex/Claude 外部模型，选中内容位置引用未确认 |
+| Z04 | 本地镜像/Git 远程备份（git push） | 未确认 | 缺失 | `—` | 未确认用户路径；后置；L；本轮核实：无本地镜像/Git 远程推送代码（原未确认项改为缺失） |
+| Z06 | 拼写/语法检查（编辑器内波浪线、语言选择） | 缺失 | 部分 | `internal/spell/spell.go:AddUser;spell_vim.go;internal/prefs/prefs.go:SpellLang` | 拼写引擎 + 词典；L；英文拼写+建议+用户词典+语言开关(en/zh)已有；中文分词与语法检查未做 |
+| Z07 | Vim 模式/Vim IME | 缺失 | 部分 | `internal/vim/vim.go:Normal;internal/vim/vim.go:Insert;internal/vim/vim.go:Visual;internal/vim/vim.go:cmdLine;internal/vim/vim.go:runCommand` | 后置；M；常用移动/插入/修改/撤销/搜索/:w :q 已有；Vim IME 兼容未做 |
+| Z08 | 快捷键查看（⌘/）与自定义/清除 | 缺失 | 部分 | `palette.go:cmd:shortcuts` | 快捷键表 + 可改映射；M；快捷键一览(⌘/)已有；自定义映射与清除未做 |
+| Z10 | 页宽/正文字号/行高/段距/标题字号设置 | 缺失 | 部分 | `appearance.go:pageWidth;appearance.go:FontSize;appearance.go:LineHeight` | 排版设置；M；页宽/正文字号/行高已有；段距、标题字号设置未做 |
+| Z11 | 打字机模式 | 缺失 | 已有 | `appearance.go:applyTypewriter;internal/prefs/prefs.go:Typewriter` | 滚动跟随；S |
+| Z12 | 段落聚焦 | 缺失 | 已有 | `appearance.go:ParagraphFocus;internal/prefs/prefs.go:ParagraphFocus` | 段落高亮；S |
+
+状态未变但本轮细化口径的部分项：B02 Callout（颜色/emoji 往返，类型/标题/折叠未结构化）、B03 代码块属性、B04 表格合并/拆分/列宽与表头已有，底色/垂直对齐/表标题未做、B05 图片宽/对齐/图注/比例已有，裁剪/远程图未做、B13 预设命名色往返，自定义色未做、E10 大纲偏好未持久化、H02 保留份数与最小间隔可配，库预算未做、Z05 fuzz/基准/CI/migrate/许可备注已有，Windows 与完整三平台 CI 未做。详见 tsv 建议列与 evidence 列。
