@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/attachclean"
 	"github.com/gexiaosen/gedit/internal/comment"
 	"github.com/gexiaosen/gedit/internal/datatable"
 	"github.com/gexiaosen/gedit/internal/docxml"
@@ -354,6 +355,17 @@ type app struct {
 	// app.go keeps only this embedded field, the toggle button and the
 	// split placement through mainSplit.
 	agent agentPanelState
+
+	// 未使用附件清理面板的临时状态；扫描与移动逻辑在 internal/attachclean。
+	toolsOpen  bool
+	attachOpen bool
+	attachPlan *attachclean.Plan
+	attachRun  *attachclean.TrashRun
+	attachMsg  string
+	attachErr  string
+
+	// 库外单文件窗口不参与库锁，也不进入 lockGuard；仅保持引用不被回收。
+	extWindows []*extDoc
 }
 
 func newApp(root string) *app {
@@ -1536,6 +1548,9 @@ func (a *app) view(c *ui.Context) {
 	if a.quickNoteOpen {
 		a.quickNoteOverlay(c)
 	}
+	if a.attachOpen {
+		a.attachOverlay(c)
+	}
 }
 
 // requestUndo routes ⌘Z: the active rich editor keeps its own undo history,
@@ -1600,6 +1615,22 @@ func (a *app) topbar(c *ui.Context) {
 			ui.Text(c, a.err).FontSize(11.5).TextColor(t.Danger).MaxLines(2).MaxWidth(280)
 		}
 		a.importMenu(c)
+		tools := ui.Button(c, "工具")
+		if tools.Clicked() {
+			a.toolsOpen = !a.toolsOpen
+		}
+		ui.Popover(c, tools, &a.toolsOpen, func() {
+			ui.Column(c).Padding(8).Gap(4).Children(func() {
+				if ui.Button(c, "打开外部文件…").Clicked() {
+					a.toolsOpen = false
+					a.pickExternalFile()
+				}
+				if ui.Button(c, "清理未使用附件…").Clicked() {
+					a.toolsOpen = false
+					a.openAttachClean()
+				}
+			})
+		})
 		if ui.Button(c, "打开文件夹…").Clicked() {
 			a.pickFolder()
 		}

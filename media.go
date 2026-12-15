@@ -191,6 +191,23 @@ func (a *app) dropFiles(paths []string) {
 }
 
 func (a *app) dropFilesUI(paths []string) {
+	// A document dropped from outside the library opens in its own single-file
+	// window; anything else falls through to the image attachment flow.
+	var docs, images []string
+	for _, path := range paths {
+		if supportedExternalFile(path) {
+			if abs, err := filepath.Abs(path); err == nil && !withinRoot(a.root, abs) {
+				docs = append(docs, path)
+				continue
+			}
+		}
+		images = append(images, path)
+	}
+	for _, p := range docs {
+		a.openExternalWindow(p)
+	}
+	paths = images
+
 	if a.kind == library.DocxXML && a.xmlEditing && a.xmlStructured {
 		for _, path := range paths {
 			a.insertDocxAttachment(path)
