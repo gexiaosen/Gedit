@@ -1,0 +1,15 @@
+<title>表格与特殊块</title>
+<properties><property name="tags" type="list"><item>测试</item></property></properties>
+<p>本表覆盖合并单元格、列宽、倒计时、按钮与提醒块；未知属性与子元素原样保留。</p>
+<table caption="合并与列宽" data-keep="保留">
+<colgroup><col width="140"/><col width="120"/><col width="120"/></colgroup>
+<tbody>
+<tr><th rowspan="2">月份</th><td colspan="2">上半年指标</td></tr>
+<tr><td>4月</td><td>5月</td></tr>
+<tr><td>下半年</td><td>10月</td><td>11月</td></tr>
+<unknown-child data-keep="保留">未结构化的表格子元素，原样保留</unknown-child>
+</tbody>
+</table>
+<countdown timing="date" date="2099-01-01" time="09:00" notify="true" color="#FF8800"/>
+<button action="OpenLink" src="https://example.com/roadmap" background-color="light-blue">查看路线图</button>
+<time expire-time="1799999999000" notify-time="1799999999000" should-notify="true">2027年1月1日，09:00 提醒</time>

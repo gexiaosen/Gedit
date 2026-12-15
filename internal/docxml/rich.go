@@ -135,6 +135,13 @@ func ToRichPage(src string) (Rich, error) {
 			}
 			paras = append(paras, docLinkParagraph(n))
 			continue
+		case "countdown", "button", "time":
+			if !supportedSpecial(n) {
+				keepRaw(n)
+				continue
+			}
+			paras = append(paras, specialParagraph(n))
+			continue
 		}
 		if !supportedBlock(n) {
 			keepRaw(n)

@@ -326,6 +326,12 @@ func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
 			if href != "" {
 				fmt.Fprintf(out, "[%s](%s)\n\n", escape(title), href)
 			}
+		case "countdown":
+			writeCountdown(n, out, export)
+		case "button":
+			writeButton(n, out, export, false)
+		case "time":
+			writeTime(n, out, export, false)
 		default:
 			renderUnknownBlock(n, out, export)
 		}
@@ -475,72 +481,98 @@ func writeImage(n *node, out *strings.Builder) {
 }
 
 func renderTable(n *node, out *strings.Builder, export bool) {
-	var rows [][]string
-	var header []string
+	type placement struct {
+		row, col, colSpan, rowSpan int
+		text                       string
+	}
+	var placements []placement
+	grid := map[string]bool{}
+	rowIdx := -1
+	headRow := -1
 	for _, sec := range n.Children {
-		if sec.Name != "thead" && sec.Name != "tbody" {
+		if sec.Name != "thead" && sec.Name != "tbody" && sec.Name != "tfoot" {
 			continue
 		}
+		head := sec.Name == "thead"
 		for _, tr := range childrenNamed(sec, "tr") {
-			var cells []string
+			rowIdx++
+			if head && headRow < 0 {
+				headRow = rowIdx
+			}
+			c := 0
 			for _, td := range tr.Children {
 				if td.Name != "td" && td.Name != "th" {
 					continue
 				}
+				for grid[slotKey(rowIdx, c)] {
+					c++
+				}
+				cs := spanAttr(td, "colspan")
+				rs := spanAttr(td, "rowspan")
 				cell := strings.TrimSpace(cellMarkdown(td, export))
 				cell = strings.ReplaceAll(cell, "\n", "<br>")
 				cell = strings.ReplaceAll(cell, "|", "\\|")
-				cells = append(cells, cell)
-			}
-			if sec.Name == "thead" && header == nil {
-				header = cells
-			} else {
-				rows = append(rows, cells)
+				for rr := rowIdx; rr < rowIdx+rs; rr++ {
+					for cc := c; cc < c+cs; cc++ {
+						grid[slotKey(rr, cc)] = true
+					}
+				}
+				placements = append(placements, placement{rowIdx, c, cs, rs, cell})
+				c += cs
 			}
 		}
 	}
-	if header == nil && len(rows) > 0 {
-		header, rows = rows[0], rows[1:]
-	}
-	if len(header) == 0 {
+	if len(placements) == 0 {
 		return
 	}
-	width := len(header)
-	for _, r := range rows {
-		if len(r) > width {
-			width = len(r)
+	width := 0
+	for _, p := range placements {
+		if p.col+p.colSpan > width {
+			width = p.col + p.colSpan
+		}
+	}
+	rows := make([][]string, rowIdx+1)
+	for i := range rows {
+		rows[i] = make([]string, width)
+	}
+	for _, p := range placements {
+		rows[p.row][p.col] = p.text
+	}
+	if headRow < 0 {
+		headRow = 0
+	}
+	header := rows[headRow]
+	var body [][]string
+	for i, r := range rows {
+		if i != headRow {
+			body = append(body, r)
 		}
 	}
 	if caption := n.Attrs["caption"]; caption != "" {
 		fmt.Fprintf(out, "*%s*\n\n", escape(caption))
 	}
+	writeMdRow(out, header)
 	out.WriteString("|")
-	for i := 0; i < width; i++ {
-		cell := ""
-		if i < len(header) {
-			cell = header[i]
-		}
-		out.WriteString(" ")
-		out.WriteString(cell)
-		out.WriteString(" |")
-	}
-	out.WriteString("\n|")
 	for i := 0; i < width; i++ {
 		out.WriteString(" --- |")
 	}
 	out.WriteString("\n")
-	for _, r := range rows {
-		out.WriteString("|")
-		for i := 0; i < width; i++ {
-			cell := ""
-			if i < len(r) {
-				cell = r[i]
-			}
-			out.WriteString(" ")
-			out.WriteString(cell)
-			out.WriteString(" |")
-		}
-		out.WriteString("\n")
+	for _, r := range body {
+		writeMdRow(out, r)
+	}
+	out.WriteString("\n")
+}
+
+func slotKey(r, c int) string {
+	return fmt.Sprintf("%d,%d", r, c)
+}
+
+func writeMdRow(out *strings.Builder, cells []string) {
+	out.WriteString("|")
+	for _, cell := range cells {
+		out.WriteString(" ")
+		out.WriteString(cell)
+		out.WriteString(" |")
 	}
 	out.WriteString("\n")
 }
@@ -658,6 +690,14 @@ func inlineNode(n *node, b *strings.Builder, export bool) {
 		b.WriteString("<br>")
 	case "footnote-ref":
 		fmt.Fprintf(b, "[^%s]", n.Attrs["id"])
+	case "button":
+		writeButton(n, b, export, true)
+	case "time":
+		writeTime(n, b, export, true)
+	case "countdown":
+		if rem, ok := countdownRemaining(n, docNow()); ok {
+			b.WriteString("⏳ " + rem)
+		}
 	case "span", "p", "checkbox", "li", "title":
 		inlineInto(n, b, export)
 	case "img":
@@ -673,7 +713,7 @@ func isBlock(name string) bool {
 	switch name {
 	case "p", "ul", "ol", "li", "checkbox", "blockquote", "pre", "hr", "callout",
 		"img", "source", "figure", "table", "grid", "column", "whiteboard", "datatable", "sheet", "bookmark",
-		"sub-page-list", "toc", "math",
+		"sub-page-list", "toc", "math", "countdown",
 		"h1", "h2", "h3", "h4", "h5", "h6", "h7", "h8", "h9", "comments", "properties", "title":
 		return true
 	default:

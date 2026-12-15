@@ -131,6 +131,10 @@ func writeBlockMeta(b *strings.Builder, meta *BlockMeta) {
 		b.WriteString(inner + "\n")
 	case "cite", "doc-link":
 		fmt.Fprintf(b, "<%s%s>%s</%s>\n", meta.Kind, attrString(meta.Attrs, meta.Order), xmlEscape(meta.Text), meta.Kind)
+	case "countdown":
+		fmt.Fprintf(b, "<countdown%s/>\n", attrString(meta.Attrs, meta.Order))
+	case "button", "time":
+		fmt.Fprintf(b, "<%s%s>%s</%s>\n", meta.Kind, attrString(meta.Attrs, meta.Order), xmlEscape(meta.Text), meta.Kind)
 	}
 }
 

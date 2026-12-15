@@ -44,6 +44,22 @@ func (a *app) loadRichImages(doc *richtext.Document, docPath string) {
 			changed = true
 			continue
 		}
+		if meta := docxml.AttachmentMeta(at); meta != nil {
+			switch meta.Kind {
+			case "countdown":
+				sourceChip(at, "⏳ "+at.Name)
+				changed = true
+				continue
+			case "button":
+				sourceChip(at, "🔘 "+at.Name)
+				changed = true
+				continue
+			case "time":
+				sourceChip(at, "📅 "+at.Name)
+				changed = true
+				continue
+			}
+		}
 		path, ok := a.localImagePath(docPath, at.URL)
 		if !ok {
 			continue
