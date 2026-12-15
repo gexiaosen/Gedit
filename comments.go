@@ -6,11 +6,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/comment"
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/comment"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // Comment filters shown in the panel.

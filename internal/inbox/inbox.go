@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // FileName is the inbox file at the library root.

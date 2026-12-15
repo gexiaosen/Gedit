@@ -4,8 +4,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/pins"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/pins"
 )
 
 // isDocPinned reports whether the document with this library-relative path

@@ -16,13 +16,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eason/gedit/internal/inbox"
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/safety"
-	"github.com/eason/gedit/internal/session"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"github.com/gexiaosen/gedit/internal/inbox"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/session"
 )
 
 // splitRatio bounds the first pane's share of the reading area, in percent.

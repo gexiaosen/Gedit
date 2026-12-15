@@ -7,8 +7,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // Process exit codes shared by every subcommand:

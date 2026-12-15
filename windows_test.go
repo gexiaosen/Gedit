@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eason/gedit/internal/inbox"
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/inbox"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // twoDocLibrary writes two Markdown notes in a fresh temporary library and

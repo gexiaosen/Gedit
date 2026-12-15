@@ -8,14 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/docinfo"
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/export"
-	"github.com/eason/gedit/internal/importer"
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/props"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/docinfo"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/importer"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/props"
 )
 
 // --- Document properties (tags, aliases, icon, cover) ----------------------

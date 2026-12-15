@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 func writeDocLinkSample(t *testing.T, root string) {

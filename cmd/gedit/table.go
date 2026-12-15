@@ -5,8 +5,8 @@ import (
 	"io"
 	"os"
 
-	"github.com/eason/gedit/internal/datatable"
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/datatable"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // ---- datatable ----

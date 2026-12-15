@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/session"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/session"
 )
 
 func testFile(t *testing.T, a *app, name string) library.File {

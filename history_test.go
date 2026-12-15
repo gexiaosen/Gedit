@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 func writeTestFile(t *testing.T, root, name, body string) string {

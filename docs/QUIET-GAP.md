@@ -1,6 +1,6 @@
 # Quiet v0.2.12 功能清单 vs Gedit 现状：逐项缺口矩阵
 
-- 基线：Quiet 仓库 `67c844c`，`quiet_md` v0.2.12（`Cargo.toml:5`）；Gedit 仓库 `module github.com/eason/gedit`（0.1.0, a14）。
+- 基线：Quiet 仓库 `67c844c`，`quiet_md` v0.2.12（`Cargo.toml:5`）；Gedit 仓库 `module github.com/gexiaosen/gedit`（0.1.0, a14）。
 - 口径：只读分析，未修改两个仓库任何文件。证据均为真实存在的 `文件:行`；无法在源码中确认的标「未确认」并在备注说明。
 - 路径约定：Quiet 证据相对 `quiet-src-67c844c1/`；Gedit 证据相对 `gedit-eason/`。
 - 现状：**已有** = 两侧功能对齐；**部分** = 有骨架但缺明确子项（表内写清缺什么）；**缺失** = Gedit 无对应实现；**未确认** = Quiet 侧行为或 Gedit 侧实现未在源码中找到证据；**不做 / 暂缓** = 路线图已决定，不计入缺口。

@@ -1,7 +1,7 @@
 # Gedit 0.2.0（a16）交付与自验报告
 
 - 日期：2026-12-14（Asia/Shanghai）
-- 源码仓库：`/home/user/Doubao/chats/38460261161197826/gedit-eason`（module `github.com/eason/gedit`，Bundle ID `com.eason.gedit`）
+- 源码仓库：`/home/user/Doubao/chats/38460261161197826/gedit-eason`（module `github.com/gexiaosen/gedit`，Bundle ID `com.eason.gedit`）
 - 版本：`mygo.json` `version=0.2.0`
 - 规模：Go 源码 25.7k 行（根包 39 个文件 + `internal/` 19 个领域包 + `cmd/gedit`）
 - 口径：本文件只记"能复现的事实"；每条结论后面给出可执行命令或文件路径。

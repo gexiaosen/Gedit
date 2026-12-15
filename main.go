@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/safety"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 var bootAt = time.Now()

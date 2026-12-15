@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/safety"
-	"github.com/eason/gedit/internal/search"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/search"
 )
 
 // ---- shared helpers ----

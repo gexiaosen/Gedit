@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // wikiLinkRe matches [[target]] and [[target|alias]] up to 180 characters.

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // treeNode is one real folder or one supported file in the library. The

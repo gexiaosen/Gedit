@@ -6,10 +6,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/search"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/search"
 )
 
 // searchDoc caches the searchable text of a file until its size or

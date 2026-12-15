@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 func TestMatch(t *testing.T) {

@@ -1,7 +1,7 @@
 # Gedit A14 无头 GUI 验收基线（QA-BASELINE）
 
 - 验收时间：2026-12-14（Asia/Shanghai）
-- 验收对象：`github.com/eason/gedit`，克隆自 `/home/user/Doubao/chats/38460261161197826/gedit-eason`，工作副本在 `/home/user/work/qa/gedit`；**未改动上游业务代码，未提交任何改动**。
+- 验收对象：`github.com/gexiaosen/gedit`，克隆自 `/home/user/Doubao/chats/38460261161197826/gedit-eason`，工作副本在 `/home/user/work/qa/gedit`；**未改动上游业务代码，未提交任何改动**。
 - 运行库（可丢弃副本）：`/home/user/work/qa/sample-library`（复制自 `testdata/sample-library`）。
 - 截图目录：`/home/user/work/qa/shots/`（单窗口 1600×1000，`import -window <应用窗口>` 截取，不含桌面）。
 - 日志目录：`/home/user/work/qa/logs/`。

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/export"
 )
 
 func setEnv(t *testing.T, key, value string) {

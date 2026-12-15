@@ -13,10 +13,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/eason/gedit/internal/importer"
-	"github.com/eason/gedit/internal/library"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/command"
+	"github.com/gexiaosen/gedit/internal/importer"
+	"github.com/gexiaosen/gedit/internal/library"
 )
 
 // paletteMode is which item set the palette shows.

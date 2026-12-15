@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/eason/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/docxml"
 )
 
 // Item is one heading in a document. Line is the 0-based source line in the

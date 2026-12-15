@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // writeVerifyFile 写入相对路径文档，必要时创建父目录。

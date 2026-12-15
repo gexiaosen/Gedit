@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/prefs"
-	"github.com/eason/gedit/internal/safety"
-	"github.com/eason/gedit/internal/trash"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/prefs"
+	"github.com/gexiaosen/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/trash"
 )
 
 // trashDayChoices is the retention window offered in the trash pane; 0 keeps

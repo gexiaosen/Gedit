@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eason/gedit/internal/safety"
+	"github.com/gexiaosen/gedit/internal/safety"
 )
 
 // FieldType is the kind of value one column holds.
