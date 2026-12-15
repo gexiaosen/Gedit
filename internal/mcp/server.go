@@ -1,6 +1,8 @@
 package mcp
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,6 +34,10 @@ type Server struct {
 	outMu sync.Mutex
 	out   io.Writer
 	wg    sync.WaitGroup
+
+	// lineMode selects newline-delimited JSON on the output side; it is fixed
+	// once at Serve entry, before any response goroutine exists.
+	lineMode bool
 }
 
 // NewServer binds a server to one library root.
@@ -39,12 +45,65 @@ func NewServer(root string) *Server {
 	return &Server{Root: root, runner: agent.New(root)}
 }
 
-// Serve reads JSON-RPC frames from in and writes responses to out. Each
-// request is handled on its own goroutine; whole frames written to out are
-// serialized through outMu so concurrent responses can never interleave a
-// header with another response's body.
+// Serve reads JSON-RPC messages from in and writes responses to out. Each
+// request is handled on its own goroutine; whole messages written to out are
+// serialized through outMu so concurrent responses can never interleave.
+//
+// Two framings are accepted, picked from the first bytes on the stream: MCP
+// stdio clients (Claude Code, Codex, the reference SDKs) send one JSON object
+// per line, while Gedit's own editor-side client uses LSP style
+// `Content-Length` headers. A server that only understood the latter would
+// hang on the first message from a real client.
 func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	s.out = out
+	br := bufio.NewReaderSize(in, 64*1024)
+	head, _ := br.Peek(64)
+	if looksLikeLSPFrame(head) {
+		s.lineMode = false
+		return s.serveFrames(ctx, br)
+	}
+	s.lineMode = true
+	return s.serveLines(ctx, br)
+}
+
+// looksLikeLSPFrame reports whether the stream starts with a Content-Length
+// header. Leading whitespace is tolerated because some clients pad the first
+// frame.
+func looksLikeLSPFrame(head []byte) bool {
+	trimmed := bytes.TrimLeft(head, " \r\n\t")
+	if len(trimmed) == 0 {
+		return false
+	}
+	const prefix = "content-length"
+	if len(trimmed) < len(prefix) {
+		return strings.HasPrefix(prefix, strings.ToLower(string(trimmed)))
+	}
+	return strings.HasPrefix(strings.ToLower(string(trimmed[:len(prefix)])), prefix)
+}
+
+// serveLines reads newline-delimited JSON, the MCP stdio default.
+func (s *Server) serveLines(ctx context.Context, br *bufio.Reader) error {
+	scanner := bufio.NewScanner(br)
+	scanner.Buffer(make([]byte, 0, 64*1024), MaxFrameSize)
+	for scanner.Scan() {
+		select {
+		case <-ctx.Done():
+			s.wg.Wait()
+			return ctx.Err()
+		default:
+		}
+		line := bytes.TrimSpace(scanner.Bytes())
+		if len(line) == 0 {
+			continue
+		}
+		s.dispatch(ctx, append([]byte(nil), line...))
+	}
+	s.wg.Wait()
+	return scanner.Err()
+}
+
+// serveFrames reads LSP style Content-Length frames.
+func (s *Server) serveFrames(ctx context.Context, in io.Reader) error {
 	dec := NewDecoder(MaxFrameSize)
 	buf := make([]byte, 4096)
 	for {
@@ -160,10 +219,12 @@ func (s *Server) tools() []mcpTool {
 				required = append(required, p.Name)
 			}
 		}
-		props["apply"] = map[string]any{
-			"type":        "boolean",
-			"description": "显式 true 才落盘；默认 dry-run 只返回预览。",
-			"default":     false,
+		if !act.ReadOnly {
+			props["apply"] = map[string]any{
+				"type":        "boolean",
+				"description": "显式 true 才落盘；默认 dry-run 只返回预览。",
+				"default":     false,
+			}
 		}
 		schema := map[string]any{
 			"type":       "object",
@@ -228,8 +289,10 @@ func (s *Server) handleToolCall(ctx context.Context, params json.RawMessage) (js
 	}
 
 	if act.ReadOnly || !apply {
+		// A read-only action is not a preview: only a deferred write earns the
+		// dry-run marker, so a client reading a document sees its text alone.
 		return rawJSON(toolCallResult{
-			Content: []ContentBlock{{Type: "text", Text: planSummary(plan, act.ReadOnly || !apply)}},
+			Content: []ContentBlock{{Type: "text", Text: planSummary(plan, !act.ReadOnly && !apply)}},
 			DryRun:  !act.ReadOnly,
 		}), nil
 	}
@@ -281,6 +344,11 @@ func (s *Server) writeEnvelope(resp srvEnvelope) {
 	}
 	s.outMu.Lock()
 	defer s.outMu.Unlock()
+	if s.lineMode {
+		// Newline-delimited framing: one JSON object per line.
+		_, _ = s.out.Write(append(data, '\n'))
+		return
+	}
 	_ = WriteFrame(s.out, data)
 }
 

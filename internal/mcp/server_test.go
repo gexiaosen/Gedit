@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"io"
@@ -207,4 +208,137 @@ func TestServerConcurrentRequestsKeepFramesIntact(t *testing.T) {
 			t.Errorf("response %d has no tools", id)
 		}
 	}
+}
+
+// readLineOrFail reads one newline-delimited JSON response.
+func readLineOrFail(t *testing.T, r *bufio.Reader) map[string]any {
+	t.Helper()
+	type res struct {
+		line []byte
+		err  error
+	}
+	ch := make(chan res, 1)
+	go func() {
+		l, e := r.ReadBytes('\n')
+		ch <- res{l, e}
+	}()
+	select {
+	case x := <-ch:
+		if len(x.line) == 0 {
+			t.Fatalf("no line: %v", x.err)
+		}
+		var msg map[string]any
+		if err := json.Unmarshal(x.line, &msg); err != nil {
+			t.Fatalf("line is not JSON: %v (%q)", err, x.line)
+		}
+		return msg
+	case <-time.After(5 * time.Second):
+		t.Fatal("read line timed out")
+	}
+	return nil
+}
+
+// TestServerNewlineDelimitedJSON covers the framing real MCP clients use:
+// one JSON object per line, no Content-Length header. A server that only
+// accepted LSP frames would block forever on the first initialize.
+func TestServerNewlineDelimitedJSON(t *testing.T) {
+	root := t.TempDir()
+	writeTestDoc(t, root, "笔记.md", "# 笔记\n正文。\n")
+
+	stdinR, stdinW := io.Pipe()
+	stdoutR, stdoutW := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv := NewServer(root)
+	go func() { _ = srv.Serve(ctx, stdinR, stdoutW) }()
+	reader := bufio.NewReader(stdoutR)
+
+	send := func(line string) {
+		if _, err := io.WriteString(stdinW, line+"\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.0"}}}`)
+	init := readLineOrFail(t, reader)
+	info, _ := init["result"].(map[string]any)
+	if info == nil || info["protocolVersion"] == nil {
+		t.Fatalf("initialize result missing: %v", init)
+	}
+
+	send(`{"jsonrpc":"2.0","method":"notifications/initialized"}`)
+	send(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`)
+	tools := readLineOrFail(t, reader)
+	res, _ := tools["result"].(map[string]any)
+	list, _ := res["tools"].([]any)
+	if len(list) == 0 {
+		t.Fatal("tools/list returned no tools")
+	}
+	for _, item := range list {
+		tool, _ := item.(map[string]any)
+		schema, _ := tool["inputSchema"].(map[string]any)
+		props, _ := schema["properties"].(map[string]any)
+		name, _ := tool["name"].(string)
+		if name == "read-doc" && props["apply"] != nil {
+			t.Error("read-only tool should not advertise apply")
+		}
+		if name == "replace-text" && props["apply"] == nil {
+			t.Error("mutating tool should advertise apply")
+		}
+	}
+
+	send(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read-doc","arguments":{"path":"笔记.md"}}}`)
+	call := readLineOrFail(t, reader)
+	cres, _ := call["result"].(map[string]any)
+	content, _ := cres["content"].([]any)
+	if len(content) == 0 {
+		t.Fatalf("tools/call returned no content: %v", call)
+	}
+	block, _ := content[0].(map[string]any)
+	text, _ := block["text"].(string)
+	if strings.Contains(text, "[dry-run]") {
+		t.Errorf("read-only result should not carry a dry-run marker: %q", text)
+	}
+	if !strings.Contains(text, "正文") {
+		t.Errorf("read-doc content missing: %q", text)
+	}
+
+	// A mutating tool without apply still previews.
+	send(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"replace-text","arguments":{"path":"笔记.md","old":"正文","new":"改后"}}}`)
+	preview := readLineOrFail(t, reader)
+	pres, _ := preview["result"].(map[string]any)
+	pcontent, _ := pres["content"].([]any)
+	pblock, _ := pcontent[0].(map[string]any)
+	ptext, _ := pblock["text"].(string)
+	if !strings.Contains(ptext, "dry-run") {
+		t.Errorf("mutating tool without apply should preview: %q", ptext)
+	}
+
+	_ = stdinW.Close()
+	_ = stdoutR.Close()
+}
+
+// TestServerStillSpeaksContentLengthFrames keeps the editor-side client
+// working: the same server must accept LSP framing when the stream starts with
+// a Content-Length header.
+func TestServerStillSpeaksContentLengthFrames(t *testing.T) {
+	root := t.TempDir()
+	writeTestDoc(t, root, "笔记.md", "# 笔记\n")
+
+	stdinR, stdinW := io.Pipe()
+	stdoutR, stdoutW := io.Pipe()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv := NewServer(root)
+	go func() { _ = srv.Serve(ctx, stdinR, stdoutW) }()
+
+	go func() {
+		_ = WriteFrame(stdinW, []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`))
+	}()
+	msg := readFrameOrFail(t, stdoutR)
+	if msg["id"] == nil {
+		t.Fatalf("no id in framed response: %v", msg)
+	}
+	_ = stdinW.Close()
+	_ = stdoutR.Close()
 }
