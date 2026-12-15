@@ -15,12 +15,21 @@ const (
 
 // UndoEntry records one reversible file operation for the undo stack.
 // From and To hold the operation's endpoints; which one matters depends on
-// Kind.
+// Kind. For a cross-library move, FromRoot/ToRoot and FromRel/ToRel identify
+// the two sides so the undo can relocate the comment sidecar and pin record
+// back to the originating library; Sidecar reports whether a sidecar moved
+// and IsDir reports a folder move.
 type UndoEntry struct {
-	Kind string
-	From string
-	To   string
-	At   time.Time
+	Kind     string
+	From     string
+	To       string
+	FromRoot string
+	ToRoot   string
+	FromRel  string
+	ToRel    string
+	Sidecar  bool
+	IsDir    bool
+	At       time.Time
 }
 
 // Undo is a mutex-guarded LIFO stack of UndoEntry. The zero value is ready

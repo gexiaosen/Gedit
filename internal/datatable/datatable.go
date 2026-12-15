@@ -642,6 +642,20 @@ func (t *Table) SetFieldExpression(i int, expr string) error {
 }
 
 // ColumnIndex finds a column by name, or -1.
+// Cell returns the stored raw value at a full field column index, filling
+// missing physical cells with the empty string. It backs board drag-to-lane
+// and gantt reschedule reads.
+func (t *Table) Cell(row, col int) string {
+	if row < 0 || row >= len(t.Rows) || col < 0 || col >= len(t.Fields) {
+		return ""
+	}
+	full := t.rowFull(t.Rows[row])
+	if col < len(full) {
+		return full[col]
+	}
+	return ""
+}
+
 func (t *Table) ColumnIndex(name string) int {
 	for i, f := range t.Fields {
 		if f.Name == name {

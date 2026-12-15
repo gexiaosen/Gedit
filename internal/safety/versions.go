@@ -22,6 +22,17 @@ import (
 // non-positive count.
 const defaultRetain = 20
 
+// Snapshot sources recorded in the budget eviction log. Doc snapshots are the
+// user-facing document history; the background maintenance sources are kept
+// with lower priority and evicted first when the library budget is tight.
+const (
+	SourceDoc           = "doc"
+	SourceAgent         = "agent"
+	SourceAttachClean   = "attachclean"
+	SourceTableMigrate  = "datatable-migrate"
+	SourceLegacyMigrate = "migrate"
+)
+
 // Version is one saved snapshot of a document.
 type Version struct {
 	Path string    // snapshot file, absolute on disk
@@ -30,6 +41,9 @@ type Version struct {
 	// Name is the user's label for this snapshot, kept in a sibling file
 	// named after the snapshot, so the snapshot itself stays immutable.
 	Name string
+	// Source records which producer wrote the snapshot (see Source*
+	// constants); an empty value means a regular document history snapshot.
+	Source string
 }
 
 // Store keeps document snapshots under the .gedit/versions directory of a
@@ -62,7 +76,10 @@ type Policy struct {
 	Retain         int
 	MinIntervalSec int
 	BudgetBytes    int64
-	Now            func() time.Time
+	// Source tags the snapshot's producer in the eviction log; an empty
+	// source is treated as SourceDoc.
+	Source string
+	Now    func() time.Time
 }
 
 // SnapResult reports what SnapshotPolicy did: the snapshot path, whether an
@@ -78,10 +95,11 @@ type SnapResult struct {
 // Eviction records one snapshot the library budget forced out, so the
 // retention policy stays auditable instead of silently dropping history.
 type Eviction struct {
-	At   time.Time
-	Rel  string
-	Size int64
-	Snap string
+	At     time.Time
+	Rel    string
+	Size   int64
+	Snap   string
+	Source string
 }
 
 func (p Policy) now() time.Time {
@@ -180,6 +198,9 @@ func (s Store) SnapshotPolicy(rel string, data []byte, p Policy) (SnapResult, er
 	// Sidecar records which document the snapshot belongs to; the budget
 	// eviction log and Delete can then label an evicted snapshot by rel.
 	_ = WriteFileAtomic(relPath(final), []byte(rel))
+	if p.Source != "" {
+		_ = WriteFileAtomic(srcPath(final), []byte(p.Source))
+	}
 
 	retain := p.Retain
 	if retain <= 0 {
@@ -191,7 +212,7 @@ func (s Store) SnapshotPolicy(rel string, data []byte, p Policy) (SnapResult, er
 
 	res := SnapResult{Path: final}
 	if p.BudgetBytes > 0 {
-		evicted, err := s.enforceBudget(p.BudgetBytes, now)
+		evicted, err := s.EnforceBudget(p.BudgetBytes, now)
 		if err != nil {
 			return res, err
 		}
@@ -218,6 +239,7 @@ func (s Store) Delete(rel string, v Version) error {
 	}
 	_ = os.Remove(namePath(clean))
 	_ = os.Remove(relPath(clean))
+	_ = os.Remove(srcPath(clean))
 	return nil
 }
 
@@ -255,31 +277,49 @@ func relPath(snap string) string {
 	return strings.TrimSuffix(snap, ".snap") + ".rel"
 }
 
-// enforceBudget drops the oldest snapshots library-wide until their total
-// size is back under budget, and appends each eviction to the versions log.
-func (s Store) enforceBudget(budget int64, now time.Time) ([]Eviction, error) {
-	snaps, err := s.allSnapshots()
+// srcPath is the sidecar carrying the snapshot's producer source label.
+func srcPath(snap string) string {
+	return strings.TrimSuffix(snap, ".snap") + ".src"
+}
+
+// budgetItem is one thing the library budget can evict: either a version
+// snapshot file or a legacy migration backup directory.
+type budgetItem struct {
+	ev  Eviction
+	dir bool
+}
+
+// EnforceBudget drops budget items library-wide until their total size is
+// back under budget, and appends each eviction to the versions log. Background
+// maintenance sources (agent backups, attachment cleanups, migration backups)
+// have lower priority than regular document history and are evicted first;
+// within the same priority group the oldest item goes first. This is the
+// single budget executor shared by every snapshot producer.
+func (s Store) EnforceBudget(budget int64, now time.Time) ([]Eviction, error) {
+	items, err := s.budgetItems()
 	if err != nil {
 		return nil, err
 	}
 	var total int64
-	for _, x := range snaps {
-		total += x.Size
+	for _, x := range items {
+		total += x.ev.Size
 	}
-	sort.Slice(snaps, func(i, j int) bool { return snaps[i].At.Before(snaps[j].At) })
+	sort.Slice(items, func(i, j int) bool {
+		bi, bj := isBackground(items[i].ev.Source), isBackground(items[j].ev.Source)
+		if bi != bj {
+			return bi // background (true) sorts ahead of doc history
+		}
+		return items[i].ev.At.Before(items[j].ev.At)
+	})
 	var evicted []Eviction
-	for total > budget && len(snaps) > 0 {
-		oldest := snaps[0]
-		snaps = snaps[1:]
-		rel, _ := os.ReadFile(relPath(oldest.Path))
-		ev := Eviction{At: now, Rel: strings.TrimSpace(string(rel)), Size: oldest.Size, Snap: filepath.Base(oldest.Path)}
-		if err := os.Remove(oldest.Path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	for total > budget && len(items) > 0 {
+		victim := items[0]
+		items = items[1:]
+		if err := s.removeBudgetItem(victim); err != nil {
 			return evicted, err
 		}
-		_ = os.Remove(namePath(oldest.Path))
-		_ = os.Remove(relPath(oldest.Path))
-		total -= oldest.Size
-		evicted = append(evicted, ev)
+		total -= victim.ev.Size
+		evicted = append(evicted, victim.ev)
 	}
 	if len(evicted) > 0 {
 		if err := s.appendEvictionLog(evicted); err != nil {
@@ -287,6 +327,134 @@ func (s Store) enforceBudget(budget int64, now time.Time) ([]Eviction, error) {
 		}
 	}
 	return evicted, nil
+}
+
+// BudgetTotal sums the bytes the budget currently counts: version snapshots
+// plus migration backup directories. It powers the settings suggestion and
+// the one-time over-budget status hint.
+func (s Store) BudgetTotal() (int64, error) {
+	items, err := s.budgetItems()
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, x := range items {
+		total += x.ev.Size
+	}
+	return total, nil
+}
+
+// removeBudgetItem deletes one evicted snapshot or backup directory and its
+// sidecar files; an already missing item counts as success.
+func (s Store) removeBudgetItem(it budgetItem) error {
+	if it.dir {
+		if err := os.RemoveAll(it.ev.Snap); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	if err := os.Remove(it.ev.Snap); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	_ = os.Remove(namePath(it.ev.Snap))
+	_ = os.Remove(relPath(it.ev.Snap))
+	_ = os.Remove(srcPath(it.ev.Snap))
+	return nil
+}
+
+// budgetItems enumerates every budget-managed item: snapshots under the
+// versions directory and legacy migration backup directories under .gedit.
+func (s Store) budgetItems() ([]budgetItem, error) {
+	var items []budgetItem
+	snaps, err := s.allSnapshots()
+	if err != nil {
+		return nil, err
+	}
+	for _, v := range snaps {
+		rel, _ := os.ReadFile(relPath(v.Path))
+		ev := Eviction{
+			At:     v.At,
+			Rel:    strings.TrimSpace(string(rel)),
+			Size:   v.Size,
+			Snap:   v.Path,
+			Source: normalizeSource(v.Source),
+		}
+		items = append(items, budgetItem{ev: ev})
+	}
+	backups, err := s.migrateBackups()
+	if err != nil {
+		return nil, err
+	}
+	items = append(items, backups...)
+	return items, nil
+}
+
+// migrateBackups lists the legacy migration backup directories under
+// <root>/.gedit/migrate-backup-*. Each directory is one budget item owned
+// by the migration producer; its size is the recursive byte count and its
+// priority is background.
+func (s Store) migrateBackups() ([]budgetItem, error) {
+	metaDir := filepath.Join(s.Root, ".gedit")
+	entries, err := os.ReadDir(metaDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []budgetItem
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), "migrate-backup-") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		dir := filepath.Join(metaDir, e.Name())
+		size, err := dirSize(dir)
+		if err != nil {
+			continue
+		}
+		out = append(out, budgetItem{
+			dir: true,
+			ev: Eviction{
+				At:     info.ModTime(),
+				Rel:    e.Name(),
+				Size:   size,
+				Snap:   dir,
+				Source: SourceLegacyMigrate,
+			},
+		})
+	}
+	return out, nil
+}
+
+func dirSize(dir string) (int64, error) {
+	var total int64
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			if info, ierr := d.Info(); ierr == nil {
+				total += info.Size()
+			}
+		}
+		return nil
+	})
+	return total, err
+}
+
+func isBackground(source string) bool {
+	return source != SourceDoc
+}
+
+func normalizeSource(source string) string {
+	if strings.TrimSpace(source) == "" {
+		return SourceDoc
+	}
+	return strings.TrimSpace(source)
 }
 
 // allSnapshots lists every snapshot under the versions directory, newest
@@ -322,11 +490,15 @@ func (s Store) allSnapshots() ([]Version, error) {
 			if !ok {
 				continue
 			}
-			out = append(out, Version{
+			v := Version{
 				Path: filepath.Join(sub, d.Name()),
 				At:   time.Unix(0, nanos),
 				Size: info.Size(),
-			})
+			}
+			if b, err := os.ReadFile(srcPath(v.Path)); err == nil {
+				v.Source = normalizeSource(strings.TrimSpace(string(b)))
+			}
+			out = append(out, v)
 		}
 	}
 	return out, nil
@@ -348,8 +520,12 @@ func (s Store) appendEvictionLog(evicted []Eviction) error {
 		if rel == "" {
 			rel = "?"
 		}
-		if _, err := fmt.Fprintf(f, "%s\trel=%s\tsize=%d\tsnap=%s\n",
-			ev.At.Format(time.RFC3339), rel, ev.Size, ev.Snap); err != nil {
+		source := ev.Source
+		if source == "" {
+			source = SourceDoc
+		}
+		if _, err := fmt.Fprintf(f, "%s\tsource=%s\trel=%s\tsize=%d\tsnap=%s\n",
+			ev.At.Format(time.RFC3339), source, rel, ev.Size, ev.Snap); err != nil {
 			return err
 		}
 	}

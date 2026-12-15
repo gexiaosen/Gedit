@@ -72,6 +72,75 @@ func (a *app) snapshotPolicy() safety.Policy {
 	}
 }
 
+// budgetSuggestFloor is the smallest snapshot budget the suggestion shows,
+// even for an empty library: history needs a little headroom regardless.
+const budgetSuggestFloor = 32 << 20
+
+// suggestedBudgetBytes estimates a snapshot budget for the library from the
+// document volume: one quarter of the document bytes, rounded up to a whole
+// MiB, at least the floor and never above the configured hard cap. It is only
+// a recommendation; the persisted budget (0 = unlimited) is never changed
+// automatically.
+func suggestedBudgetBytes(root string) int64 {
+	return suggestBudget(libraryDocBytes(root))
+}
+
+// suggestBudget turns a document byte total into the recommended snapshot
+// budget: one quarter of the document volume, rounded up to a whole MiB, at
+// least the floor and never above the configured hard cap.
+func suggestBudget(docBytes int64) int64 {
+	v := docBytes / 4
+	if v < budgetSuggestFloor {
+		v = budgetSuggestFloor
+	}
+	v = ((v + (1 << 20) - 1) / (1 << 20)) << 20
+	if v > prefs.MaxVersionBudgetBytes {
+		v = prefs.MaxVersionBudgetBytes
+	}
+	return v
+}
+
+// libraryDocBytes sums the size of regular documents under root, skipping the
+// .gedit metadata directory so history and trash do not count against history.
+func libraryDocBytes(root string) int64 {
+	var total int64
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".gedit" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if info, ierr := d.Info(); ierr == nil {
+			total += info.Size()
+		}
+		return nil
+	})
+	return total
+}
+
+// maybeBudgetHint offers the one-time over-budget status hint: when the
+// persisted budget is unlimited (0) and the snapshots already occupy more than
+// the suggested amount, the status line says so once this session. It never
+// changes the configuration.
+func (a *app) maybeBudgetHint() {
+	if a.budgetHintShown {
+		return
+	}
+	a.budgetHintShown = true
+	if a.root == "" || a.prefs.VersionBudgetBytes > 0 {
+		return
+	}
+	total, err := (safety.Store{Root: a.root}).BudgetTotal()
+	if err != nil || total <= suggestedBudgetBytes(a.root) {
+		return
+	}
+	a.status = i18n.T("hk.budgetOverHint")
+}
+
 // snapshotRetention is how many snapshots a document keeps.
 func (a *app) snapshotRetention() int {
 	if a.prefs.VersionRetention <= 0 {

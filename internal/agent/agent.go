@@ -152,8 +152,9 @@ type ApplyResult struct {
 
 // Runner applies built-in actions against one library root.
 type Runner struct {
-	Root  string
-	logMu sync.Mutex
+	Root        string
+	BudgetBytes int64
+	logMu       sync.Mutex
 }
 
 // New returns a Runner bound to library root.
@@ -436,7 +437,12 @@ func (r *Runner) applyOrganizeTags(params map[string]string) ([]string, string, 
 // writeDoc snapshots the previous bytes and writes the next content atomically.
 func (r *Runner) writeDoc(rel string, old, next []byte) error {
 	if len(old) > 0 {
-		if _, err := (safety.Store{Root: r.Root}).Snapshot(rel, old, 20); err != nil {
+		policy := safety.Policy{
+			Retain:      20,
+			Source:      safety.SourceAgent,
+			BudgetBytes: r.BudgetBytes,
+		}
+		if _, err := (safety.Store{Root: r.Root}).SnapshotPolicy(rel, old, policy); err != nil {
 			return err
 		}
 	}

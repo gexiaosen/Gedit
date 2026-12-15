@@ -157,6 +157,49 @@ func RenameRel(root, oldRel, newRel string) (State, error) {
 	return next, nil
 }
 
+// MoveRel relocates a pinned entry between two libraries: the source root
+// drops oldRel and the destination root gains newRel with the original pin
+// time and order. A document that was not pinned leaves both records alone;
+// the returned bool reports whether a pin actually moved. When both roots
+// are the same library this is a plain rel rewrite.
+func MoveRel(srcRoot, oldRel, dstRoot, newRel string) (bool, error) {
+	oldRel = filepath.ToSlash(filepath.Clean(strings.TrimSpace(oldRel)))
+	newRel = filepath.ToSlash(filepath.Clean(strings.TrimSpace(newRel)))
+	if oldRel == "" || newRel == "" {
+		return false, nil
+	}
+	srcSt := Load(srcRoot)
+	var at int64
+	found := false
+	nextSrc := State{Pins: []Entry{}}
+	for _, e := range srcSt.Pins {
+		if e.Rel == oldRel {
+			found = true
+			at = e.At
+			continue
+		}
+		nextSrc.Pins = append(nextSrc.Pins, e)
+	}
+	if !found {
+		return false, nil
+	}
+	if err := Save(srcRoot, nextSrc); err != nil {
+		return false, err
+	}
+	dstSt := Load(dstRoot)
+	nextDst := State{Pins: []Entry{}}
+	for _, e := range dstSt.Pins {
+		if e.Rel != newRel {
+			nextDst.Pins = append(nextDst.Pins, e)
+		}
+	}
+	nextDst.Pins = append(nextDst.Pins, Entry{Rel: newRel, At: at})
+	if err := Save(dstRoot, nextDst); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 // normalize cleans paths, drops empty or parent-escaping entries, and removes
 // duplicates, keeping the first occurrence.
 func normalize(s State) State {

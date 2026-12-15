@@ -171,6 +171,23 @@ func NormalizeCell(typ FieldType, options []string, input string) (value string,
 	return input, false
 }
 
+// AppendMultiSelect adds option to the stored multi-select value, preserving
+// the existing order and dropping duplicates; an empty option is ignored.
+func AppendMultiSelect(current, option string) string {
+	parts := splitMultiSelect(current)
+	option = strings.TrimSpace(option)
+	if option == "" {
+		return strings.Join(parts, "|")
+	}
+	for _, p := range parts {
+		if p == option {
+			return strings.Join(parts, "|")
+		}
+	}
+	parts = append(parts, option)
+	return strings.Join(parts, "|")
+}
+
 // ValidateCell checks a non-empty input against its field type before a
 // strict write (GUI commit, CLI --apply). An empty value is always valid and
 // stays unset. Select options and relation targets are not validated here:

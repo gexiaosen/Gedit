@@ -110,6 +110,7 @@ func (a *app) bootLibrary() {
 	a.sessionLoaded = true
 	a.purgeExpiredTrash()
 	a.refreshTrash()
+	a.maybeBudgetHint()
 }
 
 // rootName returns the label for the current library: its custom name when

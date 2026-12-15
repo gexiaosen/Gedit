@@ -58,6 +58,7 @@ func (c *cli) cmdAgentRun(argv []string) int {
 	}
 
 	runner := agent.New(c.root)
+	runner.BudgetBytes = c.snapshotPolicy().BudgetBytes
 	plan, err := runner.Plan(action, params, context)
 	if err != nil {
 		return c.failBusiness("%v", err)

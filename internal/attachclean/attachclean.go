@@ -52,11 +52,12 @@ type Candidate struct {
 // Plan is the preview of one cleanup: the files that would move to trash, the
 // number of files that stay referenced, and the bytes the unused set occupies.
 type Plan struct {
-	Root      string      `json:"root"`
-	Unused    []Candidate `json:"unused"`
-	UsedCount int         `json:"used_count"`
-	FreeBytes int64       `json:"free_bytes"`
-	ScannedAt time.Time   `json:"scanned_at"`
+	Root        string      `json:"root"`
+	Unused      []Candidate `json:"unused"`
+	UsedCount   int         `json:"used_count"`
+	FreeBytes   int64       `json:"free_bytes"`
+	ScannedAt   time.Time   `json:"scanned_at"`
+	BudgetBytes int64       `json:"-"`
 }
 
 // ManifestEntry records one moved file so an undo can put it back.
@@ -374,9 +375,15 @@ func Apply(plan *Plan) (*TrashRun, error) {
 	// Snapshot the manifest (and through it the cleanup itself) before the
 	// library is touched again; restoring this snapshot is the record of what
 	// the cleanup moved.
-	snap, err := (safety.Store{Root: plan.Root}).Snapshot("attachments-cleanup/"+trashName, manifestBytes, 20)
-	if err != nil {
-		snap = ""
+	policy := safety.Policy{
+		Retain:      20,
+		Source:      safety.SourceAttachClean,
+		BudgetBytes: plan.BudgetBytes,
+	}
+	res, err := (safety.Store{Root: plan.Root}).SnapshotPolicy("attachments-cleanup/"+trashName, manifestBytes, policy)
+	snap := ""
+	if err == nil {
+		snap = res.Path
 	}
 	run.Manifest = manifest
 	run.Entries = manifest.Entries

@@ -46,15 +46,27 @@
 
 - 悬停展开：拖入文件夹行后悬停 500 ms（`dropExpandDelay`）自动展开该文件夹；指针离开或
   展开完成后重置计时器。
-- 移动：落到文件夹上时调用既有 `internal/docmove` 解析目标，磁盘上真实移动（原子
-  `rename`，复用现有移动/回写路径），随后重扫并保持打开关系更新。
-- 撤销：成功移动压入撤销栈（`safety.KindRename`），状态栏出现「撤销移动」按钮；`⌘Z`
-  走既有文件操作撤销路径。撤销把文件移回原目录，并用同一套解析/存在性检查校验目标。
-- 非法目标高亮：目标逃出库根、目标目录只读（临时目录探测失败）时，行用拒绝底色高亮，
-  松手不移动并在状态栏报错。拖到文档行上沿用既有拒绝行为。
-- 失败回滚：`docmove.Move` 在 rename 失败时不产生半移动文件；源文件保持原位。测试：
-  `nav_panels_test.go::TestF05MoveUndoAndFailedMoveRollback`（成功移动 + 撤销还原 +
-  只读目标失败后源文件与磁盘状态不变）。
+- 移动：落到文件夹上时调用 `internal/docmove` 解析目标，磁盘上真实移动，随后重扫并保持
+  打开关系更新。
+- 跨顶层文件夹移动：文档可从根 A 拖到根 B 下的文件夹。源与目标分别用各自的 root 解析
+  路径（`docmove.ResolveAcross`）；移动优先原子 `rename`，跨文件系统时回退「拷贝 + 大小与
+  SHA-256 校验 + 删除原文件」（`docmove.MoveCross` / `MoveFolderCross`）。撤销把文档搬回
+  原库；评论 sidecar 随文档一起搬到目标库（`comment.Relocate`），置顶记录在两边库分别更新
+  （`pins.MoveRel`），撤销时一并还原。
+- 文件夹拖放：侧栏文件夹行本身可拖动，落到另一个文件夹下完成整树移动；同名文件夹冲突
+  拒绝并提示，拖入自身子树拒绝。
+- 文档树节点拖放：侧栏树节点与搜索结果行都可作为拖拽源；拖动载荷记录所属 root，目标
+  高亮同时匹配相对路径与所属库。
+- 撤销：成功移动压入撤销栈（`safety.KindRename`，带双方 root / rel / sidecar 标记），
+  状态栏出现「撤销移动」按钮；`⌘Z` 走既有文件操作撤销路径，跨根移动由
+  `undoMoveCross` 还原文件、sidecar 与置顶。
+- 非法目标高亮：目标逃出库根、目标目录只读（临时目录探测失败）、同名冲突或自身子树时，
+  行用拒绝底色高亮，松手不移动并在状态栏报错。拖到文档行上沿用既有拒绝行为。
+- 失败回滚：rename 或校验失败时不产生半移动文件；源文件保持原位。测试：
+  `nav_panels_test.go::TestF05MoveUndoAndFailedMoveRollback`、
+  `nav_close_test.go::TestF05CrossRootMoveUndoSidecarAndPins`（跨根移动 + 撤销 + sidecar 与
+  置顶跟随）、`TestF05CrossRootReadOnlyTargetLeavesSource`（只读目标失败且源不动）、
+  `TestF05FolderMoveConflictAndDescendantRejected`（文件夹移动、同名冲突与子树拒绝）。
 
 ## 3. 搜索结果元信息与筛选（E05）
 
