@@ -4,3 +4,6 @@ mygo_windows_*.syso
 .gedit/lock
 .gedit/session.json
 .gedit/settings.json
+
+# release artifacts
+dist/

@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, "feat/**"]
+  pull_request:
+
+# Shared build environment: the module proxy mirrors China runners, and
+# -mod=mod keeps go.sum consistent when a toolchain adds a requirement.
+env:
+  GOPROXY: https://goproxy.cn,direct
+  GOFLAGS: -mod=mod
+
+jobs:
+  test:
+    name: Test (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+            label: linux-amd64
+          - os: macos-14
+            arch: arm64
+            label: darwin-arm64
+          - os: macos-13
+            arch: x86_64
+            label: darwin-x86_64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true # caches GOMODCACHE and the build cache
+
+      # The pid probe and a few other paths split by platform; printing the
+      # environment on failure makes macOS-only regressions quicker to read.
+      - name: Go environment (on failure)
+        if: failure()
+        run: go env
+
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::unformatted files: $unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: go build ./...
+
+      - name: go test
+        run: go test ./... -count=1
+
+      # Race detector runs on every platform, including both macOS arches:
+      # a data race that only shows on darwin must not slip through Linux.
+      - name: go test -race
+        run: go test -race ./...
+
+      - name: Smoke CLI (Linux only)
+        if: matrix.os == 'ubuntu-latest'
+        run: bash scripts/smoke.sh

@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  GOPROXY: https://goproxy.cn,direct
+  GOFLAGS: -mod=mod
+
+# The release job uploads build artifacts and attaches them to the GitHub
+# release for the pushed tag.
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package (${{ matrix.goos }}/${{ matrix.goarch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            runner: ubuntu-latest
+            formats: "tar.gz deb rpm"
+          - goos: darwin
+            goarch: arm64
+            runner: macos-14
+            formats: "tar.gz"
+          - goos: darwin
+            goarch: amd64
+            runner: macos-13
+            formats: "tar.gz"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true
+
+      - name: Go environment (on failure)
+        if: failure()
+        run: go env
+
+      - name: Install packaging tools (Linux)
+        if: matrix.goos == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y dpkg-dev rpm
+
+      - name: Build and package
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          PACKAGE_FORMATS: ${{ matrix.formats }}
+        run: bash scripts/package.sh "${GITHUB_REF_NAME#v}"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gedit-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/${{ github.ref_name#v }}/*
+
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ github.ref_name#v }}/*
+          fail_on_unmatched_files: true
