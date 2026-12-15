@@ -40,7 +40,7 @@ func TestRichRejectsUnsupported(t *testing.T) {
 	for _, src := range []string{
 		`<table><tbody><tr><td><p>x</p></td></tr></tbody></table>`,
 		`<img path=".assets/a.png" height="200"/>`,
-		`<p><span text-color="#ff0000">x</span></p>`,
+		`<p><span text-color="neon">x</span></p>`,
 		`<callout scheme="todo" emoji="📌"><p>x</p></callout>`,
 	} {
 		if _, err := ToRichText(src); err == nil {

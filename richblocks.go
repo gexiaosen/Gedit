@@ -56,7 +56,7 @@ var specialProps = struct {
 
 var bgColorNames = []string{
 	"light-red", "light-orange", "light-yellow", "light-green",
-	"light-blue", "light-purple", "light-gray",
+	"light-blue", "light-purple", "light-pink", "light-gray",
 }
 
 func (a *app) richBlockBar(c *ui.Context) {

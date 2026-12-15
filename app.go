@@ -787,7 +787,7 @@ func (a *app) open(f library.File) {
 			WrapCode:  false,
 			LoadImage: safeImages(a.root),
 			OnLink:    a.openDocLinkURL,
-			Code:      a.queryCodeHook(),
+			Code:      a.codeHooks(),
 		}
 	case library.DataTable:
 		t, err := datatable.Open(a.root, f.Rel)
@@ -876,7 +876,7 @@ func (a *app) buildMarkdown(path string) {
 		WrapCode:   false,
 		LoadImage:  safeImages(filepath.Dir(path)),
 		Extensions: 0,
-		Code:       a.queryCodeHook(),
+		Code:       a.codeHooks(),
 	}
 	a.md.EnableFrontmatter()
 }
@@ -1101,6 +1101,18 @@ func (a *app) srcInput(st *editor.State) func(ui.InputEvent) bool {
 	return func(ev ui.InputEvent) bool {
 		if a.vimSrcInput(ev) {
 			return true
+		}
+		if ev.Kind == ui.InputText {
+			if ev.Text == "/" && slashAtLineStart(st) {
+				a.openPalette(paletteInsert)
+				return true
+			}
+			if ev.Text == "`" && autoFenceCode(st) {
+				return true
+			}
+			if ev.Text == " " && autoFormatSpace(st) {
+				return true
+			}
 		}
 		if a.prefs.SmartPunctuation && ev.Kind == ui.InputText && a.replaceSmartPunct(st, ev.Text) {
 			return true
@@ -2271,6 +2283,7 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 }
 
 func (a *app) docxRichReader(c *ui.Context) {
+	a.checkReminders()
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
 			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Gap(10).Children(func() {
@@ -2296,6 +2309,7 @@ func (a *app) docxRichEditor(c *ui.Context) {
 	ui.Column(c).Grow(1).Children(func() {
 		a.findBar(c)
 		a.richBlockBar(c)
+		a.checkReminders()
 		ui.Row(c).WidthPercent(100).Padding(12, 52, 0, 52).Children(func() {
 			ui.Row(c).Padding(8, 10).Radius(6).Background(bannerColor(t)).Children(func() {
 				ui.Text(c, i18n.T("app.richStructuredHint")).FontSize(11.5).TextColor(t.TextMuted)
