@@ -21,6 +21,7 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 | 数据表 v3 | 10 万行虚拟化（载入 67 ms、排序 42 ms、二次排序 12.5 ms、跳行取窗口 5 µs、常驻堆 14 MiB）；XLSX 读写（标准库 zip+xml，含日期与布尔）；Obsidian `.base` 只读视图；文件夹数据源生成只读表；CLI `table page` / `export-csv` / `export-xlsx` / `import-xlsx` |
 | 数据表 SQLite 后端 | 纯 Go SQLite 驱动随主程序一起链接（不依赖 cgo，macOS 双架构交叉编译通过，体积 +6 MB）；可按表切换 CSV / SQLite 后端，迁移与回退都先快照并留 `migrate-backup-<ts>/`；筛选与排序可下推到 SQL（10 万行筛选约 1.3× 于内存全扫，命中越少优势越大）；Markdown 内嵌 ` ```query ` 只读查询块；`table migrate-sqlite` / `sql` / `export-sqlite` / `query` |
 | 附件与单文件窗口 | 「工具 → 清理未使用附件」扫描引用（跳过代码块、防 `../` 与符号链接逃逸），删除先进 `.gedit/trash/attachments-<ts>/` 并写 manifest（含 SHA256），可撤销；库外单个 `.md`/`.xml` 用独立单文件窗口打开（不参与库锁，侧栏只留大纲与属性），支持「另存到库内」；CLI `attachments unused|clean|undo|list` |
+| 多语言 | 简体中文（默认）/ English / 日本語 / العربية 四套文案（414 个 key），缺翻译回落中文不泄漏 key；`--lang` 参数、设置面板语言项与 `LANG` 三种来源；阿拉伯语整窗 RTL 镜像（侧栏、按钮行、弹层对齐），代码块与 URL 强制 LTR，日期数字随语言格式化；说明见 `docs/I18N.md` |
 | CLI | 新增 `mcp list|call`、`agent run`、`attachments unused|clean|undo|list`、`recent`、`search --lines`、`migrate --dry-run|--apply` |
 | 工程 | GitHub Actions：ubuntu + macos-14 (arm64) + macos-13 (x86_64)，gofmt/vet/build/test/race/冒烟；tag 触发 linux deb/rpm/tar.gz 与 darwin 未签名包；5 个 fuzz 目标；`scripts/bench.sh` |
 
