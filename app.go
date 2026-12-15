@@ -165,6 +165,13 @@ type app struct {
 	dtLocateKey   string
 	dtRelCache    map[string]*datatable.Table
 	dtFilterDraft map[string]string
+	// v3: lazily prepared view for the virtualized flat table, the discovered
+	// Obsidian `.base` external views, the active base name, and the list
+	// state backing the on-demand row window.
+	dtPrepared *datatable.PreparedView
+	dtBases    []*datatable.BaseDef
+	dtBasePick string
+	dtList     ui.ListState
 
 	imageCache map[string]ui.ImageSource
 	tabs       []string
@@ -588,6 +595,9 @@ func (a *app) open(f library.File) {
 	a.dtLocateKey = ""
 	a.dtRelCache = nil
 	a.dtFilterDraft = map[string]string{}
+	a.dtPrepared = nil
+	a.dtBases = nil
+	a.dtBasePick = ""
 
 	a.revealPath(f.Rel)
 	a.rebuildRows()
@@ -660,6 +670,8 @@ func (a *app) open(f library.File) {
 		a.dtSortCol = t.DefaultSortColumn()
 		a.dtSortDesc = t.DefaultSortDesc()
 		a.initDtViewState(t)
+		a.dtPrepared = nil
+		a.dtBases = datatable.DiscoverBases(a.root)
 		a.recordDiskSig(f.Path)
 	}
 	a.commentThreads = a.loadComments(f)

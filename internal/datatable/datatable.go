@@ -98,6 +98,15 @@ type Table struct {
 	Rows         [][]string
 	meta         *Meta
 	formulaCache map[int]*compiledFormula
+
+	// readOnly marks sources that are virtual or external: folder listings
+	// and imported snapshots cannot be edited back through the table model.
+	readOnly bool
+	// cacheValid / colKeys / rankCache back the prepared-view indexes; the
+	// cache is dropped by every mutator (see invalidateCache).
+	cacheValid bool
+	colKeys    map[int][]colKey
+	rankCache  map[string][]int
 }
 
 // ViewRow is one row shown in a filtered, sorted view; Idx is its index
@@ -425,10 +434,14 @@ func Load(root, rel string) (*Table, error) {
 		return nil, err
 	}
 	meta, _ := LoadMeta(root, rel)
-	t := &Table{Rel: rel, Rows: rows, meta: meta}
+	t := &Table{Rel: rel, Rows: rows, meta: meta, cacheValid: true}
 	t.Fields = resolveFields(header, rows, meta)
 	return t, nil
 }
+
+// ReadOnly reports whether the table refuses cell, row and column mutation.
+// Virtual sources such as a folder listing are read-only by construction.
+func (t *Table) ReadOnly() bool { return t.readOnly }
 
 // DefaultSortColumn returns the persisted default sort column index, or -1
 // when the stored name does not match a current column.
@@ -643,19 +656,28 @@ func (t *Table) rowPhysical(full []string) []string {
 	return out
 }
 
-// AddRow appends an empty row and returns its index.
+// AddRow appends an empty row and returns its index. A read-only table
+// refuses and returns -1 without touching the stored rows.
 func (t *Table) AddRow() int {
+	if t.readOnly {
+		return -1
+	}
 	row := make([]string, t.physicalWidth())
 	t.Rows = append(t.Rows, row)
+	t.invalidateCache()
 	return len(t.Rows) - 1
 }
 
 // RemoveRow drops the row at index i.
 func (t *Table) RemoveRow(i int) error {
+	if t.readOnly {
+		return errors.New("只读数据源，不能删除行")
+	}
 	if i < 0 || i >= len(t.Rows) {
 		return fmt.Errorf("行序号超出范围: %d", i)
 	}
 	t.Rows = append(t.Rows[:i], t.Rows[i+1:]...)
+	t.invalidateCache()
 	return nil
 }
 
@@ -665,18 +687,25 @@ func (t *Table) SetCell(row, col int, value string) error {
 	if row < 0 || row >= len(t.Rows) || col < 0 || col >= len(t.Fields) {
 		return fmt.Errorf("单元格超出范围: %d,%d", row, col)
 	}
+	if t.readOnly {
+		return errors.New("只读数据源，不能编辑单元格")
+	}
 	if t.Fields[col].Type == TypeFormula {
 		return errors.New("公式列只读")
 	}
 	full := t.rowFull(t.Rows[row])
 	full[col] = value
 	t.Rows[row] = t.rowPhysical(full)
+	t.invalidateCache()
 	return nil
 }
 
 // AddField appends a column with the given type and options. A physical
 // column pads every existing row; a formula column stays virtual.
 func (t *Table) AddField(name, typ string, options []string, width float32) error {
+	if t.readOnly {
+		return errors.New("只读数据源，不能新增字段")
+	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return errors.New("字段名不能为空")
@@ -700,11 +729,15 @@ func (t *Table) AddField(name, typ string, options []string, width float32) erro
 			t.Rows[i] = pad(t.Rows[i], t.physicalWidth())
 		}
 	}
+	t.invalidateCache()
 	return nil
 }
 
 // RenameField changes a column's name.
 func (t *Table) RenameField(i int, name string) error {
+	if t.readOnly {
+		return errors.New("只读数据源，不能重命名字段")
+	}
 	if i < 0 || i >= len(t.Fields) {
 		return errors.New("字段序号超出范围")
 	}
@@ -713,12 +746,16 @@ func (t *Table) RenameField(i int, name string) error {
 		return errors.New("字段名不能为空")
 	}
 	t.Fields[i].Name = name
+	t.invalidateCache()
 	return nil
 }
 
 // RemoveField drops a column from the fields and, for a physical column,
 // from every stored row.
 func (t *Table) RemoveField(i int) error {
+	if t.readOnly {
+		return errors.New("只读数据源，不能删除字段")
+	}
 	if i < 0 || i >= len(t.Fields) {
 		return errors.New("字段序号超出范围")
 	}
@@ -733,11 +770,15 @@ func (t *Table) RemoveField(i int) error {
 			}
 		}
 	}
+	t.invalidateCache()
 	return nil
 }
 
 // SetFieldType changes a column's type and select options.
 func (t *Table) SetFieldType(i int, typ string, options []string) error {
+	if t.readOnly {
+		return errors.New("只读数据源，不能修改字段类型")
+	}
 	if i < 0 || i >= len(t.Fields) {
 		return errors.New("字段序号超出范围")
 	}
@@ -746,5 +787,6 @@ func (t *Table) SetFieldType(i int, typ string, options []string) error {
 	}
 	t.Fields[i].Type = FieldType(typ)
 	t.Fields[i].Options = append([]string(nil), options...)
+	t.invalidateCache()
 	return nil
 }
