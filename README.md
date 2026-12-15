@@ -1,8 +1,29 @@
 # Gedit
 
-Gedit 是一个本地优先的 Markdown 与 DocxXML 笔记编辑器，用 Go + MyGo 写成，兼容 Quiet 的文档库格式。当前是 **0.2.1**（GPL-3.0）：同时打开多个库，文档可置顶、可在侧栏拖放移动；Markdown 所见即所得编辑与源码无损编辑，DocxXML 结构化阅读、常见块富文本编辑（Callout、图片属性、附件、文字色）、复杂块源码编辑与逐字节写回；文档可加评论与回复；`.csv` 文件以数据表网格编辑；子文档链接与特殊块不丢内容；导出 HTML / Markdown / PDF / 打印，导入 Obsidian / Logseq / Typora 等文件夹；标签、别名、图标、封面、字数统计与模板占位符齐全；浅色/深色/跟随系统、字号、行高、页宽、打字机、段落聚焦可调；全库搜索支持正则与拼音；版本快照、回收站、原子写与文件操作撤销；另有功能对齐 GUI 的 `gedit` 命令行。
+Gedit 是一个本地优先的 Markdown 与 DocxXML 笔记编辑器，用 Go + MyGo 写成，兼容 Quiet 的文档库格式。当前是 **0.2.2**（GPL-3.0）：同时打开多个库，文档可置顶、可在侧栏拖放移动；Markdown 所见即所得编辑与源码无损编辑，DocxXML 结构化阅读、常见块富文本编辑（Callout、图片属性、附件、文字色）、复杂块源码编辑与逐字节写回；文档可加评论与回复；`.csv` 文件以数据表网格编辑；子文档链接与特殊块不丢内容；导出 HTML / Markdown / PDF / 打印，导入 Obsidian / Logseq / Typora 等文件夹；标签、别名、图标、封面、字数统计与模板占位符齐全；浅色/深色/跟随系统、字号、行高、页宽、打字机、段落聚焦可调；全库搜索支持正则与拼音；版本快照、回收站、原子写与文件操作撤销；另有功能对齐 GUI 的 `gedit` 命令行。
 
 UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不带圆角的白色纸面。
+
+**0.2.2**：模板/编辑选项/缩放、评论 CLI、文件夹视图、HTML 只读、自启动、自定义 CSS、CJK 字体、MCP server 与插件骨架、Git 镜像备份、GFM 表格降级、拼写与 Vim 补齐。
+
+## 0.2.2 新增
+
+| 功能 | 入口（GUI/CLI） | 文档链接 |
+|---|---|---|
+| 模板保存与模板 CLI | GUI：属性/导出菜单「存为模板」弹窗、命令面板 `cmd:template`；CLI `gedit template list\|save\|new` | `docs/TEMPLATES.md` |
+| 编辑行为开关 | GUI：外观面板「编辑」分组；CLI `gedit prefs get\|set\|--json` | `docs/EDITING-OPTIONS.md` |
+| 正文缩放 | GUI：`⌘=` / `⌘-` / `⌘0`（Linux Ctrl 同位）；偏好 `bodyZoom` | `docs/EDITING-OPTIONS.md` |
+| 评论 CLI | CLI `gedit comment list\|add\|reply\|resolve\|reopen\|delete\|react`（与 GUI 共用 sidecar/`<comments>` 存储） | `docs/COMMENTS-CLI.md` |
+| 文件夹卡片/列表视图 | GUI：侧栏文件夹进入文件夹页，卡片/列表布局与排序列切换（升降序） | `docs/VIEWS-AUTOSTART-CSS.md` |
+| `.html` 只读 | GUI：HTML 阅读视图 + 查看源码 + 禁编辑提示条；CLI `cat`/`export` 走 HTML 正文提取 | `docs/VIEWS-AUTOSTART-CSS.md` |
+| 登录自启动 | GUI：启动项开关（darwin/linux；其它平台置灰） | `docs/VIEWS-AUTOSTART-CSS.md` |
+| 自定义 CSS 主题 | GUI：`<库>/.gedit/themes/*.css`；CLI `gedit theme list\|apply\|path` | `docs/VIEWS-AUTOSTART-CSS.md` |
+| CJK 字体标注与下载 | GUI：字体列表 CJK 标注；CLI `gedit font download noto-sans-sc\|noto-serif-sc` | `docs/SIYUAN-MCP-BACKUP.md` |
+| MCP server 与插件骨架 | CLI `gedit mcp serve`；`gedit plugin install claude\|codex [--print\|--write]` | `docs/SIYUAN-MCP-BACKUP.md` |
+| 思源工作空间导入 | GUI：导入菜单「思源笔记…」；CLI `gedit import siyuan <工作空间> --dest <库> [--dry-run\|--apply] [--json]` | `docs/SIYUAN-MCP-BACKUP.md` |
+| Git 镜像备份 | CLI `gedit backup mirror <目标> [--apply]`；`gedit backup git --init\|--commit\|--status` | `docs/SIYUAN-MCP-BACKUP.md` |
+| GFM 表格降级与列宽自适应 | GUI：表格菜单「合并单元格（转数据表）」导出 `.csv`；数据表「列宽自适应」 | `docs/TABLES-GFM.md` |
+| 拼写与 Vim 补齐 | GUI：源码编辑器拼写建议排序与专名抑制；Vim 文本对象、`>> << ~ J`、Ctrl-d/u | `docs/EDITING.md` |
 
 ## 0.2.1 新增
 
@@ -18,7 +39,7 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 | MCP 与 Agent 面板 | stdio MCP 客户端（`Content-Length` 帧、4 MiB 上限、30 s 超时、握手与 tools/resources/prompts）；内置 Agent 动作 read-doc / search-library / replace-text / new-doc / insert-block / organize-tags，dry-run 预览差异，应用走快照 + 原子写，写操作记账到 `agent-log.jsonl` |
 | 导航与搜索 | 文档内 `[TOC]` / `<!-- toc -->` 渲染目录块，文末自动列出子页面（反链推导，可在侧栏懒展开）；跨库「最近浏览」20 条（`⌘K` 面板与 `gedit recent`）；全库搜索逐行命中元信息（行号、片段、同文件折叠）与 `gedit search --lines` |
 | 组件库 | `internal/ui/components` 21 个基础控件（按钮/输入/弹层/反馈/导航）带变体矩阵与共享主题 token，`⌘⇧G` 打开应用内画廊逐项预览 |
-| 数据表 v3 | 10 万行虚拟化（载入 67 ms、排序 42 ms、二次排序 12.5 ms、跳行取窗口 5 µs、常驻堆 14 MiB）；XLSX 读写（标准库 zip+xml，含日期与布尔）；Obsidian `.base` 只读视图；文件夹数据源生成只读表；CLI `table page` / `export-csv` / `export-xlsx` / `import-xlsx` |
+| 数据表 v3 | 10 万行虚拟化（载入 67 ms、排序 42 ms、二次排序 12.5 ms、跳行取窗口 5 µs；Go 堆载入后 ~15 MiB、带排序缓存 ~21 MiB，实测 `internal/datatable/memory_test.go`；GUI 进程 RSS 高水位约 680–700 MiB，为 mygo 运行时/GPU/字体/帧缓冲开销，不属于 Go 堆口径，实测 `docs/QA-A18.md`）；XLSX 读写（标准库 zip+xml，含日期与布尔）；Obsidian `.base` 只读视图；文件夹数据源生成只读表；CLI `table page` / `export-csv` / `export-xlsx` / `import-xlsx` |
 | 数据表 SQLite 后端 | 纯 Go SQLite 驱动随主程序一起链接（不依赖 cgo，macOS 双架构交叉编译通过，体积 +6 MB）；可按表切换 CSV / SQLite 后端，迁移与回退都先快照并留 `migrate-backup-<ts>/`；筛选与排序可下推到 SQL（10 万行筛选约 1.3× 于内存全扫，命中越少优势越大）；Markdown 内嵌 ` ```query ` 只读查询块；`table migrate-sqlite` / `sql` / `export-sqlite` / `query` |
 | 附件与单文件窗口 | 「工具 → 清理未使用附件」扫描引用（跳过代码块、防 `../` 与符号链接逃逸），删除先进 `.gedit/trash/attachments-<ts>/` 并写 manifest（含 SHA256），可撤销；库外单个 `.md`/`.xml` 用独立单文件窗口打开（不参与库锁，侧栏只留大纲与属性），支持「另存到库内」；CLI `attachments unused|clean|undo|list` |
 | 多语言 | 简体中文（默认）/ English / 日本語 / العربية 四套文案（414 个 key），缺翻译回落中文不泄漏 key；`--lang` 参数、设置面板语言项与 `LANG` 三种来源；阿拉伯语整窗 RTL 镜像（侧栏、按钮行、弹层对齐），代码块与 URL 强制 LTR，日期数字随语言格式化；说明见 `docs/I18N.md` |
@@ -76,10 +97,18 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 - `I4-30` 拼写与 Vim（0.2.1）：内置高频词库、波浪线、建议与用户词典；源码编辑器 Vim 常用移动/插入/修改/撤销/搜索/`:w :q` 命令，Normal 模式绕过输入法，说明见 `docs/EDITING.md`
 - `I4-31` MCP 与 Agent（0.2.1）：本地 stdio MCP 客户端与内置 Agent 动作，dry-run 预览、快照落盘、操作记账；CLI `mcp list|call`、`agent run`
 - `I4-32` 工程与发布（0.2.1）：CI 覆盖 ubuntu 与 macOS 双架构，tag 出 linux deb/rpm/tar.gz 与 darwin 未签名包；fuzz 目标 5 个；`gedit migrate` 从旧布局迁移
-- `I4-33` 数据表 v3（0.2.1）：扁平表虚拟化窗口（10 万行载入 67 ms、跳行取窗口 5 µs、常驻堆 14 MiB），列值排序缓存；XLSX 导入导出用标准库 zip+xml 实现，日期按 numFmt 识别；Obsidian `.base` 只读视图；文件夹数据源生成只读表
+- `I4-33` 数据表 v3（0.2.1，口径按 0.2.2 复核）：扁平表虚拟化窗口（10 万行载入 67 ms、跳行取窗口 5 µs；Go 堆载入后 ~15 MiB、带排序缓存 ~21 MiB，实测 `internal/datatable/memory_test.go`；GUI 进程 RSS 高水位约 680–700 MiB，为 mygo 运行时/GPU/字体/帧缓冲开销，不属于 Go 堆口径，实测 `docs/QA-A18.md`），列值排序缓存；XLSX 导入导出用标准库 zip+xml 实现，日期按 numFmt 识别；Obsidian `.base` 只读视图；文件夹数据源生成只读表
 - `I4-35` 数据表 SQLite 后端（0.2.1）：纯 Go SQLite 驱动默认链接，按表可在 CSV 与 SQLite 之间迁移/回退（先快照 + 备份目录），筛选排序可下推 SQL，Markdown 内嵌 ` ```query ` 只读查询块；CLI `table migrate-sqlite` / `sql` / `export-sqlite` / `query`，说明见 `docs/SQLITE-TABLES.md`
 - `I4-36` 附件清理与库外单文件窗口（0.2.1）：未引用附件进回收站目录并写 manifest（含 SHA256）可撤销；库外 `.md`/`.xml` 以独立单文件窗口打开，不参与库锁，可另存到库内；CLI `attachments unused|clean|undo|list`，说明见 `docs/ATTACHMENTS-EXTERNAL.md`
 - `I4-34` 组件库（0.2.1）：`internal/ui/components` 提供按钮、输入、弹层、反馈、导航五组共 21 个控件与共享 token，`⌘⇧G` 画廊页展示各状态，清单见 `docs/COMPONENTS.md`
+- `I5-37` 模板与模板 CLI（0.2.2，已完成）：当前文档可存为库模板（冲突覆盖或另存副本），命令面板 `cmd:template` 与 CLI `template list|save|new`；模板目录 `<库>/.gedit/templates/<name>.md`；说明见 `docs/TEMPLATES.md`
+- `I5-38` 编辑行为开关与正文缩放（0.2.2，已完成）：自动保存延迟、智能标点、Tab 宽、软换行、粘贴纯文本、自动配对、代码换行缩进走库偏好与 CLI `prefs get|set|--json`；正文缩放 `⌘=`/`⌘-`/`⌘0` 持久化 bodyZoom；说明见 `docs/EDITING-OPTIONS.md`
+- `I5-39` 评论 CLI（0.2.2，已完成）：`comment list|add|reply|resolve|reopen|delete|react`，与 GUI 共用 sidecar/`<comments>` 存储与块锚点；说明见 `docs/COMMENTS-CLI.md`
+- `I5-40` 文件夹视图与 HTML 只读（0.2.2，已完成）：文件夹页卡片/列表布局，按名称/修改时间/大小/标签排序；`.html`/`.htm` 只读打开、查看源码，库搜索与 CLI 纳入正文；说明见 `docs/VIEWS-AUTOSTART-CSS.md`
+- `I5-41` 自启动、自定义 CSS 与 CJK 字体（0.2.2，已完成）：darwin/linux 登录项幂等注册与启动对账；`<库>/.gedit/themes/*.css` 仅 `:root` 自定义属性映射现有 token，CLI `theme list|apply|path`；字体列表 CJK 标注，`font download noto-sans-sc|noto-serif-sc`；说明见 `docs/VIEWS-AUTOSTART-CSS.md` 与 `docs/SIYUAN-MCP-BACKUP.md`
+- `I5-42` MCP server、插件骨架与 Git 镜像备份（0.2.2，已完成）：`gedit mcp serve` 6 个工具（写操作默认 dry-run），`plugin install claude|codex` 生成配置片段；`backup mirror` 增量清单备份与 `backup git` 本地快照；说明见 `docs/SIYUAN-MCP-BACKUP.md`
+- `I5-43` 思源真实 `.sy` 导入（0.2.2，已完成部分）：`import siyuan <工作空间> --dest <库> [--dry-run|--apply] [--json]`，块数组 + `NodeDocument` 根 + PascalCase 字段；专用块降级文本、数据库块（NodeAttributeView）不导入只记报告
+- `I5-44` GFM 表格降级、拼写与 Vim 补齐（0.2.2，已完成）：GFM 表格可转数据表（导出 `.csv` + 注释、可撤销），数据表列宽自适应；拼写大小写变体/重复字母/专名抑制与建议排序补齐；Vim 文本对象与 `>> << ~ J`、Ctrl-d/u 补齐；说明见 `docs/TABLES-GFM.md`、`docs/EDITING.md`
 - `.excalidraw` 显示为“不支持”，不渲染、不写入
 
 ## 运行

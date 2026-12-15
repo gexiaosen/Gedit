@@ -7,6 +7,7 @@
 - 优先级：P0 日常使用主路径；P1 近期闭环；P2 中下一批；P3 后置/外观/工程。工作量：S ≤ 0.5 人日，M 1–2 人日，L 3+ 人日，XL 独立批次。
 - 统计（a14 时点，不含不做/暂缓 16 项）：已有 22、部分 18、缺失 68、未确认 6；P0 8、P1 19、P2 46、P3 41。
 - 统计（a17，master `32545a6`；不含不做/暂缓 16 项）：已有 49（含 Gedit 反向额外 2）、部分 44、进行中 2、缺失 16、未确认 3；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。机器可读版本见 `quiet-gap.tsv`。
+- 统计（0.2.2，master `4166b21` 批次；不含不做/暂缓 16 项）：已有 58（含 Gedit 反向额外 2）、部分 47、进行中 2、缺失 4、未确认 3；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。机器可读版本见 `quiet-gap.tsv`。
 
 ## 0. 明确不做 / 暂缓（只标注，不计缺口）
 
@@ -376,4 +377,52 @@
 | Z11 | 打字机模式 | 缺失 | 已有 | `appearance.go:applyTypewriter;internal/prefs/prefs.go:Typewriter` | 滚动跟随；S |
 | Z12 | 段落聚焦 | 缺失 | 已有 | `appearance.go:ParagraphFocus;internal/prefs/prefs.go:ParagraphFocus` | 段落高亮；S |
 
-状态未变但本轮细化口径的部分项：B02 Callout（颜色/emoji 往返，类型/标题/折叠未结构化）、B03 代码块属性、B04 表格合并/拆分/列宽与表头已有，底色/垂直对齐/表标题未做、B05 图片宽/对齐/图注/比例已有，裁剪/远程图未做、B13 预设命名色往返，自定义色未做、E10 大纲偏好未持久化、H02 保留份数与最小间隔可配，库预算未做、Z05 fuzz/基准/CI/migrate/许可备注已有，Windows 与完整三平台 CI 未做。详见 tsv 建议列与 evidence 列。
+状态未变但本轮细化口径的部分项：B02 Callout（颜色/emoji 往返，类型/标题/折叠未结构化）、B03 代码块属性、B04 表格合并/拆分/列宽与表头已有，底色/垂直对齐/表标题未做、B05 图片宽/对齐/图注/比例已有，裁剪/远程图未做、B13 预设命名色往返，自定义色未做、E10 大纲偏好未持久化、H02 保留份数与最小间隔可配，库预算未做。详见 tsv 建议列与 evidence 列。
+
+## 16. 0.2.2 重核说明（master `4166b21` 批次，第三次重核）
+
+本轮只改文档与缺口口径，未改 Go 代码；每条状态变更前均在仓库内 `grep`/`ls` 核实实现存在，找不到实现的条目不改状态。下表「更新前」为 tsv 的 a17 快照状态；未列出的行维持 a17 结论。
+
+| 编号 | 名称 | 更新前 | 0.2.2 状态 | 证据 | 备注 |
+|---|---|---|---|---|---|
+| F03 | 文件夹页卡片叠/列表视图、按列排序 | 缺失 | 已有 | `folderview.go:folderModel`、`folderview.go:sortFolderFiles`、`docs/VIEWS-AUTOSTART-CSS.md` §1 | 卡片/列表两种布局，按名称/修改时间/大小/标签排序（升降序）；2000 文件模型构建 911 µs，虚拟化只渲染可视区 |
+| F09 | `.html` 页面只读打开 | 缺失 | 已有 | `htmlview.go:htmlView`、`internal/htmltext/htmltext.go:Extract`、`internal/library/library.go:171`、`search.go:70`、`cmd/gedit/output.go:111` | HTML Kind 只读：去标签提取正文、`<title>` 取标题、查看源码与禁编辑提示条；库搜索与 CLI `cat`/`export` 纳入 HTML 正文 |
+| P08 | 保存当前文档为模板 | 缺失 | 已有 | `internal/props/props.go:SaveTemplate`、`docprops.go:saveAsTemplate`、`cmd/gedit/template.go`、`docs/TEMPLATES.md` | GUI 存模板弹窗（冲突覆盖/另存副本）、命令面板 `cmd:template`、CLI `template save`；模板不保留 front matter |
+| I03 | 导入思源笔记工作空间（数据库→数据表） | 缺失 | 部分 | `internal/importer/siyuan_real.go:convertSiyuanReal`、`cmd/gedit/import.go:siyuan`、`docs/SIYUAN-MCP-BACKUP.md` §1 | 真实 `.sy` 块数组 + `NodeDocument` 根 + PascalCase 字段导入已有；专用块降级文本、数据库块（NodeAttributeView）不导入只记报告；数据库→数据表未做 |
+| R03 | 评论 CLI（增删改查/解决） | 缺失 | 已有 | `cmd/gedit/comment.go`、`internal/comment/comment.go`、`docs/COMMENTS-CLI.md` | `comment list\|add\|reply\|resolve\|reopen\|delete\|react`，`--state`、`--json`；与 GUI 共用 sidecar/`<comments>` 存储与三级块锚点 |
+| X06 | MCP server | 部分 | 已有 | `internal/mcp/server.go:NewServer`、`internal/mcp/server.go:tools`、`cmd/gedit/mcp.go:serve`、`docs/SIYUAN-MCP-BACKUP.md` §2 | `gedit mcp serve`，6 个工具；写操作默认 dry-run、`apply:true` 才落盘；stdio 同时支持换行分隔 JSON 与 Content-Length 帧 |
+| X09 | Claude Code / Codex 插件集成 | 缺失 | 已有 | `cmd/gedit/plugin.go`、`internal/mcp/plugin.go`、`docs/SIYUAN-MCP-BACKUP.md` §2 | `plugin install claude\|codex [--print\|--write]` 生成 `.mcp.json` / TOML 片段与 AGENTS.md 建议块 |
+| Z04 | 本地镜像/Git 远程备份（git push） | 缺失 | 部分 | `internal/backup/backup.go:Mirror`、`internal/backup/backup.go:Git`、`cmd/gedit/backup.go`、`docs/SIYUAN-MCP-BACKUP.md` §3 | `backup mirror` 增量清单备份与 `backup git --init\|--commit\|--status` 本地快照已有；远程 git push 未做 |
+| Z09 | 编辑器行为开关：自动配对/智能标点/粘贴纯文本/代码换行缩进等 | 缺失 | 部分 | `internal/prefs/prefs.go:AutoSaveMs` 等 7 个键、`cmd/gedit/prefs.go`、`docs/EDITING-OPTIONS.md` | autoSaveMs/smartPunctuation/tabWidth/softWrap/pastePlainText/autoPair/codeWrapIndent 已有；受 MyGo 无逐键钩子限制，部分开关仅源码编辑器生效；CJK 间距、退格回标题、自动计算未做 |
+| Z13 | 正文放大缩放（只放大正文） | 缺失 | 已有 | `app.go:zoomBy`、`app.go:resetZoom`、`internal/prefs/prefs.go:BodyZoom`、`docs/EDITING-OPTIONS.md` | ⌘=/⌘-/⌘0（Linux Ctrl 同位），0.8–1.6 步进 0.1，持久化 bodyZoom，与字号/页宽正交 |
+| A02 | 自定义 CSS 主题 | 缺失 | 部分 | `internal/ctheme/ctheme.go:Parse`、`theme_app.go`、`cmd/gedit/theme.go`、`docs/VIEWS-AUTOSTART-CSS.md` §4 | 仅 `:root` 自定义属性映射现有 token（含 `--code-bg`/`--mono-font`/`--body-scale` 有限映射）；不引入 Web 渲染，选择器与完整 CSS 渲染不做 |
+| A04 | 按需下载文档 CJK 字体 | 缺失 | 已有 | `internal/fontstore/fontstore.go:IsCJK`、`internal/fontstore/fontstore.go:Download`、`cmd/gedit/font.go`、`docs/SIYUAN-MCP-BACKUP.md` §4 | 列表 CJK 标注 + `font download noto-sans-sc\|noto-serif-sc`（魔数校验、装用户字体目录、字节不随包分发）；仅两款 Noto CJK |
+| W07 | 系统启动项 | 缺失 | 部分 | `internal/autostart/autostart.go:Enable`、`internal/autostart/autostart.go:Reconcile`、`main.go:57`、`docs/VIEWS-AUTOSTART-CSS.md` §3 | darwin/linux 登录项已有、幂等、启动对账；windows 等其它平台开关置灰；快速笔记专属自启配置未做 |
+| Z05 | 性能/测试/fuzz/基准/三平台 CI/迁移/许可收尾 | 部分 | 已有 | `.github/workflows/ci.yml` windows + fuzz 矩阵、`.github/workflows/release.yml` windows、`scripts/build-all.sh`、`cmd/gedit/migrate.go:79`、`docs/LICENSE-NOTES.md`、`docs/bench-20261215-135114.txt` | 三平台构建与发布、5 目标 fuzz 矩阵、bench 报告、migrate 文案、GPL-3.0 许可口径与图标/名称说明已有 |
+| B04 | 表格合并单元格/列宽/底色/对齐/表头/表标题 | 部分 | 部分 | `internal/datatable/autosize.go:SuggestColumnWidths`、`tablecsv.go:convertTableToDataTable`、`docs/TABLES-GFM.md` | GFM 表格可转数据表（导出 `.csv` + 注释、可撤销）、数据表列宽自适应已有；单元格底色、垂直对齐、表标题仍未做 |
+| X04 | CLI 评论/历史版本/回收站/属性/格式转换/替换文本/间距整理 | 部分 | 部分 | `cmd/gedit/comment.go`（新增） | 评论 CLI 本轮补齐；间距整理仍未做，其余维持 a17 口径 |
+| X05 | CLI 导出/资产清理/模板保存/指南导入 | 部分 | 部分 | `cmd/gedit/template.go:save`（新增） | 模板保存 CLI 本轮补齐；指南导入仍未做 |
+| Z06 | 拼写/语法检查 | 部分 | 部分 | `internal/spell/spell.go`、`internal/spell/assets/words.txt.gz` | 大小写变体/重复字母折叠/编辑距离 1/专名抑制/建议排序补齐，假阳性回归通过；中文分词与语法检查未做 |
+| Z07 | Vim 模式/Vim IME | 部分 | 部分 | `internal/vim/vim.go`、`docs/EDITING.md` | 文本对象、`dw/de/db/d}/d{`、`yw/ye/yb`、`cw/ce/cb`、`>> << ~ J`、Ctrl-d/u 补齐；数字重复、`.` 重复、y 文本对象、寄存器未做 |
+
+### 本轮消掉的缺口
+
+- 缺失转已有 7 项：F03 文件夹视图、F09 HTML 只读、P08 保存模板、R03 评论 CLI、X09 插件骨架、Z13 正文缩放、A04 CJK 字体下载。
+- 缺失转部分 5 项：I03 思源导入、Z04 备份、Z09 编辑行为开关、A02 自定义 CSS、W07 自启动。
+- 部分转已有 2 项：X06 对外 MCP server、Z05 工程与发布收尾。
+
+### 剩余 4 项缺失及理由
+
+| 编号 | 缺口 | 处置 | 理由 |
+|---|---|---|---|
+| X10 | CLI/应用匿名统计开关 | 保持缺失（隐私默认，不构成数据缺口） | Gedit 不采集任何匿名统计，与 Quiet 的 usage 计数口径不同；无计划加回采集 |
+| Z01 | 应用内更新检查/下载安装/签名校验/更新日志 | 保持缺失（后置） | 暂无自动更新管线；当前由打包发布流程交付，更新检查与签名校验留到正式发布批次 |
+| Z02 | 崩溃报告开关 | 保持缺失（隐私默认，不构成数据缺口） | 与 X10 同口径：不采集崩溃上报，崩溃现场留在本地日志 |
+| Z03 | 开始指南导入 | 保持缺失（后置，S） | 首启引导文档非主路径；导入机制通用目录已覆盖，需要时可按 S 工作量补 |
+
+### 未变更的边界
+
+- 不做：画板（D01–D09/B13/F18/H06）、分栏 B10、LaTeX B11、Mermaid B12、无障碍专项 J09、多人协作 R06；导入含上述内容时源码原样保留、不渲染。
+- 暂缓：I7 同步 v1/v2/v3（G01–G10、R04、R05）、I8 iPad/iPhone/Android/Web（I13–I17、C12），按路线图排在桌面本地闭环与发布质量稳定之后。
+- 进行中 2 项：A06 界面多语言、A07 阿拉伯语 RTL/Bidi；本轮只清理已接入四语言内的字面量残留（评论徽章、分屏/编辑/属性按钮、CLI 帮助），其余语言与专项未做，状态仍记进行中。
+- 未确认 3 项：B14 脚注编辑路径、B16 Markdown 自动触发与 `/` 菜单、I10 DocxXML/HTML 结构粘贴；需在对应批次开工前先核 Quiet 源码或跑冒烟确认。
