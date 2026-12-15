@@ -264,6 +264,9 @@ type app struct {
 	commentNewText    string
 	commentPending    string
 	commentWhole      bool
+	commentAnchor     *comment.Anchor
+	commentResolved   map[string]comment.Resolved
+	commentDocSig     string
 	commentDeleteOpen bool
 	commentDeleteID   string
 	commentErr        string
@@ -564,6 +567,9 @@ func (a *app) open(f library.File) {
 	a.commentNewText = ""
 	a.commentPending = ""
 	a.commentWhole = false
+	a.commentAnchor = nil
+	a.commentResolved = nil
+	a.commentDocSig = ""
 	a.commentDeleteOpen = false
 	a.commentDeleteID = ""
 	a.commentErr = ""
@@ -2545,7 +2551,10 @@ func (a *app) documentHeader(c *ui.Context) {
 			if ui.Button(c, label).Clicked() {
 				a.outlineOpen = !a.outlineOpen
 			}
-			if ui.Button(c, fmt.Sprintf("评论 · %d", a.unresolvedComments())).Clicked() {
+			open, solved, orphan := a.commentCounts()
+			badge := ui.Button(c, fmt.Sprintf("评论 · %d", open))
+			badge.Tooltip(fmt.Sprintf("未解决 %d / 已解决 %d / 已失效 %d", open, solved, orphan))
+			if badge.Clicked() {
 				a.toggleComments()
 			}
 			a.insertDocLinkMenu(c)

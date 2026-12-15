@@ -79,6 +79,49 @@ func TestFlushCommentsMarkdownSidecarPersistsAndDeletes(t *testing.T) {
 	}
 }
 
+func TestFilteredThreadsSortByAnchorBlockAndRange(t *testing.T) {
+	a := &app{kind: library.Markdown}
+	mk := func(id string, at int64) *comment.Thread {
+		return &comment.Thread{ID: id, Replies: []comment.Reply{{ID: "r" + id, Author: "我", At: at, Text: "x"}}}
+	}
+	c1, c2, c3, c4 := mk("c1", 2), mk("c2", 3), mk("c3", 4), mk("c4", 5)
+	a.commentThreads = []*comment.Thread{c1, c2, c3, c4}
+	a.commentResolved = map[string]comment.Resolved{
+		"c1": {Status: comment.ResolveHit, Block: 1, Start: 5, Found: true},
+		"c2": {Status: comment.ResolveHit, Block: 0, Start: 9, Found: true},
+		"c3": {Status: comment.ResolveHit, Block: 0, Start: 2, Found: true},
+		"c4": {Status: comment.ResolveWhole, Found: true},
+	}
+	a.commentDocSig = a.resolveSig()
+	got := a.filteredThreads()
+	want := []string{"c3", "c2", "c1", "c4"}
+	for i, th := range got {
+		if th.ID != want[i] {
+			t.Errorf("order %d = %s, want %s (%+v)", i, th.ID, want[i], got)
+		}
+	}
+}
+
+func TestCommentCountsSplitOpenSolvedOrphan(t *testing.T) {
+	a := &app{kind: library.Markdown}
+	mk := func(id string) *comment.Thread {
+		return &comment.Thread{ID: id, Replies: []comment.Reply{{ID: "r" + id, Author: "我", At: 1, Text: "x"}}}
+	}
+	open, solved, orphan := mk("open"), mk("solved"), mk("orphan")
+	solved.Solved = true
+	a.commentThreads = []*comment.Thread{open, solved, orphan}
+	a.commentResolved = map[string]comment.Resolved{
+		"open":   {Status: comment.ResolveHit, Found: true},
+		"solved": {Status: comment.ResolveHit, Found: true},
+		"orphan": {Status: comment.ResolveOrphan, Found: false},
+	}
+	a.commentDocSig = a.resolveSig()
+	o, s, k := a.commentCounts()
+	if o != 1 || s != 1 || k != 1 {
+		t.Errorf("counts = open %d solved %d orphan %d", o, s, k)
+	}
+}
+
 func TestNewIDIsUniqueAndPrefixed(t *testing.T) {
 	existing := map[string]bool{}
 	seen := map[string]bool{}

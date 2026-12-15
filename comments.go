@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"hash/fnv"
 	"sort"
 	"strings"
 	"time"
@@ -20,6 +21,9 @@ const (
 	commentAll
 )
 
+// unanchoredBlock sorts whole-page and orphaned threads after anchored ones.
+const unanchoredBlock = 1 << 30
+
 // loadComments reads the threads stored beside the just-opened document:
 // the <comments> block for DocxXML, the sidecar JSON for Markdown.
 func (a *app) loadComments(f library.File) []*comment.Thread {
@@ -37,15 +41,81 @@ func (a *app) loadComments(f library.File) []*comment.Thread {
 	return nil
 }
 
-// unresolvedComments counts threads still open, for the header badge.
-func (a *app) unresolvedComments() int {
-	n := 0
+// commentCounts splits threads into open, solved and orphaned. An orphan is
+// an open thread whose quoted text could not be relocated.
+func (a *app) commentCounts() (open, solved, orphan int) {
 	for _, t := range a.commentThreads {
-		if t != nil && !t.Solved {
-			n++
+		if t == nil {
+			continue
+		}
+		switch {
+		case t.Solved:
+			solved++
+		case !a.resolved(t).Found:
+			orphan++
+		default:
+			open++
 		}
 	}
-	return n
+	return open, solved, orphan
+}
+
+// refreshResolved matches every thread against the current blocks and writes
+// the relocated anchor (or the orphaned flag) back into the in-memory model.
+// Old threads stored as quote-only are migrated to the new anchor structure
+// this way; saving afterwards persists it.
+func (a *app) refreshResolved() {
+	sig := a.resolveSig()
+	if sig == a.commentDocSig && a.commentResolved != nil {
+		cached := true
+		for _, th := range a.commentThreads {
+			if th == nil {
+				continue
+			}
+			if _, ok := a.commentResolved[th.ID]; !ok {
+				cached = false
+				break
+			}
+		}
+		if cached {
+			return
+		}
+	}
+	blocks := a.docBlocks()
+	a.commentDocSig = sig
+	if a.commentResolved == nil {
+		a.commentResolved = map[string]comment.Resolved{}
+	}
+	clear(a.commentResolved)
+	for _, th := range a.commentThreads {
+		if th == nil {
+			continue
+		}
+		res := th.Resolve(blocks)
+		th.ApplyResolved(blocks, res)
+		a.commentResolved[th.ID] = res
+	}
+}
+
+// resolved returns the cached match of a thread against the current document.
+func (a *app) resolved(th *comment.Thread) comment.Resolved {
+	a.refreshResolved()
+	if r, ok := a.commentResolved[th.ID]; ok {
+		return r
+	}
+	return comment.Resolved{Status: comment.ResolveOrphan, Found: false}
+}
+
+// resolveSig fingerprints the current document so stale matches are not
+// reused after an edit: the richtext version in rendered mode, otherwise a
+// short hash of the source text.
+func (a *app) resolveSig() string {
+	if doc := a.richDoc(); doc != nil {
+		return fmt.Sprintf("rt-%d", doc.Version())
+	}
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(a.plainDocText()))
+	return fmt.Sprintf("src-%d", h.Sum32())
 }
 
 // flushComments persists the current threads through the existing write path:
@@ -83,34 +153,157 @@ func (a *app) flushComments() {
 }
 
 // toggleComments opens the panel, recording the current selection as the
-// quote when a new comment is started; closing just hides the panel.
+// quote and its block/range anchor when a new comment is started; closing
+// just hides the panel.
 func (a *app) toggleComments() {
 	if !a.commentOpen {
-		a.commentPending = strings.TrimSpace(a.captureSelection())
+		a.commentPending, a.commentAnchor = a.selectionInfo()
 		a.commentWhole = a.commentPending == ""
 	}
 	a.commentOpen = !a.commentOpen
 }
 
-func (a *app) captureSelection() string {
-	if doc := a.activeRichDoc(); doc != nil {
-		anchor, caret := doc.Selection()
-		if anchor != caret {
-			lo, hi := anchor, caret
-			if lo > hi {
-				lo, hi = hi, lo
-			}
-			return strings.TrimSpace(doc.Text().Slice(lo, hi).String())
+// selectionInfo returns the selected quote plus the structured anchor: the
+// rendered block and its block-local rune range. Rich editors give a block
+// anchor; source editors only supply the quote, and the resolver migrates it
+// to a block anchor afterwards.
+func (a *app) selectionInfo() (quote string, anchor *comment.Anchor) {
+	if doc := a.richDoc(); doc != nil {
+		anchorPos, caret := doc.Selection()
+		if anchorPos == caret {
+			return "", nil
 		}
-		return ""
+		lo, hi := anchorPos, caret
+		if lo > hi {
+			lo, hi = hi, lo
+		}
+		text := doc.Text().Slice(lo, hi).String()
+		quote = strings.TrimSpace(text)
+		if quote == "" {
+			return "", nil
+		}
+		t := doc.Text()
+		ps, pe := t.ParagraphRange(lo)
+		ls := lo - ps
+		le := hi - ps
+		if le > pe-ps {
+			le = pe - ps
+		}
+		if ls < 0 {
+			ls = 0
+		}
+		anchor = &comment.Anchor{
+			BlockIndex: paragraphIndex(doc, lo),
+			BlockTag:   styleTag(t.ParagraphStyleAt(lo)),
+			RangeStart: ls,
+			RangeEnd:   le,
+			Quote:      quote,
+			QuoteHash:  comment.HashQuote(quote),
+		}
+		return quote, anchor
 	}
 	switch {
 	case a.mdCodeEditing && a.mdEditor != nil:
-		return strings.TrimSpace(a.mdEditor.SelectedText())
+		quote = strings.TrimSpace(a.mdEditor.SelectedText())
 	case a.xmlSource && a.xmlEditor != nil:
-		return strings.TrimSpace(a.xmlEditor.SelectedText())
+		quote = strings.TrimSpace(a.xmlEditor.SelectedText())
 	}
-	return ""
+	return quote, nil
+}
+
+// richDoc returns the current richtext document in rendered Markdown or
+// DocxXML structured view; source-code editors expose their own buffers.
+func (a *app) richDoc() *richtext.Document {
+	switch a.kind {
+	case library.Markdown:
+		if !a.mdCodeEditing && !a.mdSource && a.rt != nil {
+			return a.rt
+		}
+	case library.DocxXML:
+		if !a.xmlSource && a.xmlStructured && a.xmlRich != nil {
+			return a.xmlRich
+		}
+	}
+	return nil
+}
+
+// docBlocks lists the current renderable blocks, each with a tag and plain
+// text: richtext paragraphs in rendered mode, source lines in plain-text
+// mode. The resolver matches these blocks without importing MyGo.
+func (a *app) docBlocks() []comment.Block {
+	if doc := a.richDoc(); doc != nil {
+		return richBlocks(doc)
+	}
+	switch a.kind {
+	case library.Markdown:
+		if a.mdEditor != nil {
+			return lineBlocks(a.mdEditor.Buffer.String())
+		}
+	case library.DocxXML:
+		if a.xmlEditor != nil {
+			return lineBlocks(a.xmlEditor.Buffer.String())
+		}
+	}
+	return nil
+}
+
+func richBlocks(doc *richtext.Document) []comment.Block {
+	t := doc.Text()
+	var blocks []comment.Block
+	for start, para := range t.Paragraphs() {
+		ps, pe := t.ParagraphRange(start)
+		blocks = append(blocks, comment.Block{
+			Tag:  styleTag(para.Style),
+			Text: t.Slice(ps, pe).String(),
+		})
+	}
+	return blocks
+}
+
+func lineBlocks(src string) []comment.Block {
+	lines := strings.Split(src, "\n")
+	out := make([]comment.Block, len(lines))
+	for i, l := range lines {
+		out[i] = comment.Block{Tag: "line", Text: l}
+	}
+	return out
+}
+
+// blockRange returns the paragraph-local range of block p in t.
+func blockRange(t richtext.Text, p int) (start, end int) {
+	idx := 0
+	for start, _ := range t.Paragraphs() {
+		if idx == p {
+			ps, pe := t.ParagraphRange(start)
+			return ps, pe
+		}
+		idx++
+	}
+	ps, pe := t.ParagraphRange(0)
+	return ps, pe
+}
+
+func styleTag(st richtext.ParagraphStyle) string {
+	switch {
+	case st.CodeBlock:
+		return "code"
+	case st.Quote:
+		return "quote"
+	case st.Heading > 0:
+		return fmt.Sprintf("h%d", st.Heading)
+	default:
+		return "p"
+	}
+}
+
+func clampInt(v, lo, hi int) int {
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
 }
 
 func (a *app) submitNewComment() {
@@ -121,9 +314,10 @@ func (a *app) submitNewComment() {
 	ids := comment.ReplyIDs(a.commentThreads)
 	now := time.Now().Unix()
 	th := &comment.Thread{
-		ID:    comment.NewID("c", ids),
-		Quote: strings.TrimSpace(a.commentPending),
-		Whole: a.commentWhole,
+		ID:     comment.NewID("c", ids),
+		Quote:  strings.TrimSpace(a.commentPending),
+		Whole:  a.commentWhole,
+		Anchor: a.commentAnchor,
 		Replies: []comment.Reply{{
 			ID:     comment.NewID("r", ids),
 			Author: a.prefs.AuthorName(),
@@ -135,6 +329,7 @@ func (a *app) submitNewComment() {
 	a.commentNewText = ""
 	a.commentPending = ""
 	a.commentWhole = false
+	a.commentAnchor = nil
 	a.flushComments()
 }
 
@@ -229,9 +424,31 @@ func (a *app) filteredThreads() []*comment.Thread {
 		if out[i].Solved != out[j].Solved {
 			return !out[i].Solved
 		}
+		bi, bj := a.anchorBlock(out[i]), a.anchorBlock(out[j])
+		if bi != bj {
+			return bi < bj
+		}
+		si, sj := a.anchorStart(out[i]), a.anchorStart(out[j])
+		if si != sj {
+			return si < sj
+		}
 		return firstReplyAt(out[i]) < firstReplyAt(out[j])
 	})
 	return out
+}
+
+// anchorBlock orders anchored threads by their resolved block; whole-page and
+// orphaned threads sort after anchored ones, keeping the same block grouped.
+func (a *app) anchorBlock(th *comment.Thread) int {
+	r := a.resolved(th)
+	if !r.Found || r.Status == comment.ResolveWhole {
+		return unanchoredBlock
+	}
+	return r.Block
+}
+
+func (a *app) anchorStart(th *comment.Thread) int {
+	return a.resolved(th).Start
 }
 
 func firstReplyAt(t *comment.Thread) int64 {
@@ -239,19 +456,6 @@ func firstReplyAt(t *comment.Thread) int64 {
 		return r.At
 	}
 	return 0
-}
-
-// quotePresent reports whether the quoted span still exists in the current
-// document. A whole-page thread always anchors; a missing quote means the
-// original text was edited away.
-func (a *app) quotePresent(th *comment.Thread) bool {
-	if th.Whole {
-		return true
-	}
-	if strings.TrimSpace(th.Quote) == "" {
-		return false
-	}
-	return strings.Contains(normalizeSpace(a.plainDocText()), normalizeSpace(th.Quote))
 }
 
 func (a *app) plainDocText() string {
@@ -270,70 +474,91 @@ func (a *app) plainDocText() string {
 	return ""
 }
 
-// locateQuote jumps to the quoted span: a text search in the Markdown source
-// or rich text, a text-node search in the DocxXML source or structured
-// editor. When the quote cannot be found the status reports it as deleted.
+// locateQuote jumps to the resolved anchor range: the block-local selection
+// in the richtext editor, the source line in plain-text mode. A missing
+// quote is reported as a whole-page comment instead of pointing somewhere
+// wrong.
 func (a *app) locateQuote(th *comment.Thread) {
-	if !a.quotePresent(th) {
-		a.status = "原文已删除"
+	res := a.resolved(th)
+	if !res.Found {
+		a.status = "原文已修改，评论已转为全文评论"
 		return
 	}
+	if res.Status == comment.ResolveWhole {
+		a.status = "全文评论"
+		return
+	}
+	if doc := a.richDoc(); doc != nil {
+		t := doc.Text()
+		ps, pe := blockRange(t, res.Block)
+		lo := clampInt(ps+res.Start, ps, pe)
+		hi := clampInt(ps+res.End, ps, pe)
+		doc.SetSelection(lo, hi)
+		doc.ScrollToParagraph(res.Block, ui.ScrollStart)
+		a.status = "已定位到引文"
+		return
+	}
+	var src string
 	switch a.kind {
 	case library.Markdown:
-		if a.editing && a.rt != nil {
-			if p := richParagraphContaining(a.rt, th.Quote); p >= 0 {
-				start, end := a.rt.Text().ParagraphRange(p)
-				a.rt.SetSelection(start, end)
-				a.rt.ScrollToParagraph(p, ui.ScrollStart)
-			}
-		} else if a.mdEditor != nil {
-			if line := sourceLineContaining(a.mdEditor.Buffer.String(), th.Quote); line >= 0 {
-				off := editorLineOffset(a.mdEditor.Buffer.String(), line)
-				a.mdEditor.Select(off, off)
-				a.mdEditor.ScrollTo(line)
-			}
+		if a.mdEditor != nil {
+			src = a.mdEditor.Buffer.String()
 		}
 	case library.DocxXML:
-		if a.xmlEditing && a.xmlRich != nil {
-			if p := richParagraphContaining(a.xmlRich, th.Quote); p >= 0 {
-				start, end := a.xmlRich.Text().ParagraphRange(p)
-				a.xmlRich.SetSelection(start, end)
-				a.xmlRich.ScrollToParagraph(p, ui.ScrollStart)
-			}
-		} else if a.xmlEditor != nil {
-			if line := sourceLineContaining(a.xmlEditor.Buffer.String(), th.Quote); line >= 0 {
-				off := editorLineOffset(a.xmlEditor.Buffer.String(), line)
-				a.xmlEditor.Select(off, off)
-				a.xmlEditor.ScrollTo(line)
-			}
+		if a.xmlEditor != nil {
+			src = a.xmlEditor.Buffer.String()
 		}
 	}
+	if src == "" {
+		return
+	}
+	line := clampInt(res.Block, 0, strings.Count(src, "\n"))
+	off := editorLineOffset(src, line)
+	end := len(src)
+	if n := strings.IndexByte(src[off:], '\n'); n >= 0 {
+		end = off + n
+	}
+	editor := a.mdEditor
+	if a.kind == library.DocxXML {
+		editor = a.xmlEditor
+	}
+	editor.Select(off, end)
+	editor.ScrollTo(line)
 	a.status = "已定位到引文"
 }
 
-func richParagraphContaining(doc *richtext.Document, quote string) int {
-	q := normalizeSpace(quote)
-	for p := 0; p < doc.Text().ParagraphCount(); p++ {
-		start, end := doc.Text().ParagraphRange(p)
-		if strings.Contains(normalizeSpace(doc.Text().Slice(start, end).String()), q) {
-			return p
-		}
-	}
-	return -1
+// toggleThreadReaction adds or removes emoji for the current reader on the
+// thread itself; the same reader cannot repeat the same emoji.
+func (a *app) toggleThreadReaction(th *comment.Thread, emoji string) {
+	th.Reactions = comment.ToggleReaction(th.Reactions, emoji, a.prefs.AuthorName())
+	a.flushComments()
 }
 
-func sourceLineContaining(src, quote string) int {
-	q := normalizeSpace(quote)
-	for i, line := range strings.Split(src, "\n") {
-		if strings.Contains(normalizeSpace(line), q) {
-			return i
-		}
+// toggleReplyReaction adds or removes emoji for the current reader on one reply.
+func (a *app) toggleReplyReaction(th *comment.Thread, replyIdx int, emoji string) {
+	if replyIdx < 0 || replyIdx >= len(th.Replies) {
+		return
 	}
-	return -1
+	th.Replies[replyIdx].Reactions = comment.ToggleReaction(th.Replies[replyIdx].Reactions, emoji, a.prefs.AuthorName())
+	a.flushComments()
 }
 
-func normalizeSpace(s string) string {
-	return strings.Join(strings.Fields(strings.ReplaceAll(s, "\u2028", " ")), " ")
+// reactionChips draws aggregated emoji chips plus the unused picker emojis;
+// clicking a chip or picker emoji toggles the current reader's reaction.
+func (a *app) reactionChips(c *ui.Context, list []comment.Reaction, toggle func(emoji string)) {
+	counts := comment.CountReactions(list, a.prefs.AuthorName())
+	present := map[string]bool{}
+	for _, rc := range counts {
+		present[rc.Emoji] = true
+		if ui.Button(c, fmt.Sprintf("%s %d", rc.Emoji, rc.Count)).Clicked() {
+			toggle(rc.Emoji)
+		}
+	}
+	for _, emoji := range comment.AllowedReactions {
+		if !present[emoji] && ui.Button(c, emoji).Clicked() {
+			toggle(emoji)
+		}
+	}
 }
 
 func commentTime(at int64) string {
@@ -357,9 +582,10 @@ func (a *app) commentPanel(c *ui.Context) {
 	t := c.Theme()
 	threads := a.filteredThreads()
 	ui.Column(c).Fill().Background(t.Background).Padding(0, 14, 8, 14).Children(func() {
+		open, solved, orphan := a.commentCounts()
 		ui.Row(c).Height(58).Children(func() {
 			ui.Text(c, "评论").FontSize(14).Bold().Grow(1)
-			ui.Text(c, fmt.Sprintf("%d 条", len(a.commentThreads))).FontSize(10).TextColor(t.TextMuted)
+			ui.Text(c, fmt.Sprintf("未解决 %d · 已解决 %d · 已失效 %d", open, solved, orphan)).FontSize(10).TextColor(t.TextMuted)
 		})
 		ui.Segmented(c, &a.commentFilter, "未解决", "已解决", "全部").FillEqually()
 		ui.Row(c).Gap(6).Padding(4, 0).Children(func() {
@@ -405,7 +631,7 @@ func (a *app) commentPanel(c *ui.Context) {
 
 func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 	t := c.Theme()
-	missing := !a.quotePresent(th)
+	missing := !a.resolved(th).Found
 	ui.Column(c).Padding(10, 10).Radius(8).Background(semSurface(t)).
 		Border(1, semBorder(t)).Gap(6).Children(func() {
 		quote := "全文评论"
@@ -416,7 +642,7 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 		quoteRow.Children(func() {
 			ui.Text(c, "“"+quote+"”").FontSize(12).Bold().MaxLines(2).Grow(1)
 			if missing {
-				ui.Text(c, "原文已删除").FontSize(10.5).TextColor(t.TextMuted)
+				ui.Text(c, "原文已修改").FontSize(10.5).TextColor(t.TextMuted)
 			}
 			if th.Solved {
 				ui.Text(c, "已解决").FontSize(10.5).TextColor(t.TextMuted)
@@ -425,6 +651,9 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 		if quoteRow.Clicked() {
 			a.locateQuote(th)
 		}
+		ui.Row(c).Gap(4).Children(func() {
+			a.reactionChips(c, th.Reactions, func(emoji string) { a.toggleThreadReaction(th, emoji) })
+		})
 		for i := range th.Replies {
 			r := &th.Replies[i]
 			ui.Column(c).Gap(2).Children(func() {
@@ -433,6 +662,9 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 					ui.Text(c, commentTime(r.At)).FontSize(10).TextColor(semTextMuted(t))
 				})
 				ui.Text(c, r.Text).FontSize(12).MaxLines(6)
+				ui.Row(c).Gap(4).Children(func() {
+					a.reactionChips(c, r.Reactions, func(emoji string) { a.toggleReplyReaction(th, i, emoji) })
+				})
 			})
 		}
 		ui.Row(c).Gap(6).Children(func() {

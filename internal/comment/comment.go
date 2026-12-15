@@ -7,7 +7,9 @@ package comment
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"strconv"
 	"strings"
 )
@@ -19,10 +21,60 @@ type Attr struct {
 	Value string `json:"value"`
 }
 
-// Reaction is one emoji added by one reader to a reply.
+// Reaction is one emoji added by one reader to a reply or thread.
 type Reaction struct {
 	Emoji string `json:"emoji"`
 	Who   string `json:"who"`
+}
+
+// AllowedReactions is the fixed emoji picker offered in the UI.
+var AllowedReactions = []string{"👍", "❤️", "🎉", "😀", "😮", "😢", "😡", "👀"}
+
+// Anchor locates a thread's quoted span inside one document block: a richtext
+// paragraph in the rendered view, or a source line in plain-text mode. Block
+// index and range are block-local rune offsets; QuoteHash detects that the
+// span text changed without a full document re-search.
+type Anchor struct {
+	BlockIndex int    `json:"blockIndex,omitempty"`
+	BlockTag   string `json:"blockTag,omitempty"`
+	RangeStart int    `json:"rangeStart,omitempty"`
+	RangeEnd   int    `json:"rangeEnd,omitempty"`
+	Quote      string `json:"quote,omitempty"`
+	QuoteHash  string `json:"quoteHash,omitempty"`
+}
+
+// Block is one renderable text unit supplied by the app layer. The comment
+// package stays MyGo-free and only matches plain text.
+type Block struct {
+	Tag  string
+	Text string
+}
+
+// ResolveStatus reports how a thread's anchor fared against the current
+// document.
+type ResolveStatus int
+
+const (
+	// ResolveWhole marks a whole-page thread: it anchors nothing specific.
+	ResolveWhole ResolveStatus = iota
+	// ResolveHit means the block index and quote hash still match.
+	ResolveHit
+	// ResolveRelocated means the index or hash drifted, but the quote substring
+	// was found again in another block or another range.
+	ResolveRelocated
+	// ResolveOrphan means the quote could not be found; the thread is kept as
+	// a whole-page comment and flagged in the UI.
+	ResolveOrphan
+)
+
+// Resolved is the outcome of matching a thread against the current blocks.
+type Resolved struct {
+	Status ResolveStatus
+	Block  int
+	Start  int
+	End    int
+	Quote  string
+	Found  bool
 }
 
 // Reply is one message in a thread. The first reply is the comment itself;
@@ -40,16 +92,20 @@ type Reply struct {
 }
 
 // Thread is one review discussion anchored to a quoted span, or to the whole
-// document when Whole is true.
+// document when Whole is true. Anchor is the structured block/range anchor;
+// Orphaned is set when the quoted text could not be relocated.
 type Thread struct {
-	ID       string            `json:"id"`
-	Quote    string            `json:"quote"`
-	Whole    bool              `json:"whole"`
-	Solved   bool              `json:"solved"`
-	SolvedBy string            `json:"solvedBy,omitempty"`
-	SolvedAt int64             `json:"solvedAt,omitempty"`
-	Replies  []Reply           `json:"replies"`
-	Attrs    map[string]string `json:"attrs,omitempty"`
+	ID        string            `json:"id"`
+	Quote     string            `json:"quote"`
+	Whole     bool              `json:"whole"`
+	Anchor    *Anchor           `json:"anchor,omitempty"`
+	Orphaned  bool              `json:"orphaned,omitempty"`
+	Solved    bool              `json:"solved"`
+	SolvedBy  string            `json:"solvedBy,omitempty"`
+	SolvedAt  int64             `json:"solvedAt,omitempty"`
+	Replies   []Reply           `json:"replies"`
+	Reactions []Reaction        `json:"reactions,omitempty"`
+	Attrs     map[string]string `json:"attrs,omitempty"`
 	// Extra keeps comment-level attributes the model does not name, in source
 	// order. Attrs mirrors Extra as a lookup map.
 	Extra []Attr `json:"extra,omitempty"`
@@ -104,6 +160,8 @@ func splitAttrs(atrs []Attr, known map[string]bool) (map[string]string, []Attr) 
 var knownThreadAttrs = map[string]bool{
 	"id": true, "quote": true, "whole": true, "solved": true,
 	"solved-by": true, "solved-at": true,
+	"block-index": true, "block-tag": true, "range-start": true,
+	"range-end": true, "quote-hash": true, "orphaned": true,
 }
 
 // knownReplyAttrs names the <reply> attributes the model stores.
@@ -167,4 +225,171 @@ func (t *Thread) LastReplyTime() int64 {
 		}
 	}
 	return max
+}
+
+// normalize collapses runs of whitespace (including line separators) to
+// single spaces, matching how the editor compares quoted spans.
+func normalize(s string) string {
+	return strings.Join(strings.Fields(strings.ReplaceAll(s, " ", " ")), " ")
+}
+
+// HashQuote returns the short content hash used to notice that a quoted span
+// drifted since the comment was written.
+func HashQuote(quote string) string {
+	sum := sha256.Sum256([]byte(normalize(quote)))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+func runeCount(s string) int { return len([]rune(s)) }
+
+func sliceRunes(s string, lo, hi int) string {
+	r := []rune(s)
+	if lo < 0 {
+		lo = 0
+	}
+	if hi > len(r) {
+		hi = len(r)
+	}
+	if lo >= hi {
+		return ""
+	}
+	return string(r[lo:hi])
+}
+
+// Resolve matches the thread against the current blocks. A hit keeps the
+// stored block and range; a drifted hash falls back to a quote substring
+// search; a missing quote is reported orphaned so the UI can keep the thread
+// as a whole-page comment instead of pointing at the wrong place.
+func (t *Thread) Resolve(blocks []Block) Resolved {
+	if t.Whole {
+		return Resolved{Status: ResolveWhole, Found: true, Quote: t.Quote}
+	}
+	quote := normalize(t.Quote)
+	if quote == "" {
+		return Resolved{Status: ResolveOrphan, Found: false}
+	}
+	if t.Anchor != nil && t.Anchor.BlockIndex >= 0 && t.Anchor.BlockIndex < len(blocks) {
+		b := blocks[t.Anchor.BlockIndex]
+		if s, e, ok := bounds(b.Text, t.Anchor.RangeStart, t.Anchor.RangeEnd); ok {
+			if HashQuote(normalize(sliceRunes(b.Text, s, e))) == t.Anchor.QuoteHash {
+				return Resolved{Status: ResolveHit, Block: t.Anchor.BlockIndex, Start: s, End: e, Quote: quote, Found: true}
+			}
+		}
+	}
+	if j, s, e, ok := findInBlocks(blocks, quote, t.Quote); ok {
+		return Resolved{Status: ResolveRelocated, Block: j, Start: s, End: e, Quote: quote, Found: true}
+	}
+	return Resolved{Status: ResolveOrphan, Found: false}
+}
+
+// ApplyResolved writes the resolved match back onto the thread in memory: a
+// hit or relocation refreshes the anchor, an orphan is flagged. Saving the
+// thread afterwards persists the new structure; unknown legacy files without
+// an anchor are migrated the same way.
+func (t *Thread) ApplyResolved(blocks []Block, res Resolved) {
+	switch res.Status {
+	case ResolveHit, ResolveRelocated:
+		tag := ""
+		if res.Block >= 0 && res.Block < len(blocks) {
+			tag = blocks[res.Block].Tag
+		}
+		t.Anchor = &Anchor{
+			BlockIndex: res.Block,
+			BlockTag:   tag,
+			RangeStart: res.Start,
+			RangeEnd:   res.End,
+			Quote:      t.Quote,
+			QuoteHash:  HashQuote(res.Quote),
+		}
+		t.Orphaned = false
+	case ResolveOrphan:
+		t.Orphaned = true
+	default:
+		t.Orphaned = false
+	}
+}
+
+func bounds(text string, lo, hi int) (int, int, bool) {
+	n := runeCount(text)
+	if lo < 0 || hi > n || lo >= hi {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+func findInBlocks(blocks []Block, normalizedQuote, rawQuote string) (int, int, int, bool) {
+	for j, b := range blocks {
+		if i := strings.Index(b.Text, strings.TrimSpace(rawQuote)); i >= 0 {
+			lo := runeCount(b.Text[:i])
+			hi := lo + runeCount(strings.TrimSpace(rawQuote))
+			return j, lo, hi, true
+		}
+	}
+	for j, b := range blocks {
+		if strings.Contains(normalize(b.Text), normalizedQuote) {
+			return j, 0, runeCount(b.Text), true
+		}
+	}
+	return 0, 0, 0, false
+}
+
+// ReactionCount is one aggregated emoji chip: distinct responders counted,
+// and whether the current reader already reacted.
+type ReactionCount struct {
+	Emoji string
+	Count int
+	Mine  bool
+}
+
+// ToggleReaction adds or removes emoji for who: the same reader cannot react
+// twice with the same emoji, and clicking again removes it.
+func ToggleReaction(list []Reaction, emoji, who string) []Reaction {
+	out := list[:0]
+	found := false
+	for _, rx := range list {
+		if rx.Emoji == emoji && rx.Who == who {
+			found = true
+			continue
+		}
+		out = append(out, rx)
+	}
+	if !found {
+		out = append(out, Reaction{Emoji: emoji, Who: who})
+	}
+	return out
+}
+
+// CountReactions aggregates reactions by emoji, deduping responders, in the
+// fixed picker order.
+func CountReactions(list []Reaction, who string) []ReactionCount {
+	whoSet := map[string]map[string]bool{}
+	order := map[string]int{}
+	for i, emoji := range AllowedReactions {
+		order[emoji] = i
+	}
+	for _, rx := range list {
+		if whoSet[rx.Emoji] == nil {
+			whoSet[rx.Emoji] = map[string]bool{}
+		}
+		whoSet[rx.Emoji][rx.Who] = true
+		if _, ok := order[rx.Emoji]; !ok {
+			order[rx.Emoji] = len(order)
+		}
+	}
+	var counts []ReactionCount
+	for emoji, set := range whoSet {
+		counts = append(counts, ReactionCount{Emoji: emoji, Count: len(set), Mine: set[who]})
+	}
+	sortReactions(counts, order)
+	return counts
+}
+
+func sortReactions(counts []ReactionCount, order map[string]int) {
+	for i := 1; i < len(counts); i++ {
+		for j := i; j > 0; j-- {
+			if order[counts[j].Emoji] < order[counts[j-1].Emoji] {
+				counts[j], counts[j-1] = counts[j-1], counts[j]
+			}
+		}
+	}
 }
