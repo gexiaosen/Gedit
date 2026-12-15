@@ -16,9 +16,10 @@ import (
 // library directory; Name is an optional custom label; Pinned marks a
 // favorite library that sorts ahead of the rest.
 type Root struct {
-	Path   string `json:"path"`
-	Name   string `json:"name"`
-	Pinned bool   `json:"pinned"`
+	Path    string `json:"path"`
+	Name    string `json:"name"`
+	Pinned  bool   `json:"pinned"`
+	Mounted bool   `json:"mounted,omitempty"`
 }
 
 // State is the whole list as written to disk.
@@ -160,9 +161,10 @@ func normalize(s State) State {
 		}
 		seen[key] = true
 		out.Roots = append(out.Roots, Root{
-			Path:   p,
-			Name:   strings.TrimSpace(r.Name),
-			Pinned: r.Pinned,
+			Path:    p,
+			Name:    strings.TrimSpace(r.Name),
+			Pinned:  r.Pinned,
+			Mounted: r.Mounted,
 		})
 	}
 	sort.SliceStable(out.Roots, func(i, j int) bool {

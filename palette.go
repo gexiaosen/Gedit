@@ -162,6 +162,7 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:edit", Title: i18n.T("palette.cmd.edit"), Disabled: a.openPath == ""},
 		{ID: "cmd:source", Title: i18n.T("palette.cmd.source"), Disabled: a.openPath == ""},
 		{ID: "cmd:outline", Title: i18n.T("palette.cmd.outline"), Disabled: a.openPath == ""},
+		{ID: "cmd:outlineSide", Title: i18n.T("pal.outlineSide"), Disabled: a.openPath == ""},
 		{ID: "cmd:recent", Title: i18n.T("palette.recentLabel"), Detail: i18n.T("palette.cmd.recentDetail")},
 		{ID: "cmd:childpages", Title: i18n.T("palette.cmd.childpages"), Detail: i18n.T("palette.cmd.childpagesDetail")},
 		{ID: "cmd:versions", Title: i18n.T("versions.title"), Disabled: a.openPath == ""},
@@ -262,7 +263,9 @@ func (a *app) runCommand(id string) {
 			a.xmlSource = !a.xmlSource
 		}
 	case "outline":
-		a.outlineOpen = !a.outlineOpen
+		a.toggleOutlineVisible()
+	case "outlineSide":
+		a.toggleOutlineSide()
 	case "recent":
 		a.openPalette(paletteRecent)
 	case "childpages":

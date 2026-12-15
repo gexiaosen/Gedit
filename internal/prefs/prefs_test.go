@@ -67,6 +67,13 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		CodeWrapIndent:        DefaultCodeIndent,
 		BodyZoom:              DefaultZoom,
 		RemoteImages:          true,
+		OutlineVisible:        true,
+		OutlineSide:           "right",
+		PanelWidth:            true,
+		PanelReading:          true,
+		PanelBacklinks:        true,
+		PanelOutline:          true,
+		PanelInfoRow:          true,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)
@@ -102,6 +109,14 @@ func TestSaveNormalizesOutOfRange(t *testing.T) {
 	want.HighlightFollowTheme = false
 	want.ChildPages = false
 	want.RemoteImages = false
+	// Explicit zero panel/outline booleans persist through normalization,
+	// matching ChildPages and HighlightFollowTheme above.
+	want.OutlineVisible = false
+	want.PanelWidth = false
+	want.PanelReading = false
+	want.PanelBacklinks = false
+	want.PanelOutline = false
+	want.PanelInfoRow = false
 	if got != want {
 		t.Errorf("normalized: got %+v, want %+v", got, want)
 	}

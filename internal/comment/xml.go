@@ -65,11 +65,15 @@ func parseComment(dec *xml.Decoder, start xml.StartElement) (*Thread, error) {
 	t.Orphaned = known["orphaned"] == "true"
 	if bi := known["block-index"]; bi != "" || known["quote-hash"] != "" {
 		t.Anchor = &Anchor{
-			BlockIndex: int(parseInt(bi)),
-			BlockTag:   known["block-tag"],
-			RangeStart: int(parseInt(known["range-start"])),
-			RangeEnd:   int(parseInt(known["range-end"])),
-			QuoteHash:  known["quote-hash"],
+			BlockIndex:  int(parseInt(bi)),
+			BlockTag:    known["block-tag"],
+			RangeStart:  int(parseInt(known["range-start"])),
+			RangeEnd:    int(parseInt(known["range-end"])),
+			QuoteHash:   known["quote-hash"],
+			StartBlock:  int(parseInt(known["start-block"])),
+			EndBlock:    int(parseInt(known["end-block"])),
+			StartOffset: int(parseInt(known["start-offset"])),
+			EndOffset:   int(parseInt(known["end-offset"])),
 		}
 	}
 	for _, a := range extra {
@@ -217,6 +221,10 @@ func RenderThreads(threads []*Thread) string {
 			}
 			fmt.Fprintf(&b, ` range-start="%d" range-end="%d"`, t.Anchor.RangeStart, t.Anchor.RangeEnd)
 			fmt.Fprintf(&b, ` quote-hash="%s"`, t.Anchor.QuoteHash)
+			if t.Anchor.EndBlock > 0 || t.Anchor.StartBlock > 0 {
+				fmt.Fprintf(&b, ` start-block="%d" end-block="%d" start-offset="%d" end-offset="%d"`,
+					t.Anchor.StartBlock, t.Anchor.EndBlock, t.Anchor.StartOffset, t.Anchor.EndOffset)
+			}
 		}
 		if t.Orphaned {
 			b.WriteString(` orphaned="true"`)

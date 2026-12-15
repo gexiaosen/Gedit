@@ -217,6 +217,22 @@ type Settings struct {
 	// Off, a remote image renders as a placeholder with a load action; the
 	// per-block `remote` attribute overrides this default on one image.
 	RemoteImages bool `json:"remoteImages"`
+
+	// OutlineVisible shows or hides the outline pane; OutlineSide places it
+	// on the "left" or "right" of the reading pane. Both survive a restart.
+	OutlineVisible bool   `json:"outlineVisible"`
+	OutlineSide    string `json:"outlineSide"`
+
+	// PanelWidth, PanelReading, PanelBacklinks, PanelOutline and PanelInfoRow
+	// show or hide the five property-panel blocks: page width, reading
+	// settings, backlinks, outline and the document information row. A
+	// hidden block is simply not drawn; the panel layout keeps its minimum
+	// size and scrolls. Every block defaults to visible.
+	PanelWidth     bool `json:"panelWidth"`
+	PanelReading   bool `json:"panelReading"`
+	PanelBacklinks bool `json:"panelBacklinks"`
+	PanelOutline   bool `json:"panelOutline"`
+	PanelInfoRow   bool `json:"panelInfoRow"`
 }
 
 // Default returns the factory settings.
@@ -243,6 +259,13 @@ func Default() Settings {
 		CodeWrapIndent:        DefaultCodeIndent,
 		BodyZoom:              DefaultZoom,
 		RemoteImages:          true,
+		OutlineVisible:        true,
+		OutlineSide:           "right",
+		PanelWidth:            true,
+		PanelReading:          true,
+		PanelBacklinks:        true,
+		PanelOutline:          true,
+		PanelInfoRow:          true,
 	}
 }
 
@@ -300,6 +323,13 @@ type rawSettings struct {
 	FolderSortDesc        *bool    `json:"folderSortDesc"`
 	Autostart             *bool    `json:"autostart"`
 	RemoteImages          *bool    `json:"remoteImages"`
+	OutlineVisible        *bool    `json:"outlineVisible"`
+	OutlineSide           *string  `json:"outlineSide"`
+	PanelWidth            *bool    `json:"panelWidth"`
+	PanelReading          *bool    `json:"panelReading"`
+	PanelBacklinks        *bool    `json:"panelBacklinks"`
+	PanelOutline          *bool    `json:"panelOutline"`
+	PanelInfoRow          *bool    `json:"panelInfoRow"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -431,7 +461,51 @@ func Load(root string) Settings {
 	if raw.RemoteImages != nil {
 		out.RemoteImages = *raw.RemoteImages
 	}
+	if raw.OutlineVisible != nil {
+		out.OutlineVisible = *raw.OutlineVisible
+	}
+	if raw.OutlineSide != nil {
+		out.OutlineSide = normalizeOutlineSide(*raw.OutlineSide)
+	} else {
+		out.OutlineSide = "right"
+	}
+	if raw.PanelWidth != nil {
+		out.PanelWidth = *raw.PanelWidth
+	} else {
+		out.PanelWidth = true
+	}
+	if raw.PanelReading != nil {
+		out.PanelReading = *raw.PanelReading
+	} else {
+		out.PanelReading = true
+	}
+	if raw.PanelBacklinks != nil {
+		out.PanelBacklinks = *raw.PanelBacklinks
+	} else {
+		out.PanelBacklinks = true
+	}
+	if raw.PanelOutline != nil {
+		out.PanelOutline = *raw.PanelOutline
+	} else {
+		out.PanelOutline = true
+	}
+	if raw.PanelInfoRow != nil {
+		out.PanelInfoRow = *raw.PanelInfoRow
+	} else {
+		out.PanelInfoRow = true
+	}
 	return out
+}
+
+// normalizeOutlineSide keeps the two supported outline positions; anything
+// else falls back to the right-hand side.
+func normalizeOutlineSide(v string) string {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "left":
+		return "left"
+	default:
+		return "right"
+	}
 }
 
 // normalizeLanguage validates a stored locale against the supported set.
@@ -502,6 +576,13 @@ func (s Settings) Normalize() Settings {
 		FolderSortDesc:        s.FolderSortDesc,
 		Autostart:             s.Autostart,
 		RemoteImages:          s.RemoteImages,
+		OutlineVisible:        s.OutlineVisible,
+		OutlineSide:           normalizeOutlineSide(s.OutlineSide),
+		PanelWidth:            s.PanelWidth,
+		PanelReading:          s.PanelReading,
+		PanelBacklinks:        s.PanelBacklinks,
+		PanelOutline:          s.PanelOutline,
+		PanelInfoRow:          s.PanelInfoRow,
 	}
 }
 

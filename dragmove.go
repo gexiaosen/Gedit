@@ -43,15 +43,76 @@ func (a *app) setupListDrag() {
 }
 
 // dropFolderRow makes a folder row a drop target. A drag over it highlights
-// the folder; dropping moves the document into it.
+// the folder, expands it after a 500 ms hover, and marks illegal targets with
+// the reject style; dropping moves the document into the folder.
 func (a *app) dropFolderRow(row ui.Element, n *treeNode) {
 	if v, ok := ui.Drop[dragDoc](row); ok {
+		if a.dropReject {
+			a.opErr = i18n.T("drag.reject")
+			a.dropRel = ""
+			a.dropReject = false
+			return
+		}
 		a.moveDocTo(v, n.path, n.rel)
 		return
 	}
-	if _, over := ui.DragOver[dragDoc](row); over {
+	if v, over := ui.DragOver[dragDoc](row); over {
 		a.dropRel = n.rel
+		a.dropReject = a.dropTargetIllegal(v, n)
+		if a.hoverRel != n.rel {
+			a.hoverRel = n.rel
+			a.hoverSince = time.Now()
+		} else if time.Since(a.hoverSince) >= dropExpandDelay && !a.expanded[n.rel] {
+			a.toggleFolder(n.rel)
+			a.hoverSince = time.Now()
+		}
+		return
 	}
+	if a.hoverRel == n.rel {
+		a.hoverRel = ""
+	}
+	if a.dropRel == n.rel {
+		a.dropRel = ""
+		a.dropReject = false
+	}
+}
+
+// dropExpandDelay is how long the pointer must rest on a folder before the
+// sidebar expands it during a drag.
+const dropExpandDelay = 500 * time.Millisecond
+
+// dropTargetIllegal reports whether dropping v onto n is illegal: the target
+// escapes the library root, the source and target are the same folder (a
+// no-op the move already rejects), or the target directory is read-only.
+func (a *app) dropTargetIllegal(v dragDoc, n *treeNode) bool {
+	exists := func(p string) bool {
+		_, err := os.Lstat(p)
+		return err == nil
+	}
+	_, err := docmove.Resolve(a.root, v.path, n.path, exists)
+	if err != nil && !errors.Is(err, docmove.ErrSameFolder) {
+		return true
+	}
+	return !dirWritable(n.path)
+}
+
+// dirWritable reports whether a file can be created in dir. It probes with a
+// temporary directory and removes the probe immediately, so a read-only or
+// missing folder is rejected instead of failing mid-move.
+func dirWritable(dir string) bool {
+	d, err := os.MkdirTemp(dir, ".gedit-write-*")
+	if err != nil {
+		return false
+	}
+	_ = os.RemoveAll(d)
+	return true
+}
+
+// canUndoMove reports whether the last reversible file operation is a move
+// (rename), so the status-bar undo button can offer it explicitly.
+func (a *app) canUndoMove() bool {
+	e, ok := a.undo.Peek()
+	return ok && e.Kind == safety.KindRename
 }
 
 // dropDocRow rejects a drop onto another document: documents are moved to

@@ -184,6 +184,8 @@ func (a *app) selectionInfo() (quote string, anchor *comment.Anchor) {
 			return "", nil
 		}
 		t := doc.Text()
+		startBlock := paragraphIndex(doc, lo)
+		endBlock := paragraphIndex(doc, hi)
 		ps, pe := t.ParagraphRange(lo)
 		ls := lo - ps
 		le := hi - ps
@@ -193,13 +195,22 @@ func (a *app) selectionInfo() (quote string, anchor *comment.Anchor) {
 		if ls < 0 {
 			ls = 0
 		}
+		endPs := paragraphStartOffset(t, hi)
+		eo := hi - endPs
+		if eo < 0 {
+			eo = 0
+		}
 		anchor = &comment.Anchor{
-			BlockIndex: paragraphIndex(doc, lo),
-			BlockTag:   styleTag(t.ParagraphStyleAt(lo)),
-			RangeStart: ls,
-			RangeEnd:   le,
-			Quote:      quote,
-			QuoteHash:  comment.HashQuote(quote),
+			BlockIndex:  startBlock,
+			BlockTag:    styleTag(t.ParagraphStyleAt(lo)),
+			RangeStart:  ls,
+			RangeEnd:    le,
+			Quote:       quote,
+			QuoteHash:   comment.HashQuote(quote),
+			StartBlock:  startBlock,
+			EndBlock:    endBlock,
+			StartOffset: ls,
+			EndOffset:   eo,
 		}
 		return quote, anchor
 	}
@@ -679,6 +690,12 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 			}
 			if ui.Button(c, label).Clicked() {
 				a.toggleSolve(th)
+			}
+			if ui.Button(c, i18n.T("cm.toTodo")).Clicked() {
+				a.commentToDoc(th, true)
+			}
+			if ui.Button(c, i18n.T("cm.toContent")).Clicked() {
+				a.commentToDoc(th, false)
 			}
 			if ui.Button(c, i18n.T("cm.delete")).Clicked() {
 				a.askDeleteThread(th.ID)
