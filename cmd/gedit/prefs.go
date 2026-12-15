@@ -25,6 +25,7 @@ var prefOrder = []string{
 	"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText",
 	"autoPair", "codeWrapIndent", "bodyZoom",
 	"customTheme", "folderLayout", "folderSort", "folderSortDesc", "autostart",
+	"remoteImages",
 }
 
 var prefRegistry = map[string]prefAccessor{
@@ -61,6 +62,7 @@ var prefRegistry = map[string]prefAccessor{
 	"folderSort":            {kind: "string", get: func(p prefs.Settings) any { return p.FolderSort }, set: func(p *prefs.Settings, v string) error { p.FolderSort = v; return nil }},
 	"folderSortDesc":        {kind: "bool", get: func(p prefs.Settings) any { return p.FolderSortDesc }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.FolderSortDesc, v) }},
 	"autostart":             {kind: "bool", get: func(p prefs.Settings) any { return p.Autostart }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.Autostart, v) }},
+	"remoteImages":          {kind: "bool", get: func(p prefs.Settings) any { return p.RemoteImages }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.RemoteImages, v) }},
 }
 
 func (c *cli) cmdPrefs(argv []string) int {

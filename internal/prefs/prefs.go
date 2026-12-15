@@ -191,6 +191,10 @@ type Settings struct {
 	// itself lives outside the library; this preference remembers the intent
 	// so a move or reinstall can be reconciled on the next launch.
 	Autostart bool `json:"autostart"`
+	// RemoteImages switches whether http/https images load automatically.
+	// Off, a remote image renders as a placeholder with a load action; the
+	// per-block `remote` attribute overrides this default on one image.
+	RemoteImages bool `json:"remoteImages"`
 }
 
 // Default returns the factory settings.
@@ -214,6 +218,7 @@ func Default() Settings {
 		AutoPair:              DefaultAutoPair,
 		CodeWrapIndent:        DefaultCodeIndent,
 		BodyZoom:              DefaultZoom,
+		RemoteImages:          true,
 	}
 }
 
@@ -266,6 +271,7 @@ type rawSettings struct {
 	FolderSort            *string  `json:"folderSort"`
 	FolderSortDesc        *bool    `json:"folderSortDesc"`
 	Autostart             *bool    `json:"autostart"`
+	RemoteImages          *bool    `json:"remoteImages"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -382,6 +388,9 @@ func Load(root string) Settings {
 	if raw.Autostart != nil {
 		out.Autostart = *raw.Autostart
 	}
+	if raw.RemoteImages != nil {
+		out.RemoteImages = *raw.RemoteImages
+	}
 	return out
 }
 
@@ -448,6 +457,7 @@ func (s Settings) Normalize() Settings {
 		FolderSort:            normalizeFolderSort(s.FolderSort),
 		FolderSortDesc:        s.FolderSortDesc,
 		Autostart:             s.Autostart,
+		RemoteImages:          s.RemoteImages,
 	}
 }
 

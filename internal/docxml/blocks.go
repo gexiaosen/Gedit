@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
 // Extra is a block the structured editor models beside the paragraphs: a
@@ -17,6 +18,36 @@ type Extra struct {
 	Body  int
 	Attrs map[string]string
 	Order []string
+}
+
+// SetAttr keeps an Extra attribute in source order: an empty value removes it,
+// an unset attribute is never added. It mirrors BlockMeta.SetAttr so the
+// structured editor can edit callout properties without touching XML text.
+func (e *Extra) SetAttr(key, value string) {
+	if e.Attrs == nil {
+		e.Attrs = map[string]string{}
+	}
+	if value == "" {
+		delete(e.Attrs, key)
+	} else {
+		e.Attrs[key] = value
+	}
+	found := false
+	var order []string
+	for _, k := range e.Order {
+		if k == key {
+			found = true
+			if value != "" {
+				order = append(order, k)
+			}
+			continue
+		}
+		order = append(order, k)
+	}
+	if !found && value != "" {
+		order = append(order, key)
+	}
+	e.Order = order
 }
 
 // BlockMeta is the app data attached to the attachment run that stands for
@@ -73,6 +104,68 @@ func (m *BlockMeta) SetAttr(key, value string) {
 		order = append(order, key)
 	}
 	m.Order = order
+}
+
+// PreMeta is the B03 code-block metadata kept beside the rich paragraphs.
+// Wrap and LineNumbers are tri-state: nil means the source did not set the
+// attribute, so write-back omits it; an explicit false stays an explicit
+// false instead of collapsing into the default.
+type PreMeta struct {
+	Caption     string
+	Label       string
+	Wrap        *bool
+	LineNumbers *bool
+}
+
+func preBoolAttr(v string) *bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "true", "1", "yes":
+		b := true
+		return &b
+	case "false", "0", "no":
+		b := false
+		return &b
+	}
+	return nil
+}
+
+func preMetaOf(n *node) PreMeta {
+	return PreMeta{
+		Caption:     strings.TrimSpace(n.Attrs["caption"]),
+		Label:       strings.TrimSpace(n.Attrs["label"]),
+		Wrap:        preBoolAttr(n.Attrs["wrap"]),
+		LineNumbers: preBoolAttr(n.Attrs["line-numbers"]),
+	}
+}
+
+// preMetaAttrs serializes the kept code-block attributes in source order. An
+// unset caption/label and a nil tri-state flag never reappear on write-back.
+func preMetaAttrs(m PreMeta) (map[string]string, []string) {
+	attrs := map[string]string{}
+	var order []string
+	set := func(k, v string) {
+		if v == "" {
+			return
+		}
+		attrs[k] = v
+		order = append(order, k)
+	}
+	set("caption", m.Caption)
+	set("label", m.Label)
+	if m.Wrap != nil {
+		set("wrap", boolWord(*m.Wrap))
+	}
+	if m.LineNumbers != nil {
+		set("line-numbers", boolWord(*m.LineNumbers))
+	}
+	return attrs, order
+}
+
+func boolWord(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
 }
 
 // ColorTag keeps a span's color names on the run, for the writer to rebuild
@@ -166,7 +259,14 @@ func blockAttachmentParagraph(n *node, kind string, figure bool) richtext.Paragr
 // --- validation -------------------------------------------------------------
 
 func supportedCallout(n *node) bool {
-	if !onlyAttrs(n, "emoji", "background-color", "border-color", "text-color") {
+	if !onlyAttrs(n, "emoji", "background-color", "border-color", "text-color",
+		"type", "title", "collapsed", "color") {
+		return false
+	}
+	if t := n.Attrs["type"]; t != "" && richmeta.NormalizeCalloutType(t) == "" {
+		return false
+	}
+	if c := n.Attrs["collapsed"]; c != "" && c != "true" && c != "false" {
 		return false
 	}
 	for _, c := range n.Children {
@@ -178,13 +278,42 @@ func supportedCallout(n *node) bool {
 }
 
 func supportedImg(n *node) bool {
-	if !onlyAttrs(n, "src", "path", "href", "width", "align", "caption", "width-ratio") {
+	if !onlyAttrs(n, "src", "path", "href", "width", "align", "caption", "width-ratio",
+		"crop", "remote") {
 		return false
 	}
-	if a := n.Attrs["align"]; a != "" && a != "left" && a != "center" && a != "right" {
+	if a := n.Attrs["align"]; a != "" && richmeta.NormalizeAlign(a) == "" {
+		return false
+	}
+	if r := n.Attrs["remote"]; r != "" && r != "true" && r != "false" {
+		return false
+	}
+	if c := n.Attrs["crop"]; c != "" && richmeta.NormalizeCrop(parseFractions(c)) == nil {
 		return false
 	}
 	return len(n.Children) == 0
+}
+
+// parseFractions splits a comma crop box [left, top, right, bottom] into
+// fractions; a non-numeric or out-of-range entry reports nil so the caller
+// keeps the element in its source form.
+func parseFractions(s string) []float64 {
+	parts := strings.Split(s, ",")
+	if len(parts) != 4 {
+		return nil
+	}
+	out := make([]float64, 4)
+	for i, p := range parts {
+		var v float64
+		if _, err := fmt.Sscanf(strings.TrimSpace(p), "%g", &v); err != nil {
+			return nil
+		}
+		if v < 0 || v > 1 {
+			return nil
+		}
+		out[i] = v
+	}
+	return out
 }
 
 func supportedSource(n *node) bool {

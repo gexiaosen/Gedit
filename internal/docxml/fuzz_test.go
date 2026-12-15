@@ -24,7 +24,7 @@ func fuzzWriteBack(t *testing.T, src string) string {
 	if err != nil {
 		t.Fatalf("ToRichPage: %v\n%s", err, src)
 	}
-	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras)
+	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.PreMetas, rich.Raw, rich.Extras)
 	if err != nil {
 		t.Fatalf("write back: %v\n%s", err, src)
 	}

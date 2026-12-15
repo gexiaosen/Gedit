@@ -162,6 +162,7 @@ type app struct {
 	xmlTitleXML   string
 	xmlPropsXML   string
 	xmlPreLangs   []string
+	xmlPreMetas   []docxml.PreMeta
 	xmlExtras     []docxml.Extra
 	xmlRaw        []docxml.RawBlock
 	focusRich     bool
@@ -677,6 +678,7 @@ func (a *app) open(f library.File) {
 	a.xmlTitleXML = ""
 	a.xmlPropsXML = ""
 	a.xmlPreLangs = nil
+	a.xmlPreMetas = nil
 	a.xmlExtras = nil
 	a.xmlRaw = nil
 	a.dirty = false
@@ -993,6 +995,7 @@ func (a *app) buildRichXML(src string) bool {
 	a.xmlTitleXML = rich.TitleXML
 	a.xmlPropsXML = rich.PropertiesXML
 	a.xmlPreLangs = rich.PreLangs
+	a.xmlPreMetas = rich.PreMetas
 	a.xmlExtras = rich.Extras
 	a.xmlRaw = rich.Raw
 	return true
@@ -1000,7 +1003,7 @@ func (a *app) buildRichXML(src string) bool {
 
 func (a *app) xmlCurrentText() (string, error) {
 	if a.xmlEditing && a.xmlStructured && a.xmlRich != nil {
-		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, a.xmlRaw, a.xmlExtras)
+		text, err := docxml.FromRichTextRaw(a.xmlRich.Text(), a.xmlTitleXML, a.xmlPropsXML, a.xmlPreLangs, a.xmlPreMetas, a.xmlRaw, a.xmlExtras)
 		if err != nil {
 			return "", err
 		}

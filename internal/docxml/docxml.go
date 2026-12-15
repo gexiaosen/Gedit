@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
 // View is what a DocxXML page shows in the reading pane.
@@ -267,6 +269,9 @@ func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
 			}
 			out.WriteString("\n")
 		case "pre":
+			if cm := preComment(n); cm != "" {
+				out.WriteString(cm)
+			}
 			lang := n.Attrs["lang"]
 			code := textOf(n)
 			out.WriteString("```")
@@ -277,6 +282,12 @@ func renderBlocks(nodes []*node, out *strings.Builder, export bool) {
 		case "hr":
 			out.WriteString("---\n\n")
 		case "callout":
+			if cm := calloutComment(n); cm != "" {
+				out.WriteString(cm)
+			}
+			if heading := calloutHeading(n); heading != "" {
+				out.WriteString("> " + heading + "\n")
+			}
 			body := renderChildren(n, export)
 			if body != "" {
 				for _, line := range strings.Split(strings.TrimRight(body, "\n"), "\n") {
@@ -473,14 +484,33 @@ func writeImage(n *node, out *strings.Builder) {
 	if src == "" {
 		return
 	}
-	caption := n.Attrs["caption"]
-	if caption == "" {
-		caption = "图片"
+	caption := strings.TrimSpace(n.Attrs["caption"])
+	meta := richmeta.Image{
+		Width:  strings.TrimSpace(n.Attrs["width"]),
+		Align:  richmeta.NormalizeAlign(n.Attrs["align"]),
+		Crop:   richmeta.NormalizeCrop(parseFractions(n.Attrs["crop"])),
+		Remote: preBoolAttr(n.Attrs["remote"]),
 	}
-	fmt.Fprintf(out, "![%s](%s)\n\n", escape(caption), src)
+	if meta.Width != "" || meta.Align != "" || len(meta.Crop) > 0 || meta.Remote != nil {
+		if line, err := richmeta.Encode(richmeta.KindImage, meta); err == nil {
+			out.WriteString(line + "\n")
+		}
+	}
+	alt := caption
+	if alt == "" {
+		alt = "图片"
+	}
+	if caption != "" {
+		fmt.Fprintf(out, "![%s](%s %q)\n\n", escape(alt), src, escape(caption))
+	} else {
+		fmt.Fprintf(out, "![%s](%s)\n\n", escape(alt), src)
+	}
 }
 
 func renderTable(n *node, out *strings.Builder, export bool) {
+	if cm := tableComment(n); cm != "" {
+		out.WriteString(cm)
+	}
 	type placement struct {
 		row, col, colSpan, rowSpan int
 		text                       string
@@ -561,6 +591,127 @@ func renderTable(n *node, out *strings.Builder, export bool) {
 		writeMdRow(out, r)
 	}
 	out.WriteString("\n")
+}
+
+// preComment keeps the B03 code-block metadata (caption, label, wrap, line
+// numbers) in a comment before the fence; an unset block keeps plain GFM.
+func preComment(n *node) string {
+	m := richmeta.Code{
+		Caption: strings.TrimSpace(n.Attrs["caption"]),
+		Label:   strings.TrimSpace(n.Attrs["label"]),
+	}
+	if p := preBoolAttr(n.Attrs["wrap"]); p != nil {
+		m.Wrap = *p
+	}
+	if p := preBoolAttr(n.Attrs["line-numbers"]); p != nil {
+		m.LineNumbers = *p
+	}
+	if m.Caption == "" && m.Label == "" && n.Attrs["wrap"] == "" && n.Attrs["line-numbers"] == "" {
+		return ""
+	}
+	line, err := richmeta.Encode(richmeta.KindCode, m)
+	if err != nil {
+		return ""
+	}
+	return line + "\n"
+}
+
+// calloutComment keeps the B02 callout type/title/collapsed/color in a
+// comment beside the GitBook-style heading line.
+func calloutComment(n *node) string {
+	m := richmeta.Callout{
+		Type:      richmeta.NormalizeCalloutType(n.Attrs["type"]),
+		Title:     strings.TrimSpace(n.Attrs["title"]),
+		Collapsed: n.Attrs["collapsed"] == "true",
+		Color:     strings.TrimSpace(n.Attrs["color"]),
+	}
+	if m.Type == "" && m.Title == "" && !m.Collapsed && m.Color == "" {
+		return ""
+	}
+	line, err := richmeta.Encode(richmeta.KindCallout, m)
+	if err != nil {
+		return ""
+	}
+	return line + "\n"
+}
+
+// calloutHeading renders the GitBook-style `> [!TYPE] Title` line a Markdown
+// reader understands; the folding `-` marks a collapsed callout.
+func calloutHeading(n *node) string {
+	t := richmeta.NormalizeCalloutType(n.Attrs["type"])
+	if t == "" {
+		t = "note"
+	}
+	title := strings.TrimSpace(n.Attrs["title"])
+	fold := ""
+	if n.Attrs["collapsed"] == "true" {
+		fold = "-"
+	}
+	if title == "" {
+		return fmt.Sprintf("[!%s]%s", strings.ToUpper(t), fold)
+	}
+	return fmt.Sprintf("[!%s]%s %s", strings.ToUpper(t), fold, escape(title))
+}
+
+// tableComment keeps the B04 table metadata GFM has no syntax for: caption,
+// header-row switch, column widths and per-cell background/vertical
+// alignment, in a comment immediately before the table.
+func tableComment(n *node) string {
+	m := richmeta.Table{Caption: strings.TrimSpace(n.Attrs["caption"])}
+	for _, ch := range n.Children {
+		if ch.Name != "colgroup" {
+			continue
+		}
+		for _, col := range ch.Children {
+			if col.Name == "col" {
+				m.Cols = append(m.Cols, strings.TrimSpace(col.Attrs["width"]))
+			}
+		}
+	}
+	hasHead := false
+	rowIdx := -1
+	for _, sec := range n.Children {
+		if sec.Name == "thead" {
+			hasHead = true
+		}
+		for _, tr := range childrenNamed(sec, "tr") {
+			rowIdx++
+			colIdx := -1
+			for _, el := range tr.Children {
+				if el.Name != "td" && el.Name != "th" {
+					continue
+				}
+				colIdx++
+				if el.Name == "th" {
+					hasHead = true
+				}
+				bg := strings.TrimSpace(el.Attrs["background-color"])
+				va := richmeta.NormalizeVAlign(el.Attrs["valign"])
+				if bg == "" && va == "" {
+					continue
+				}
+				if m.Cells == nil {
+					m.Cells = map[string]richmeta.TableCellMeta{}
+				}
+				m.Cells[richmeta.CellKey(rowIdx, colIdx)] = richmeta.TableCellMeta{
+					Bg: bg, VAlign: va,
+					ColSpan: spanAttr(el, "colspan"), RowSpan: spanAttr(el, "rowspan"),
+				}
+			}
+		}
+	}
+	// A DocxXML table without any th/thead is a headerless table; the explicit
+	// false is what a GFM reader would otherwise lose.
+	header := hasHead
+	m.Header = &header
+	if m.Caption == "" && len(m.Cols) == 0 && len(m.Cells) == 0 && hasHead {
+		return ""
+	}
+	line, err := richmeta.Encode(richmeta.KindTable, m)
+	if err != nil {
+		return ""
+	}
+	return line + "\n"
 }
 
 func slotKey(r, c int) string {

@@ -1,0 +1,150 @@
+# 富块属性（B02 / B03 / B04 / B05）
+
+本文说明 P1 级四项块能力的数据模型、DocxXML 映射、Markdown 承载格式与已知限制。代码侧的唯一契约在 `internal/richmeta`：转换层（`internal/docxml`）、渲染层（`internal/export`）与 CLI（`cmd/gedit`）都通过该包编解码，不各自约定字段。
+
+- B02 Callout：类型 / 标题 / 折叠 / 颜色
+- B03 代码块：caption / 自动换行 / 行号开关 / 命名块（label）
+- B04 表格：表标题（caption）/ 表头行开关 / 列宽 / 单元格底色 / 垂直对齐（合并单元格与列宽在 0.2.x 已落地，本次补齐其余四项）
+- B05 图片：宽度（像素或百分比）/ 对齐（左 / 中 / 右 / 通栏）/ 图注 / 裁剪（四边比例）/ 远程图片开关
+
+## 1. 诚实降级原则
+
+GFM 本身承载不了这些属性。规则：
+
+1. 能落到 GFM 原生语法的，先走原生语法（callout 的 GitBook 风格标题行、图片 Markdown title 承载图注）。
+2. 落不进 GFM 的，统一写一块独占一行的 HTML 注释，格式：
+
+   ```html
+   <!-- gedit:<kind> <compact JSON> -->
+   ```
+
+   `<kind>` ∈ `callout`、`code`、`table`、`image`。
+3. 不认识的注释、坏 JSON、未知 kind **原样保留**，解析器静默跳过而不删除；`StripMetadata` 只剥 Gedit 自己的注释，其它 HTML 注释与正文逐字节保留。
+4. 未设置的属性不写出（`omitempty`）；需要区分「显式 false」与「未设置」的字段（表头行、远程图片）用三态指针（`*bool`）。
+5. 渲染层读不回的属性不会伪造样式：表格单元格底色是主题色名而非 CSS 色，渲染时只写 `data-cell-bg` / `data-valign` 属性，不生成背景色 CSS。
+
+## 2. 数据模型（`internal/richmeta`）
+
+### Callout（B02）
+
+| 字段 | JSON | 类型 | 取值 |
+| --- | --- | --- | --- |
+| 类型 | `type` | string | `note` / `info` / `tip` / `warning` / `danger` / `quote`；非法值回退默认 |
+| 标题 | `title` | string | 可空；自由文本经 `SanitizeFreeText` 折叠空白与 `--` |
+| 折叠 | `collapsed` | bool | 是否默认折叠 |
+| 颜色 | `color` | string | 空 = 跟随类型预设色；否则主题色名或 hex |
+
+### Code（B03）
+
+| 字段 | JSON | 类型 | 说明 |
+| --- | --- | --- | --- |
+| 标题 | `caption` | string | 代码块上方标题 |
+| 引用名 | `label` | string | 便于文档内引用的命名块 |
+| 自动换行 | `wrap` | bool | 长行是否换行 |
+| 行号 | `lines` | bool | 是否显示行号栏 |
+
+### Table（B04）
+
+| 字段 | JSON | 类型 | 说明 |
+| --- | --- | --- | --- |
+| 表标题 | `caption` | string | 渲染为 `<caption>` |
+| 表头行 | `header` | `*bool` | `nil` = 跟随源（首行按表头）；显式 `false` = 无表头 |
+| 列宽 | `cols` | []string | 与源一致的像素或百分比字符串 |
+| 单元格元数据 | `cells` | map | key 为 `row,col`（`CellKey`），值含 `bg` / `valign` / `rowSpan` / `colSpan` |
+
+`valign` ∈ `top` / `middle` / `bottom`；`bg` 为主题色名。
+
+### Image（B05）
+
+| 字段 | JSON | 类型 | 说明 |
+| --- | --- | --- | --- |
+| 宽度 | `width` | string | 像素（`120`）或百分比（`50%`） |
+| 对齐 | `align` | string | `left` / `center` / `right` / `full`；`wide`/`justify` 归并到 `full` |
+| 图注 | `caption` | string | Markdown 侧同时写入图片 title |
+| 裁剪 | `crop` | []float64 | `[left, top, right, bottom]` 四边保留比例，clamp 到 `[0,1]`，全零丢弃 |
+| 远程覆盖 | `remote` | `*bool` | 覆盖全局 `remoteImages` 偏好；`nil` = 跟随偏好 |
+
+## 3. DocxXML 映射
+
+| 块 | 元素 | 属性 |
+| --- | --- | --- |
+| Callout | `<callout>` | `type`、`title`、`collapsed`（`true`/`false`）、`color`；其余既有属性（emoji 等）不变 |
+| 代码块 | `<pre>` | `caption`、`label`、`wrap`、`line-numbers`；既有 `lang` 不变 |
+| 表格 | `<table>` | `caption`；`<thead>` 存在或 `<th>` 出现即视为有表头；`<col width>` 列宽；`<td>/<th>` 上的 `background-color`、`valign`；合并沿用既有 `rowspan` / `colspan` |
+| 图片 | `<img>` | `width`、`align`、`caption`、`crop`（逗号分隔四个比例）、`remote`（`true`/`false`）；既有 `path` 不变 |
+
+写回规则：空值属性不重新出；源里有、模型不认识的属性由 `Extra.Attrs` / `BlockMeta.Attrs` / `PreMeta.Attrs` 原样保留顺序（`Order`），往返不丢。
+
+## 4. Markdown 承载格式
+
+### Callout
+
+注释与 GitBook 风格标题行同时写出，折叠用 `-` 标记：
+
+```html
+<!-- gedit:callout {"type":"warning","title":"注意事项","collapsed":true,"color":"red"} -->
+> [!WARNING]- 注意事项
+> 正文……
+```
+
+无任何属性时不写注释，标题行回退 `[!NOTE]`。
+
+### Code
+
+注释紧贴围栏之前；围栏信息行保留语言，caption / label / wrap / lines 走注释：
+
+````html
+<!-- gedit:code {"caption":"启动脚本","label":"startup","wrap":true,"lines":true} -->
+```go
+func main() {}
+```
+````
+
+### Table
+
+注释紧贴表格之前；单元格元数据坐标为 `行,列`：
+
+```html
+<!-- gedit:table {"caption":"项目清单","header":true,"cols":["120","160"],"cells":{"0,0":{"bg":"light-red","valign":"middle"},"0,1":{"valign":"middle"}}} -->
+| 名称 | 状态 |
+| --- | --- |
+| 预算 | 进行中 |
+```
+
+无表头时 `"header":false`；注释缺失时渲染层按「首行为表头」处理。
+
+### Image
+
+图注走 Markdown title，其余走注释：
+
+```html
+<!-- gedit:image {"width":"50%","align":"center","crop":[0.1,0,0.05,0],"remote":false} -->
+![架构示意](.assets/demo.png "架构示意")
+```
+
+### 纯 GFM 导出
+
+`gedit cat` 默认保留上述注释（元数据不丢）；`gedit cat --plain` 用 `StripMetadata` 剥掉 Gedit 注释，输出纯 GFM，其它 HTML 注释保留。
+
+## 5. 设置项与 CLI
+
+- `internal/prefs`：`remoteImages`（JSON `remoteImages`，默认 `true`，与 Quiet `remote_images` 对齐）。
+- CLI `gedit prefs` 已注册同一键：`gedit prefs get remoteImages`、`gedit prefs set remoteImages false`。
+
+## 6. GUI 入口
+
+| 块 | 入口 |
+| --- | --- |
+| Callout | 插入菜单六种类型；富块工具栏「Callout 属性」弹出层：标题、类型按钮、折叠开关、颜色 |
+| Code | 富块工具栏「代码属性」弹出层：caption、label、自动换行、行号（三态：默认 / 开 / 关） |
+| Table | DocxXML 表格的单元格底色、垂直对齐、表标题、表头行、列宽 API 见 `internal/docxml/tables.go` 的 `TableModel` |
+| Image | 图片属性弹出层：宽度、对齐（含通栏）、图注、上下左右裁剪比例、远程图片覆盖（默认跟随全局 / 加载 / 不加载） |
+
+## 7. 已知限制（如实）
+
+- B04 表格属性的 GUI 工具栏入口尚未接线：`TableModel` 的 setter API 已就绪并有往返测试，但结构化编辑器内的表格保持 Raw 源码编辑，Markdown 表格注释也未进入 richtext 序列化路径。
+- B05 远程图片关闭后的占位视图与「加载」按钮未实现：开关仅持久化并随块属性往返；当前渲染仍按全局偏好出图。
+- B03 / B02 的标题编辑走属性弹出层，不是块内行内编辑。
+- 表头开关只重命名 `td` / `th`，不重排 `<thead>` / `<tbody>` 分区包装。
+- 代码块 caption / wrap / lines 在 HTML 预览渲染时不消费注释（只在 DocxXML 与源中保留往返）。
+- 表格单元格底色存储主题色名；渲染不解析为 CSS 背景，仅写 `data-cell-bg` 供主题后续使用。

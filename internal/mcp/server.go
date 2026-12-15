@@ -19,7 +19,7 @@ import (
 )
 
 // ServerVersion is advertised in the initialize handshake serverInfo block.
-const ServerVersion = "0.2.2"
+const ServerVersion = "0.3.0"
 
 // Server is the MCP stdio server that exposes a Gedit library to external
 // clients such as Claude Code or Codex. It reuses the client-side frame

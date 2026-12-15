@@ -87,7 +87,7 @@ func main() {
 	if len(r.Raw) != 1 || r.Raw[0].Name != "hr" {
 		t.Fatalf("Raw = %+v，期望仅保留 hr 源码块", r.Raw)
 	}
-	out, err := FromRichTextRaw(r.Text, r.TitleXML, r.PropertiesXML, r.PreLangs, r.Raw, r.Extras)
+	out, err := FromRichTextRaw(r.Text, r.TitleXML, r.PropertiesXML, r.PreLangs, r.PreMetas, r.Raw, r.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func main() {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.Raw, r2.Extras)
+	out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.PreMetas, r2.Raw, r2.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestCalloutRoundTripPreservesAttrs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := FromRichTextRaw(r.Text, r.TitleXML, r.PropertiesXML, r.PreLangs, r.Raw, r.Extras)
+	out, err := FromRichTextRaw(r.Text, r.TitleXML, r.PropertiesXML, r.PreLangs, r.PreMetas, r.Raw, r.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestCalloutRoundTripPreservesAttrs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.Raw, r2.Extras)
+	out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.PreMetas, r2.Raw, r2.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestSourceBlockRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.Raw, r2.Extras)
+		out2, err := FromRichTextRaw(r2.Text, r2.TitleXML, r2.PropertiesXML, r2.PreLangs, r2.PreMetas, r2.Raw, r2.Extras)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -228,7 +228,7 @@ func TestUnsupportedBlockKeptVerbatim(t *testing.T) {
 	if len(rich.Raw) != 2 {
 		t.Fatalf("expected 2 raw blocks, got %d", len(rich.Raw))
 	}
-	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.Raw, rich.Extras)
+	out, err := FromRichTextRaw(rich.Text, rich.TitleXML, rich.PropertiesXML, rich.PreLangs, rich.PreMetas, rich.Raw, rich.Extras)
 	if err != nil {
 		t.Fatal(err)
 	}

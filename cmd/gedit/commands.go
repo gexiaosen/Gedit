@@ -13,6 +13,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/recent"
+	"github.com/gexiaosen/gedit/internal/richmeta"
 	"github.com/gexiaosen/gedit/internal/safety"
 	"github.com/gexiaosen/gedit/internal/search"
 )
@@ -223,6 +224,7 @@ func (c *cli) cmdCat(argv []string) int {
 		return exitOK
 	}
 	fs := newFlagSet("cat", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.cat")) })
+	plain := fs.Bool("plain", false, "剥掉 Gedit 块元数据注释，只输出纯 GFM")
 	if err := fs.Parse(argv); err != nil {
 		return c.failUsage("解析 cat 参数: %v", err)
 	}
@@ -255,12 +257,15 @@ func (c *cli) cmdCat(argv []string) int {
 	default:
 		content = string(b)
 	}
+	if *plain {
+		content = richmeta.StripMetadata(content)
+	}
 	if c.json {
 		c.emit(map[string]any{"rel": f.Rel, "content": content})
 	} else if f.Kind == library.DocxXML {
 		fmt.Fprintln(c.stdout, content)
 	} else {
-		c.stdout.Write(b)
+		c.stdout.Write([]byte(content))
 	}
 	return exitOK
 }

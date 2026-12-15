@@ -1,16 +1,32 @@
 package export
 
 import (
+	"encoding/json"
 	"html"
 	"strings"
+
+	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
-// writeBlocks renders the block-level Markdown in lines into b.
+// writeBlocks renders the block-level Markdown in lines into b. Gedit's own
+// block-metadata comments are consumed here instead of leaking into a
+// paragraph; an unrecognized HTML comment is skipped as well.
 func writeBlocks(b *strings.Builder, lines []string) {
 	i := 0
+	var pendingTable *richmeta.Table
 	for i < len(lines) {
 		trim := strings.TrimSpace(lines[i])
 		if trim == "" {
+			i++
+			continue
+		}
+		if strings.HasPrefix(trim, "<!--") {
+			if k, p, ok := richmeta.Parse(trim); ok && k == richmeta.KindTable {
+				var tm richmeta.Table
+				if json.Unmarshal([]byte(p), &tm) == nil {
+					pendingTable = &tm
+				}
+			}
 			i++
 			continue
 		}
@@ -18,7 +34,8 @@ func writeBlocks(b *strings.Builder, lines []string) {
 		case strings.HasPrefix(trim, "```"):
 			i = writeFence(b, lines, i)
 		case isTable(lines, i):
-			i = writeTable(b, lines, i)
+			i = writeTable(b, lines, i, pendingTable)
+			pendingTable = nil
 		case strings.HasPrefix(trim, "#"):
 			i = writeHeading(b, lines, i)
 		case strings.HasPrefix(trim, ">"):
@@ -254,7 +271,7 @@ func isTable(lines []string, i int) bool {
 	return true
 }
 
-func writeTable(b *strings.Builder, lines []string, i int) int {
+func writeTable(b *strings.Builder, lines []string, i int, meta *richmeta.Table) int {
 	header := splitRow(lines[i])
 	i += 2
 	var rows [][]string
@@ -262,17 +279,39 @@ func writeTable(b *strings.Builder, lines []string, i int) int {
 		rows = append(rows, splitRow(lines[i]))
 		i++
 	}
-	b.WriteString("<table><thead><tr>")
-	for _, c := range header {
-		b.WriteString("<th>")
-		writeInline(b, strings.TrimSpace(c))
-		b.WriteString("</th>")
+	headerRow := true
+	if meta != nil && meta.Header != nil && !*meta.Header {
+		headerRow = false
 	}
-	b.WriteString("</tr></thead><tbody>")
-	for _, row := range rows {
+	b.WriteString("<table>")
+	if meta != nil && meta.Caption != "" {
+		b.WriteString("<caption>" + html.EscapeString(meta.Caption) + "</caption>")
+	}
+	if meta != nil {
+		for _, w := range meta.Cols {
+			if w = strings.TrimSpace(w); w != "" {
+				b.WriteString(`<col style="width:` + html.EscapeString(w) + `">`)
+			}
+		}
+	}
+	body := rows
+	if !headerRow {
+		body = append([][]string{header}, rows...)
+	}
+	if headerRow {
+		b.WriteString("<thead><tr>")
+		for _, c := range header {
+			b.WriteString("<th>")
+			writeInline(b, strings.TrimSpace(c))
+			b.WriteString("</th>")
+		}
+		b.WriteString("</tr></thead>")
+	}
+	b.WriteString("<tbody>")
+	for ri, row := range body {
 		b.WriteString("<tr>")
-		for _, c := range row {
-			b.WriteString("<td>")
+		for ci, c := range row {
+			b.WriteString("<td" + cellMetaAttrs(meta, ri, ci) + ">")
 			writeInline(b, strings.TrimSpace(c))
 			b.WriteString("</td>")
 		}
@@ -280,6 +319,30 @@ func writeTable(b *strings.Builder, lines []string, i int) int {
 	}
 	b.WriteString("</tbody></table>")
 	return i
+}
+
+// cellMetaAttrs keeps a cell's background name and vertical alignment in
+// data attributes: the palette names are Gedit theme tokens, not CSS
+// colors, so the standalone HTML renderer must not fake a background style.
+func cellMetaAttrs(meta *richmeta.Table, row, col int) string {
+	if meta == nil {
+		return ""
+	}
+	cell, ok := meta.Cells[richmeta.CellKey(row, col)]
+	if !ok {
+		return ""
+	}
+	var attrs []string
+	if cell.Bg != "" {
+		attrs = append(attrs, `data-cell-bg="`+html.EscapeString(cell.Bg)+`"`)
+	}
+	if cell.VAlign != "" {
+		attrs = append(attrs, `data-valign="`+html.EscapeString(cell.VAlign)+`"`)
+	}
+	if len(attrs) == 0 {
+		return ""
+	}
+	return " " + strings.Join(attrs, " ")
 }
 
 func splitRow(s string) []string {

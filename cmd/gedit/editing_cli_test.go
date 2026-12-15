@@ -136,6 +136,13 @@ func TestPrefsCLI(t *testing.T) {
 	if code, _, _ = runCLI(t, root, "prefs", "set", "smartPunctuation", "true"); code != 0 {
 		t.Fatalf("set bool 退出码 = %d", code)
 	}
+	if code, _, _ = runCLI(t, root, "prefs", "set", "remoteImages", "false"); code != 0 {
+		t.Fatalf("set remoteImages 退出码 = %d", code)
+	}
+	code, out, _ = runCLI(t, root, "prefs", "get", "remoteImages")
+	if !strings.Contains(out, "false") {
+		t.Errorf("remoteImages 未持久化: %q", out)
+	}
 
 	// The full dump carries the new keys and matches the on-disk settings.
 	code, out, stderr = runCLI(t, root, "prefs", "--json")
@@ -143,7 +150,7 @@ func TestPrefsCLI(t *testing.T) {
 		t.Fatalf("prefs dump 退出码 = %d, stderr: %s", code, stderr)
 	}
 	all := decodeJSON(t, out)
-	for _, key := range []string{"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText", "autoPair", "codeWrapIndent", "bodyZoom"} {
+	for _, key := range []string{"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText", "autoPair", "codeWrapIndent", "bodyZoom", "remoteImages"} {
 		if _, ok := all[key]; !ok {
 			t.Errorf("偏好转储缺少键 %s: %v", key, all)
 		}

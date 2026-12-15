@@ -18,6 +18,7 @@ type Rich struct {
 	TitleXML      string
 	PropertiesXML string
 	PreLangs      []string
+	PreMetas      []PreMeta
 	Raw           []RawBlock
 	Extras        []Extra
 }
@@ -81,6 +82,7 @@ func ToRichPage(src string) (Rich, error) {
 	blocks := richBlocks(root)
 	var paras []richtext.Paragraph
 	var preLangs []string
+	var preMetas []PreMeta
 	var raw []RawBlock
 	var extras []Extra
 	keepRaw := func(n *node) {
@@ -173,6 +175,7 @@ func ToRichPage(src string) (Rich, error) {
 		case "pre":
 			lang := n.Attrs["lang"]
 			preLangs = append(preLangs, lang)
+			preMetas = append(preMetas, preMetaOf(n))
 			code := strings.TrimSuffix(textOf(n), "\n")
 			lines := strings.Split(code, "\n")
 			if code == "" {
@@ -191,6 +194,7 @@ func ToRichPage(src string) (Rich, error) {
 		TitleXML:      rawElement(src, "title"),
 		PropertiesXML: rawElement(src, "properties"),
 		PreLangs:      preLangs,
+		PreMetas:      preMetas,
 		Raw:           raw,
 		Extras:        extras,
 	}, nil
@@ -200,13 +204,14 @@ func ToRichPage(src string) (Rich, error) {
 // is parsed once before it is returned, so a bug in the writer cannot
 // quietly replace a page with broken XML.
 func FromRichText(text richtext.Text, titleXML, propertiesXML string, preLangs []string) (string, error) {
-	return FromRichTextRaw(text, titleXML, propertiesXML, preLangs, nil, nil)
+	return FromRichTextRaw(text, titleXML, propertiesXML, preLangs, nil, nil, nil)
 }
 
-// FromRichTextRaw is FromRichText plus the unsupported blocks recorded in
-// Rich.Raw and the structured extras recorded in Rich.Extras, written back at
-// their original place: raw blocks byte for byte, extras from their model.
-func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLangs []string, raw []RawBlock, extras []Extra) (string, error) {
+// FromRichTextRaw is FromRichText plus the code-block metadata recorded in
+// Rich.PreMetas, the unsupported blocks in Rich.Raw and the structured extras
+// in Rich.Extras, written back at their original place: raw blocks byte for
+// byte, extras and pre metadata from their model.
+func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLangs []string, preMetas []PreMeta, raw []RawBlock, extras []Extra) (string, error) {
 	var b strings.Builder
 	if titleXML != "" {
 		b.WriteString(strings.TrimSpace(titleXML))
@@ -279,6 +284,16 @@ func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLang
 				lang = preLangs[0]
 				preLangs = preLangs[1:]
 			}
+			meta := PreMeta{}
+			if len(preMetas) > 0 {
+				meta = preMetas[0]
+				preMetas = preMetas[1:]
+			}
+			mAttrs, mOrder := preMetaAttrs(meta)
+			if lang != "" {
+				mAttrs["lang"] = lang
+				mOrder = append([]string{"lang"}, mOrder...)
+			}
 			var code strings.Builder
 			for i < len(paras) && paras[i].Style.CodeBlock {
 				if code.Len() > 0 {
@@ -287,11 +302,7 @@ func FromRichTextRaw(text richtext.Text, titleXML, propertiesXML string, preLang
 				code.WriteString(plainRuns(paras[i].Runs))
 				i++
 			}
-			if lang != "" {
-				fmt.Fprintf(&b, `<pre lang="%s"><code>`, attrEscape(lang))
-			} else {
-				b.WriteString("<pre><code>")
-			}
+			fmt.Fprintf(&b, "<pre%s><code>", attrString(mAttrs, mOrder))
 			b.WriteString(xmlEscape(code.String()))
 			b.WriteString("</code></pre>\n")
 		default:
@@ -455,7 +466,7 @@ func supportedBlock(n *node) bool {
 		}
 		return true
 	case "pre":
-		if !onlyAttrs(n, "lang") {
+		if !onlyAttrs(n, "lang", "caption", "label", "wrap", "line-numbers") {
 			return false
 		}
 		for _, c := range n.Children {
