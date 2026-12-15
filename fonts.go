@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"os/exec"
 	"strings"
 	"sync"
 
+	"github.com/gexiaosen/gedit/internal/fontstore"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/prefs"
 )
 
@@ -76,6 +79,44 @@ func resolveFamily(pref string) string {
 		return pref
 	}
 	return ""
+}
+
+// fontCJK reports whether the family name looks CJK-capable. The panel uses
+// it to warn when a non-CJK face is picked in a Chinese interface.
+func fontCJK(name string) bool {
+	return fontstore.IsCJK(name)
+}
+
+// downloadCJKFont fetches the bundled-free Noto Sans SC face into the user
+// font directory and records the outcome on the app status field. A skipped
+// install means the file is already present.
+func (a *app) downloadCJKFont() {
+	src, ok := fontstore.Find("noto-sans-sc")
+	if !ok {
+		a.fontStatus = i18n.T("ap.fontDownloadFailed", map[string]any{"Error": "unknown font"})
+		return
+	}
+	res, err := fontstore.Download(context.Background(), src, fontstore.DefaultDir(), nil)
+	if err != nil {
+		a.fontStatus = i18n.T("ap.fontDownloadFailed", map[string]any{"Error": err.Error()})
+		return
+	}
+	if res.Status == fontstore.StatusSkipped {
+		a.fontStatus = i18n.T("ap.fontDownloadSkipped")
+		return
+	}
+	a.fontStatus = i18n.T("ap.fontDownloadDone")
+}
+
+// nonCJKSelected reports whether any of the stored proportional families is
+// neither empty (follow system) nor name-recognized as CJK-capable.
+func nonCJKSelected(families ...string) bool {
+	for _, f := range families {
+		if f != "" && !fontCJK(f) {
+			return true
+		}
+	}
+	return false
 }
 
 // systemFontLabel is the panel entry mapped to the empty stored family.
