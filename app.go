@@ -23,6 +23,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
 	"github.com/gexiaosen/gedit/internal/prefs"
+	"github.com/gexiaosen/gedit/internal/recent"
 	"github.com/gexiaosen/gedit/internal/safety"
 	"github.com/gexiaosen/gedit/internal/session"
 	"github.com/gexiaosen/gedit/internal/spell"
@@ -238,6 +239,14 @@ type app struct {
 	shortcutsOpen bool
 	recent        []string
 
+	// recentStore persists the last opened documents across libraries;
+	// docExpanded lazily expands child pages under a sidebar document node;
+	// pendingOpenRel remembers a relative path to open after switching to
+	// another library from the recent palette.
+	recentStore    *recent.Store
+	docExpanded    map[string]bool
+	pendingOpenRel string
+
 	// Snapshot labels and the trash retention window live in the same
 	// settings file as the appearance preferences.
 	versionNameOpen   bool
@@ -363,6 +372,8 @@ func newApp(root string) *app {
 	// The current root is recorded in the recent-libraries list in memory;
 	// the list is persisted again when another library is opened or chosen.
 	a.rootsList = libraryroots.Add(libraryroots.Load(libraryroots.DefaultPath()), root, "")
+	store := recent.Load(recent.DefaultPath())
+	a.recentStore = &store
 	a.bootLibrary()
 	a.agent.init(root)
 	return a
@@ -569,6 +580,9 @@ func (a *app) open(f library.File) {
 	a.openPath = f.Path
 	a.addTab(f.Path)
 	a.noteRecent(f.Rel)
+	a.recentStore.Add(f.Title, a.root, f.Rel, time.Now())
+	_ = recent.Save(recent.DefaultPath(), *a.recentStore)
+	a.docExpanded = map[string]bool{}
 	if !a.nav {
 		a.hist.Visit(f.Path)
 	}
@@ -1755,6 +1769,8 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		a.selected = i
 		if r.node.dir {
 			a.toggleFolder(r.node.rel)
+		} else if a.hasChildDoc(r.node.file.Path) {
+			a.toggleDocChildren(r.node.file.Path)
 		} else {
 			a.open(r.node.file)
 		}
@@ -1786,6 +1802,16 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		} else if r.pinned {
 			box.Children(func() {
 				ui.Icon(c, iconPin).FontSize(14.5).TextColor(t.TextMuted)
+			})
+		} else if a.hasChildDoc(r.node.file.Path) {
+			open := a.docExpanded[r.node.file.Path]
+			rotate := float32(0)
+			if open {
+				rotate = 90
+			}
+			box.Children(func() {
+				ui.Icon(c, iconChevron).FontSize(9).TextColor(t.TextMuted).Rotate(rotate)
+				ui.Icon(c, iconDoc).FontSize(14.5).TextColor(t.TextMuted)
 			})
 		} else {
 			icon := iconDoc
@@ -1889,8 +1915,14 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 			}
 			ui.Scroll(c).Grow(1).Children(func() {
 				ui.Row(c).WidthPercent(100).Justify(ui.Center).Children(func() {
-					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(42, 52).Children(func() {
-						markdown.View(c, a.shown, &a.md)
+					ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Padding(42, 52).Gap(14).Children(func() {
+						before, after, found := splitTOC(a.shown)
+						a.markdownColumn(c, before)
+						if found {
+							a.tocBlock(c)
+						}
+						a.markdownColumn(c, after)
+						a.childPages(c)
 					})
 				})
 			})
@@ -1928,7 +1960,19 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 								ui.Text(c, a.err).FontSize(12).TextColor(semDanger(t))
 							})
 						}
-						markdown.View(c, a.shown, &a.md)
+						before, after, found := splitTOC(a.shown)
+						if !found && strings.Contains(a.content, "<toc") {
+							// DocxXML keeps its <toc/> placeholder in the
+							// converted Markdown; the app substitutes the real
+							// outline block after the body instead.
+							found = true
+						}
+						a.markdownColumn(c, before)
+						if found {
+							a.tocBlock(c)
+						}
+						a.markdownColumn(c, after)
+						a.childPages(c)
 					})
 				})
 			})
@@ -1941,7 +1985,8 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 func (a *app) docxRichReader(c *ui.Context) {
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Gap(10).Children(func() {
+				a.tocFallbackNote(c)
 				richtext.EditorBase(c, a.xmlRich, richtext.EditorOptions{
 					Theme:    a.rtTheme,
 					Font:     a.editorFont(),
@@ -1949,6 +1994,7 @@ func (a *app) docxRichReader(c *ui.Context) {
 					Label:    "DocxXML 正文",
 					OnLink:   a.openDocLinkURL,
 				}).Fill()
+				a.childPages(c)
 			})
 		})
 	})
@@ -2364,13 +2410,15 @@ const largeMarkdown = 200 << 10
 func (a *app) markdownLargeReader(c *ui.Context) {
 	ui.Column(c).Grow(1).Children(func() {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
-			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(800)).Fill().Padding(42, 52).Gap(10).Children(func() {
+				a.tocFallbackNote(c)
 				richtext.EditorBase(c, a.rt, richtext.EditorOptions{
 					Theme:    a.rtTheme,
 					Font:     a.editorFont(),
 					ReadOnly: true,
 					Label:    "Markdown 正文",
 				}).Fill()
+				a.childPages(c)
 			})
 		})
 	})

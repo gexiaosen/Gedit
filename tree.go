@@ -142,6 +142,15 @@ func (a *app) rebuildRows() {
 			a.rows = append([]treeRow{{header: "置顶"}}, a.rows...)
 		}
 	}
+	// While the current document's child pages are expanded, their regular
+	// filesystem rows are hidden so each document appears once under the
+	// parent node instead of twice in the list.
+	hiddenChildren := map[string]bool{}
+	if grouped && a.hasChildDoc(a.openPath) && a.docExpanded[a.openPath] {
+		for _, cf := range a.childFiles() {
+			hiddenChildren[cf.Path] = true
+		}
+	}
 	var walk func(*treeNode, int)
 	walk = func(n *treeNode, depth int) {
 		if n.dir {
@@ -152,9 +161,21 @@ func (a *app) rebuildRows() {
 			return
 		} else if grouped && pinned[n.file.Rel] {
 			return
+		} else if hiddenChildren[n.file.Path] {
+			return
 		}
 		a.rows = append(a.rows, treeRow{node: n, depth: depth})
 		if !n.dir {
+			// Lazy child-page rows: only the current document can have child
+			// pages, and only after the user expands its chevron. The child
+			// list is the already computed backlink set, so this reads no
+			// extra files from disk.
+			if query == "" && a.hasChildDoc(n.file.Path) && a.docExpanded[n.file.Path] {
+				for _, cf := range a.childFiles() {
+					cn := &treeNode{name: cf.Title, rel: cf.Rel, path: cf.Path, file: cf}
+					a.rows = append(a.rows, treeRow{node: cn, depth: depth + 1})
+				}
+			}
 			return
 		}
 		// A filter opens every branch that still has a match, so the result

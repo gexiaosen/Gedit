@@ -57,6 +57,7 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		VersionMinIntervalSec: 0,
 		TrashRetentionDays:    DefaultTrashDays,
 		SpellLang:             DefaultSpellLang,
+		ChildPages:            true,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)
@@ -87,6 +88,7 @@ func TestSaveNormalizesOutOfRange(t *testing.T) {
 	// Booleans pass through normalization like Typewriter and ParagraphFocus;
 	// a missing JSON key keeps the default true, an explicit false persists.
 	want.HighlightFollowTheme = false
+	want.ChildPages = false
 	if got != want {
 		t.Errorf("normalized: got %+v, want %+v", got, want)
 	}

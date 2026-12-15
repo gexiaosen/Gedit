@@ -26,6 +26,7 @@ const (
 	paletteClosed paletteMode = iota
 	paletteQuick
 	paletteCommands
+	paletteRecent
 )
 
 // paletteState is the app-owned half of the two palettes. The command
@@ -83,9 +84,13 @@ func (a *app) openPalette(mode paletteMode) {
 	a.palette.state.Open = true
 	a.palette.state.Label = "快速打开"
 	a.palette.state.Placeholder = "搜索文档标题或路径"
-	if mode == paletteCommands {
+	switch mode {
+	case paletteCommands:
 		a.palette.state.Label = "命令"
 		a.palette.state.Placeholder = "搜索命令"
+	case paletteRecent:
+		a.palette.state.Label = "最近浏览"
+		a.palette.state.Placeholder = "最近打开的文档"
 	}
 }
 
@@ -150,6 +155,8 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:edit", Title: "编辑 / 完成", Disabled: a.openPath == ""},
 		{ID: "cmd:source", Title: "源码 / 阅读", Disabled: a.openPath == ""},
 		{ID: "cmd:outline", Title: "显示 / 收起大纲", Disabled: a.openPath == ""},
+		{ID: "cmd:recent", Title: "最近浏览", Detail: "跨库查看最近打开的文档"},
+		{ID: "cmd:childpages", Title: "子页面列表", Detail: "显示或隐藏文档末尾的子页面区块"},
 		{ID: "cmd:versions", Title: "历史版本", Disabled: a.openPath == ""},
 		{ID: "cmd:export", Title: "导出 HTML", Disabled: a.openPath == ""},
 		{ID: "cmd:focus", Title: "专注模式"},
@@ -190,6 +197,15 @@ func (a *app) paletteOverlay(c *ui.Context) {
 		} else if !a.palette.state.Open {
 			a.palette.mode = paletteClosed
 		}
+	case paletteRecent:
+		if id, ok := command.Palette(c, &a.palette.state, a.recentPaletteItems()); ok {
+			a.palette.mode = paletteClosed
+			if rid, found := strings.CutPrefix(id, "recent:"); found {
+				a.openRecentEntry(rid)
+			}
+		} else if !a.palette.state.Open {
+			a.palette.mode = paletteClosed
+		}
 	}
 	if a.shortcutsOpen {
 		a.shortcutsSheet(c)
@@ -225,6 +241,11 @@ func (a *app) runCommand(id string) {
 		}
 	case "outline":
 		a.outlineOpen = !a.outlineOpen
+	case "recent":
+		a.openPalette(paletteRecent)
+	case "childpages":
+		a.prefs.ChildPages = !a.prefs.ChildPages
+		a.commitAppearance()
 	case "versions":
 		a.openVersions()
 	case "export":
