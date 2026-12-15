@@ -11,3 +11,6 @@ screenshots/windows/*.log
 screenshots/windows/.*
 ._*
 .DS_Store
+
+# release artifacts
+dist/

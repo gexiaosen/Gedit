@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("<title>特殊块示例</title>\n<properties><property name=\"tags\" type=\"list\"><item>测试</item></property></properties>\n<p>普通段落，用于确认结构化段落与原样保留块混排时位置不变。</p>\n<cite type=\"doc\" href=\"子目录/嵌套.xml\" file-type=\"docx\">嵌套文档</cite>\n<doc-link href=\"北京笔记.md\" custom=\"保留\">北京笔记</doc-link>\n<sub-page-list/>\n<toc depth=\"2\"/>\n<math>e^{i\\pi} + 1 = 0</math>\n<aside>未结构化的块，按原位置字节保留</aside>\n<p>正文脚注引用<footnote-ref id=\"n1\"/>与行内公式<latex>x^2 + y^2 = z^2</latex>。</p>\n")
