@@ -63,6 +63,12 @@ func TestPrintCSSInjection(t *testing.T) {
 }
 
 func TestRenderNoConverter(t *testing.T) {
+	// 本机若装了 Chromium / Chrome / WeasyPrint / Pandoc（含 /Applications 下的
+	// 应用包），转换器探测会成功，这个「无转换器」场景就不成立；此时跳过而不是
+	// 假装失败，诊断文案由 TestRenderConverterMissingIsDiagnostic 覆盖。
+	if c, err := findConverter(); err == nil {
+		t.Skipf("本机已装 PDF 引擎 %s，跳过无转换器场景", c.name)
+	}
 	isolatedEnv(t)
 	_, err := Render("<html><body>x</body></html>")
 	if err == nil {
