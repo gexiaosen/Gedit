@@ -70,9 +70,14 @@ func (c *cli) cmdMigrate(argv []string) int {
 		}
 		fmt.Fprintf(c.stdout, "[%s] %s: %s\n", status, it.ID, it.Detail)
 	}
-	if report.Applied {
+	switch {
+	case report.Applied:
 		fmt.Fprintf(c.stdout, "已迁移 %d 项；备份位于库内 %s\n", report.Changed, report.BackupDir)
-	} else {
+	case *apply:
+		// --apply was given but nothing needed changing; saying "dry-run"
+		// here reads as if the flag was ignored.
+		fmt.Fprintln(c.stdout, "无需迁移，未写盘。")
+	default:
 		fmt.Fprintln(c.stdout, "（dry-run；加 --apply 执行迁移，写盘前会自动备份）")
 	}
 	return exitOK

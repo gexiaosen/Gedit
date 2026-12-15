@@ -69,3 +69,63 @@ jobs:
       - name: Smoke CLI (Linux only)
         if: matrix.os == 'ubuntu-latest'
         run: bash scripts/smoke.sh
+
+  # Windows is a shipping target (installer built on the release machine), so
+  # the cross-platform code must at least compile and vet there.
+  windows:
+    name: Build (windows-amd64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true
+
+      - name: Go environment (on failure)
+        if: failure()
+        run: go env
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: go build ./...
+
+      - name: go test
+        run: go test ./... -count=1
+
+  # Ten seconds per fuzz target on every push: long enough to catch a panic in
+  # a new hand-written parser, short enough to keep the queue moving.
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: FuzzCSVParseSerializeRoundTrip
+            pkg: ./internal/datatable
+          - target: FuzzDocXMLRoundTripBytes
+            pkg: ./internal/docxml
+          - target: FuzzDocXMLRandomBlocksIdempotent
+            pkg: ./internal/docxml
+          - target: FuzzDocXMLAttrOrder
+            pkg: ./internal/docxml
+          - target: FuzzLibraryScanNoPanic
+            pkg: ./internal/library
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true
+
+      - name: Fuzz ${{ matrix.target }} for 10s
+        run: go test ${{ matrix.pkg }} -run '^$' -fuzz '^${{ matrix.target }}$' -fuzztime 10s

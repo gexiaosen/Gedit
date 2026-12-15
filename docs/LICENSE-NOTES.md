@@ -1,13 +1,15 @@
 # 许可与品牌说明
 
 本文件记录 Gedit 的代码许可、图标来源，以及与上游项目 Quiet 的名称和格式关系。
-`mygo.json` 中的 `"license": "MIT"` 与本文件一致；README 中「兼容 Quiet 的文档库格式」
-描述的是数据格式互操作，不构成代码许可、授权或隶属关系声明。
+`mygo.json` 中的 `"license": "GPL-3.0"`、仓库根的 `LICENSE`（GNU GPL v3 全文）与本文件一致；
+README 中「兼容 Quiet 的文档库格式」描述的是数据格式互操作，不构成代码许可、授权或隶属关系声明。
 
 ## 1. 代码许可
 
-- Gedit 源代码以 MIT 许可发布（见 `mygo.json` 的 `license` 字段）。
-- 第三方 Go 依赖各自适用其原始开源许可证；依赖清单见 `go.mod` / `go.sum`。
+- Gedit 源代码以 **GNU General Public License v3.0** 发布（见仓库根 `LICENSE` 与 `mygo.json` 的 `license` 字段）。
+- 0.2.0 之后由 MIT 改为 GPL-3.0（提交 `c5ed4d7`），与上游 Quiet 的许可保持一致；发布分发包时须随附 `LICENSE` 与源码获取方式（GitHub 仓库地址）。
+- 第三方 Go 依赖各自适用其原始开源许可证；依赖清单见 `go.mod` / `go.sum`。其中 `modernc.org/sqlite` 及其间接依赖为 BSD-3-Clause，`golang.org/x/sys` 为 BSD-3-Clause。
+- 拼写检查内置词表来自 `google-10000-english`（Google Web Trillion Word Corpus，LDC 语料 + Peter Norvig MIT 频率数据），按第 6 节的教育/研究口径使用；商业再分发前需另行核实 LDC 授权。
 - MyGo（`github.com/egoist/mygo`）是构建与 UI 框架，按其自身许可证分发。
 
 ## 2. 图标来源
@@ -34,7 +36,15 @@
   并不意味着复用了对方的版权表达；`docs/QUIET-GAP.md` 是功能缺口矩阵，不是代码引用清单。
 - `gedit migrate` 只在本地库内做结构检查、备份与原子改写，不联网、不上传文档。
 
-## 5. 发布前待办
+## 5. 随包分发清单
+
+发布二进制时必须同时提供：
+
+- `LICENSE`（GPL-3.0 全文）；
+- 源码获取方式：本仓库地址或对应 tag 的源码包 / bundle；
+- 本文件（`docs/LICENSE-NOTES.md`），说明图标、词表与名称关系。
+
+## 6. 发布前待办
 
 - 正式对外发布前，复核应用图标与品牌名不与第三方商标冲突；如加入第三方素材，
   在此补充其许可证与来源链接。

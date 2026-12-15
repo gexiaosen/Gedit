@@ -69,3 +69,45 @@ jobs:
         with:
           files: dist/${{ github.ref_name#v }}/*
           fail_on_unmatched_files: true
+
+  windows:
+    name: Package (windows/amd64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: true
+
+      - name: Go environment (on failure)
+        if: failure()
+        run: go env
+
+      # mygo builds the NSIS installer when it runs on Windows; the licence
+      # files travel next to the executable as the GPL requires.
+      - name: Build installer and archive
+        run: |
+          go tool mygo build -platform windows/amd64
+          Copy-Item LICENSE build/windows-amd64/LICENSE
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path build/windows-amd64/* -DestinationPath "dist/gedit-${{ github.ref_name }}-windows-amd64.zip"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gedit-windows-amd64
+          path: |
+            build/windows-amd64/*
+            dist/*windows-amd64.zip
+
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/windows-amd64/*.exe
+            dist/*windows-amd64.zip
+          fail_on_unmatched_files: true

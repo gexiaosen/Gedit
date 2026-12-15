@@ -1,0 +1,60 @@
+# Gedit 基准报告
+- date: 2026-12-15T13:51:14+08:00
+- go: go version go1.27.5 linux/amd64
+- host: Linux vefaas-yjhm35cc-yom04tgm6v-dcg8p303u4cuhqbd83dg-sandbox 6.6.95.bck.4-rc6-amd64 #rc6 SMP Debian 6.6.95.bck.4-rc6 Thu Nov 19 15:10:04 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+- benchtime: 200ms
+
+=== ./internal/search ===
+goos: linux
+goarch: amd64
+pkg: github.com/gexiaosen/gedit/internal/search
+cpu: Intel(R) Xeon(R) 6759P-C
+BenchmarkLibrary10kSummaries-4    	       1	 842472579 ns/op	590481920 B/op	 1260000 allocs/op
+BenchmarkGroupByLine50k-4         	       1	 749931215 ns/op	770005336 B/op	 2650007 allocs/op
+BenchmarkA14Substring100k-4       	      60	   3639441 ns/op	 5950769 B/op	      48 allocs/op
+BenchmarkA14Regex100k-4           	      79	   2531855 ns/op	  171187 B/op	    1348 allocs/op
+BenchmarkA14PinyinInitial100k-4   	      33	   6780982 ns/op	 8264864 B/op	   26729 allocs/op
+BenchmarkA14PinyinFull100k-4      	      32	   7077875 ns/op	 7770592 B/op	   26715 allocs/op
+BenchmarkA14PinyinHanRun/250-4    	    8164	     27419 ns/op	   26784 B/op	      27 allocs/op
+BenchmarkA14PinyinHanRun/500-4    	    4670	     51176 ns/op	   54144 B/op	      31 allocs/op
+BenchmarkA14PinyinHanRun/1000-4   	    2322	     99196 ns/op	  109216 B/op	      35 allocs/op
+BenchmarkA14PinyinHanRun/2000-4   	    1146	    203850 ns/op	  218432 B/op	      39 allocs/op
+BenchmarkA14Snippet100k-4         	      73	   3442726 ns/op	 1381152 B/op	      20 allocs/op
+PASS
+ok  	github.com/gexiaosen/gedit/internal/search	6.888s
+
+=== ./internal/docxml ===
+goos: linux
+goarch: amd64
+pkg: github.com/gexiaosen/gedit/internal/docxml
+cpu: Intel(R) Xeon(R) 6759P-C
+BenchmarkRichRoundTrip-4   	    7414	     38500 ns/op	   31191 B/op	     448 allocs/op
+PASS
+ok  	github.com/gexiaosen/gedit/internal/docxml	0.484s
+
+=== ./internal/datatable ===
+goos: linux
+goarch: amd64
+pkg: github.com/gexiaosen/gedit/internal/datatable
+cpu: Intel(R) Xeon(R) 6759P-C
+BenchmarkParseCSV-4                       	    4088	     49039 ns/op	   71217 B/op	     632 allocs/op
+BenchmarkSerializeCSV-4                   	    7048	     32724 ns/op	   37520 B/op	     207 allocs/op
+BenchmarkRender100k-4                     	       2	 199566290 ns/op	52756484 B/op	  350083 allocs/op
+BenchmarkLoad100k-4                       	       6	  34469104 ns/op	46744728 B/op	  300072 allocs/op
+BenchmarkPrepareSortWarm100k-4            	      19	  13085693 ns/op	  803089 B/op	       5 allocs/op
+BenchmarkWindow100k-4                     	   60885	      4607 ns/op	    5952 B/op	      61 allocs/op
+BenchmarkMemoryFilterSort100k-4           	       1	 215157186 ns/op	35206792 B/op	  300005 allocs/op
+BenchmarkSQLitePushdownFilterSort100k-4   	       2	 133535910 ns/op	46190512 B/op	  700156 allocs/op
+PASS
+ok  	github.com/gexiaosen/gedit/internal/datatable	5.307s
+
+=== ./internal/library ===
+goos: linux
+goarch: amd64
+pkg: github.com/gexiaosen/gedit/internal/library
+cpu: Intel(R) Xeon(R) 6759P-C
+BenchmarkScan10k-4       	       2	 136687050 ns/op	56832792 B/op	  131059 allocs/op
+BenchmarkScanLibrary-4   	      46	   5051668 ns/op	 2810047 B/op	    9049 allocs/op
+PASS
+ok  	github.com/gexiaosen/gedit/internal/library	2.325s
+
