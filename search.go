@@ -210,6 +210,19 @@ func (a *app) searchSidebar(c *ui.Context) {
 	a.searchList.RowHeight = 58
 	a.searchList.Key = func(i int) any { return hits[i].File.Path }
 	a.searchList.Label = func(i int) string { return hits[i].File.Title }
+	a.searchList.DragRows = func(rows []int) any {
+		if len(rows) != 1 {
+			return nil
+		}
+		h := hits[rows[0]]
+		return dragDoc{path: h.File.Path, rel: h.File.Rel, root: a.root}
+	}
+	a.searchList.DragLabel = func(rows []int) string {
+		if len(rows) != 1 {
+			return ""
+		}
+		return hits[rows[0]].File.Title
+	}
 	list := ui.List(c, &a.searchList, len(hits), func(i int) {
 		a.searchRow(c, hits[i], i)
 	}).Grow(1)

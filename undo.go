@@ -2,9 +2,14 @@ package main
 
 import (
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
+	"time"
 
+	"github.com/gexiaosen/gedit/internal/comment"
+	"github.com/gexiaosen/gedit/internal/docmove"
+	"github.com/gexiaosen/gedit/internal/pins"
 	"github.com/gexiaosen/gedit/internal/safety"
 )
 
@@ -21,6 +26,13 @@ func (a *app) undoLastFileOp() {
 	}
 	switch e.Kind {
 	case safety.KindRename:
+		if e.ToRoot != "" {
+			if !a.undoMoveCross(e) {
+				return
+			}
+			a.status = "已撤销：移动"
+			return
+		}
 		if _, err := os.Lstat(e.From); err == nil {
 			a.undo.Push(e)
 			a.opErr = "撤销失败：原路径已存在"
@@ -59,6 +71,48 @@ func (a *app) undoLastFileOp() {
 		return
 	}
 	a.rescan()
+}
+
+// undoMoveCross reverses a cross-library move: the file or folder goes back
+// to the source root, the comment sidecar and pin record follow it, and the
+// sidebar refreshes both scans. A failed reversal leaves the entry on the
+// stack and reports why in the status bar.
+func (a *app) undoMoveCross(e safety.UndoEntry) bool {
+	if _, err := os.Lstat(e.From); err == nil {
+		a.undo.Push(e)
+		a.opErr = "撤销失败：原路径已存在"
+		return false
+	}
+	if _, err := os.Lstat(e.To); errors.Is(err, os.ErrNotExist) {
+		a.undo.Push(e)
+		a.opErr = "撤销失败：新路径已不存在"
+		return false
+	}
+	var err error
+	if e.IsDir {
+		err = docmove.MoveFolderCross(e.To, e.From)
+	} else {
+		err = docmove.MoveCross(e.To, e.From)
+	}
+	if err != nil {
+		a.undo.Push(e)
+		a.opErr = "撤销移动失败：" + err.Error()
+		return false
+	}
+	if e.Sidecar {
+		if _, rerr := comment.Relocate(e.ToRoot, e.ToRel, e.FromRoot, e.FromRel); rerr != nil {
+			log.Printf("undo sidecar relocate: %v", rerr)
+		}
+	}
+	if _, perr := pins.MoveRel(e.ToRoot, e.ToRel, e.FromRoot, e.FromRel); perr != nil {
+		log.Printf("undo pin relocate: %v", perr)
+	}
+	if _, ok := a.docPins[e.ToRel]; ok {
+		delete(a.docPins, e.ToRel)
+		a.docPins[e.FromRel] = time.Now()
+	}
+	a.refreshAfterMove(e.FromRoot, e.ToRoot)
+	return true
 }
 
 // undoRestoreDeleted moves the trash entry recorded in e back to its original

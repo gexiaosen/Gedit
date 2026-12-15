@@ -51,6 +51,7 @@ func (c *cli) attachPlan() (*attachclean.Plan, int) {
 	if err != nil {
 		return nil, c.failBusiness("扫描附件失败: %v", err)
 	}
+	plan.BudgetBytes = c.snapshotPolicy().BudgetBytes
 	return plan, exitOK
 }
 

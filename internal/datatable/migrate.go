@@ -103,7 +103,9 @@ func MigrateToSQLite(root, rel string, dryRun bool) (*MigrationReport, error) {
 		return nil, errors.New("SQLite 后端未注册，无法迁移")
 	}
 
-	if _, err := (safety.Store{Root: root}).Snapshot(rel, []byte(csvText), 20); err != nil {
+	if _, err := (safety.Store{Root: root}).SnapshotPolicy(rel, []byte(csvText), safety.Policy{
+		Retain: 20, Source: safety.SourceTableMigrate,
+	}); err != nil {
 		return nil, err
 	}
 	if err := backupTable(backup, root, rel); err != nil {
@@ -161,7 +163,9 @@ func RevertToCSV(root, rel string) (*MigrationReport, error) {
 					return nil, err
 				}
 			}
-			if _, err := (safety.Store{Root: root}).Snapshot(rel, []byte(csvTextOf(t)), 20); err != nil {
+			if _, err := (safety.Store{Root: root}).SnapshotPolicy(rel, []byte(csvTextOf(t)), safety.Policy{
+				Retain: 20, Source: safety.SourceTableMigrate,
+			}); err != nil {
 				return nil, err
 			}
 			if err := (csvStore{root: root, rel: rel}).Save(root, rel, t); err != nil {

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -68,6 +69,26 @@ func SaveSidecar(root, rel string, threads []*Thread) error {
 		return err
 	}
 	return safety.WriteFileAtomic(path, data)
+}
+
+// Relocate moves the sidecar recorded for (srcRoot, srcRel) to
+// (dstRoot, dstRel): the threads are saved under the destination hash and the
+// old sidecar file is removed. A missing sidecar is a no-op and reports false.
+// The bool reports whether a sidecar actually existed, so undo can reverse
+// the relocation without touching a record that was never there.
+func Relocate(srcRoot, srcRel, dstRoot, dstRel string) (bool, error) {
+	oldPath := SidecarPath(srcRoot, srcRel)
+	if _, err := os.Lstat(oldPath); errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	threads := LoadSidecar(srcRoot, srcRel)
+	if err := SaveSidecar(dstRoot, dstRel, threads); err != nil {
+		return true, err
+	}
+	if err := os.Remove(oldPath); err != nil && !os.IsNotExist(err) {
+		return true, err
+	}
+	return true, nil
 }
 
 // NonEmpty returns the threads that carry at least one reply, in order.

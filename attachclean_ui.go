@@ -32,6 +32,7 @@ func (a *app) applyAttachClean() {
 	if a.attachPlan == nil || len(a.attachPlan.Unused) == 0 {
 		return
 	}
+	a.attachPlan.BudgetBytes = a.snapshotPolicy().BudgetBytes
 	run, err := attachclean.Apply(a.attachPlan)
 	if err != nil {
 		a.attachErr = "清理失败: " + err.Error()

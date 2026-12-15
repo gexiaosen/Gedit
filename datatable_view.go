@@ -998,8 +998,12 @@ func (a *app) dtBoard(c *ui.Context) {
 			return
 		}
 		for _, col := range out.BoardColumns {
-			ui.Column(c).Width(230).Gap(8).Padding(8).Background(t.Surface).
-				BorderWidth(1, 0, 0, 0).BorderColor(semBorder(t)).Children(func() {
+			lane := ui.Column(c).Width(230).Gap(8).Padding(8).Background(t.Surface).
+				BorderWidth(1, 0, 0, 0).BorderColor(semBorder(t))
+			if v, ok := ui.Drop[dtCardDrag](lane); ok {
+				a.dtMoveCardToLane(v.rowIdx, col.Key)
+			}
+			lane.Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, col.Title).FontSize(12.5).Bold().Grow(1)
 					ui.Text(c, strconv.Itoa(len(col.Rows))).FontSize(11).TextColor(t.TextMuted)
@@ -1018,8 +1022,10 @@ func (a *app) dtBoard(c *ui.Context) {
 
 func (a *app) boardCard(c *ui.Context, r datatable.ViewRow, titleField int, vis []int, col datatable.BoardColumn, boardCI int, laneTitles, laneKeys []string) {
 	t := c.Theme()
-	ui.Column(c).Gap(4).Padding(10).Background(t.SurfaceHover).
-		BorderWidth(1, 1, 1, 1).BorderColor(semBorder(t)).Children(func() {
+	card := ui.Column(c).Gap(4).Padding(10).Background(t.SurfaceHover).
+		BorderWidth(1, 1, 1, 1).BorderColor(semBorder(t))
+	card.Drag(dtCardDrag{rowIdx: r.Idx})
+	card.Children(func() {
 		title := ""
 		if titleField >= 0 && titleField < len(r.Cells) {
 			title = r.Cells[titleField]
@@ -1233,18 +1239,35 @@ func (a *app) dtGantt(c *ui.Context) {
 				if errS != nil || errE != nil {
 					continue
 				}
-				left := clampPct(float32(startT.Sub(minT) / total))
-				width := clampPct(float32((endT.Sub(startT) + day) / total))
+				left := clampPct(float32(startT.Sub(minT)) / float32(total))
+				width := clampPct(float32(endT.Sub(startT)+day) / float32(total))
 				const trackW = 760
 				spacerW := left * trackW
 				barW := width * trackW
-				ui.Row(c).Height(30).AlignItems(ui.Center).Children(func() {
+				if barW < 16 {
+					barW = 16
+				}
+				rowWrap := ui.Row(c).Height(30).AlignItems(ui.Center)
+				if v, ok := ui.Drop[dtBarDrag](rowWrap); ok {
+					anchor := bar.Start
+					if v.edge == dtEdgeRight {
+						anchor = bar.End
+					}
+					a.dtRescheduleBar(v.rowIdx, v.edge, anchor)
+				}
+				rowWrap.Children(func() {
 					ui.Text(c, bar.Title).Width(180).MaxLines(1)
 					ui.Row(c).Width(trackW).Height(18).Children(func() {
 						ui.Row(c).Width(spacerW)
 						barRow := ui.Row(c).Width(barW).Background(t.Accent).Radius(6).Padding(2, 8)
 						barRow.Children(func() {
-							ui.Text(c, bar.Start+" – "+bar.End).FontSize(10).TextColor(t.AccentText).MaxLines(1)
+							ui.Row(c).Width(8).Height(18).Drag(dtBarDrag{rowIdx: bar.RowIdx, edge: dtEdgeLeft})
+							center := ui.Row(c).Grow(1).Height(18).Padding(2, 8).
+								Drag(dtBarDrag{rowIdx: bar.RowIdx, edge: dtEdgeMove})
+							center.Children(func() {
+								ui.Text(c, bar.Start+" – "+bar.End).FontSize(10).TextColor(t.AccentText).MaxLines(1)
+							})
+							ui.Row(c).Width(8).Height(18).Drag(dtBarDrag{rowIdx: bar.RowIdx, edge: dtEdgeRight})
 						})
 					})
 				})

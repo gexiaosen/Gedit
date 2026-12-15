@@ -354,6 +354,12 @@ type app struct {
 	docPins   map[string]time.Time
 	lock      *safety.Lock
 	dropRel   string
+	dropRoot  string
+
+	// H02: budgetHintShown records that the one-time over-budget status
+	// hint has already been offered this session; the config is never
+	// changed automatically.
+	budgetHintShown bool
 
 	// E05 search filters: comma-separated tag list, parent folder and time
 	// window. They apply beside the query text, in the GUI filter bar and the
@@ -2206,6 +2212,9 @@ func (a *app) sidebarView(c *ui.Context) {
 			if v, ok := ui.Drop[dragDoc](target); ok {
 				a.moveDocTo(v, a.root, "")
 			}
+			if v, ok := ui.Drop[dragFolder](target); ok {
+				a.moveFolderTo(v, a.root, "")
+			}
 		}
 		a.trashFooter(c)
 	})
@@ -2251,9 +2260,9 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 	switch {
 	case i == a.selected:
 		row.Background(rowSelected(t))
-	case r.node.dir && r.node.rel == a.dropRel && a.dropReject:
+	case r.node.dir && a.dropMatches(r.node) && a.dropReject:
 		row.Background(t.Danger)
-	case r.node.dir && r.node.rel == a.dropRel:
+	case r.node.dir && a.dropMatches(r.node):
 		row.Background(t.SurfaceHover)
 	case row.Hovered():
 		row.Background(t.SurfaceHover)

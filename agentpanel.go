@@ -449,6 +449,7 @@ func (a *app) applyAction() {
 	if s.plan == nil {
 		return
 	}
+	s.runner.BudgetBytes = a.snapshotPolicy().BudgetBytes
 	res, err := s.runner.Apply(*s.plan)
 	if err != nil {
 		s.agentMsg = i18n.T("cli.errorPrefix") + err.Error()

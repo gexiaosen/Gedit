@@ -326,6 +326,9 @@ func (c *cli) cmdCheck(argv []string) int {
 	// command uses.
 	var plan *attachclean.Plan
 	plan, _ = attachclean.BuildPlan(c.root)
+	if plan != nil {
+		plan.BudgetBytes = c.snapshotPolicy().BudgetBytes
+	}
 	unusedCount, freeBytes := 0, int64(0)
 	if plan != nil {
 		unusedCount, freeBytes = len(plan.Unused), plan.FreeBytes

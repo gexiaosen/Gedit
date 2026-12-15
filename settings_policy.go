@@ -33,6 +33,10 @@ func (a *app) snapshotPolicyPanel(c *ui.Context) {
 		a.savePrefs()
 	}
 	ui.Text(c, i18n.T("ap.versionBudgetHint")).FontSize(10.5).TextColor(c.Theme().TextMuted).MaxLines(2)
+
+	suggestMB := suggestedBudgetBytes(a.root) / (1024 * 1024)
+	ui.Text(c, i18n.T("hk.budgetSuggestion", map[string]any{"MB": suggestMB})).
+		FontSize(10.5).TextColor(c.Theme().TextMuted).MaxLines(2)
 }
 
 // quickNoteSettingsPanel exposes the quick-note target folder, file-name

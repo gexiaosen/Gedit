@@ -289,6 +289,31 @@ func (t *Table) groupRows(v ViewMeta, rows []ViewRow) []Group {
 	return groups
 }
 
+// GanttColumns resolves the start and end date field indexes for a view,
+// falling back to the first two date columns when the view does not pin
+// them. It is shared by the gantt renderer and the app-side reschedule drag.
+func (t *Table) GanttColumns(v ViewMeta) (startCI, endCI int) {
+	startCI = t.ColumnIndex(v.GanttStart)
+	endCI = t.ColumnIndex(v.GanttEnd)
+	var dates []int
+	for i, f := range t.Fields {
+		if f.Type == TypeDate {
+			dates = append(dates, i)
+		}
+	}
+	if startCI < 0 && len(dates) > 0 {
+		startCI = dates[0]
+	}
+	if endCI < 0 {
+		if len(dates) > 1 {
+			endCI = dates[1]
+		} else {
+			endCI = startCI
+		}
+	}
+	return startCI, endCI
+}
+
 func (t *Table) boardColumns(v ViewMeta, rows []ViewRow) []BoardColumn {
 	ci := t.ColumnIndex(v.BoardField)
 	if ci < 0 {
@@ -311,13 +336,32 @@ func (t *Table) boardColumns(v ViewMeta, rows []ViewRow) []BoardColumn {
 			order = append(order, k)
 		}
 	}
-	if f.Type == TypeSelect {
+	if f.Type == TypeSelect || f.Type == TypeMultiSelect {
 		for _, o := range f.Options {
 			add(o)
 		}
 	}
 	for _, r := range rows {
-		add(strings.TrimSpace(cellAt(r, ci)))
+		cell := strings.TrimSpace(cellAt(r, ci))
+		if f.Type == TypeMultiSelect {
+			for _, p := range splitMultiSelect(cell) {
+				add(p)
+			}
+		} else {
+			add(cell)
+		}
+	}
+	match := func(cell, key string) bool {
+		cell = strings.TrimSpace(cell)
+		if f.Type == TypeMultiSelect {
+			for _, p := range splitMultiSelect(cell) {
+				if p == key {
+					return true
+				}
+			}
+			return false
+		}
+		return cell == key
 	}
 	cols := make([]BoardColumn, 0, len(order))
 	for _, key := range order {
@@ -334,7 +378,7 @@ func (t *Table) boardColumns(v ViewMeta, rows []ViewRow) []BoardColumn {
 		}
 		col := BoardColumn{Key: key, Title: title}
 		for _, r := range rows {
-			if strings.TrimSpace(cellAt(r, ci)) == key {
+			if match(cellAt(r, ci), key) {
 				col.Rows = append(col.Rows, r)
 			}
 		}
@@ -383,24 +427,7 @@ func (t *Table) calendarBuckets(v ViewMeta, rows []ViewRow) (map[string][]ViewRo
 // start date are dropped; an end earlier than the start is clamped to the
 // start day instead of silently swapping the two.
 func (t *Table) ganttBars(v ViewMeta, rows []ViewRow) ([]GanttBar, [2]string) {
-	startCI := t.ColumnIndex(v.GanttStart)
-	endCI := t.ColumnIndex(v.GanttEnd)
-	var dates []int
-	for i, f := range t.Fields {
-		if f.Type == TypeDate {
-			dates = append(dates, i)
-		}
-	}
-	if startCI < 0 && len(dates) > 0 {
-		startCI = dates[0]
-	}
-	if endCI < 0 {
-		if len(dates) > 1 {
-			endCI = dates[1]
-		} else {
-			endCI = startCI
-		}
-	}
+	startCI, endCI := t.GanttColumns(v)
 	if startCI < 0 {
 		return nil, [2]string{}
 	}
