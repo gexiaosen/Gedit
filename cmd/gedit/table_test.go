@@ -280,8 +280,8 @@ func TestTableMigrateDryRunQueryAndSQLGuard(t *testing.T) {
 		t.Fatalf("query json = %s", jout)
 	}
 
-	// SQL is only offered by the SQLite backend; the CSV backend reports a
-	// capability failure rather than scanning rows itself.
+	// SQL is only offered by the SQLite backend; a CSV-backed table reports
+	// a capability failure rather than scanning rows itself.
 	code, _, _ = runCLI(t, root, "table", "sql", "tasks.csv", "SELECT * FROM rows")
 	if code == 0 {
 		t.Fatal("CSV 后端不应支持 SQL 查询")

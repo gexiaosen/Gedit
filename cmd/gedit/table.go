@@ -29,7 +29,7 @@ const tableHelp = `用法: gedit table <子命令> <相对路径>
   migrate-sqlite <路径>    把 CSV 数据表迁移到 SQLite 后端；--dry-run 只出计划，--revert 回退到 CSV
   sql <路径> "<SELECT>"    在 SQLite 后端上执行只读 SELECT（白名单校验，禁止写操作与多语句）
   export-sqlite <路径> --out <文件>
-                           把数据表导出为独立的 SQLite 数据库文件（需 -tags sqlite 构建）
+                           把数据表导出为独立的 SQLite 数据库文件
   query <文档路径>         执行 Markdown 文档中的 query 查询块并输出只读结果表
 `
 

@@ -1,7 +1,5 @@
-//go:build sqlite
-
-// SQLite row backend for datatable. Compiled in only with `-tags sqlite`;
-// the default build keeps the CSV backend and database/sql is not linked.
+// SQLite row backend for datatable. Always compiled: the driver is pure Go,
+// so the default build links it and every packaged app can migrate tables.
 //
 // Storage layout under the library root:
 //

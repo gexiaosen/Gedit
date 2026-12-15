@@ -72,9 +72,9 @@ type SQLQuerier interface {
 	Count(filters []ColumnFilter) (int, error)
 }
 
-// sqliteStoreFactory is set by the sqlite-backed implementation, which is
-// compiled in only when the build tag "sqlite" is present. Without that
-// tag the factory stays nil and NewStore falls back to the CSV backend.
+// sqliteStoreFactory is set by the sqlite-backed implementation's init.
+// NewStore only uses it for tables whose metadata asks for SQLite; every
+// other table stays on the CSV backend.
 var sqliteStoreFactory func(root, rel string) Store
 
 // sqliteExportHook exports any table to a standalone SQLite database file.
@@ -106,14 +106,12 @@ func Open(root, rel string) (*Table, error) { return NewStore(root, rel).Load(ro
 // file at out. It is only available in sqlite-tagged builds.
 func ExportToSQLite(root, rel, out string) error {
 	if sqliteExportHook == nil {
-		return errors.New("当前构建未包含 SQLite 后端：请用 `-tags sqlite` 重新构建")
+		return errors.New("SQLite 后端未注册")
 	}
 	return sqliteExportHook(root, rel, out)
 }
 
-// SQLiteCompiled reports whether the SQLite backend is available in this
-// build. It is false for the default CSV-only build and true for
-// `-tags sqlite` builds.
+// SQLiteCompiled reports whether the SQLite backend is registered.
 func SQLiteCompiled() bool { return sqliteStoreFactory != nil }
 
 // TableID returns the stable, layout-independent identifier for a

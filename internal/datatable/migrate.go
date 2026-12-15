@@ -100,7 +100,7 @@ func MigrateToSQLite(root, rel string, dryRun bool) (*MigrationReport, error) {
 		return report, nil
 	}
 	if !SQLiteCompiled() {
-		return nil, errors.New("当前构建未包含 SQLite 后端：请用 `-tags sqlite` 重新构建后再迁移")
+		return nil, errors.New("SQLite 后端未注册，无法迁移")
 	}
 
 	if _, err := (safety.Store{Root: root}).Snapshot(rel, []byte(csvText), 20); err != nil {
