@@ -8,7 +8,7 @@
 - 统计（a14 时点，不含不做/暂缓 16 项）：已有 22、部分 18、缺失 68、未确认 6；P0 8、P1 19、P2 46、P3 41。
 - 统计（a17，master `32545a6`；不含不做/暂缓 16 项）：已有 49（含 Gedit 反向额外 2）、部分 44、进行中 2、缺失 16、未确认 3；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。机器可读版本见 `quiet-gap.tsv`。
 - 统计（0.2.2，master `4166b21` 批次，历史快照；不含不做/暂缓 16 项）：已有 58（含 Gedit 反向额外 2）、部分 47、进行中 2、缺失 4、未确认 3；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。机器可读版本见 `quiet-gap.tsv`。
-- 统计（0.3.0，master `1cd0600` 重核，当前口径；不含不做/暂缓 16 项）：已有 86（含 Gedit 反向额外 2）、部分 28、进行中 0、缺失 0、未确认 0；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。明细与迁移表见 §17。
+- 统计（0.3.0，master `f39e9f0` 两轮重核，当前口径；不含不做/暂缓 16 项）：已有 96（含 Gedit 反向额外 2）、部分 18、进行中 0、缺失 0、未确认 0；另有不做 10、暂缓 6，合计 130，与 `quiet-gap.tsv` 行数一致。明细与迁移表见 §17。
 - §2–§12 对照表中的状态列、§13–§16 的统计数字与可补清单均为 0.2.2 历史口径，已被 §17 的 0.3.0 结论取代；如与 §17 或 `quiet-gap.tsv` 冲突，以 §17 与 tsv 为准。
 
 ## 0. 明确不做 / 暂缓（只标注，不计缺口）
@@ -429,25 +429,31 @@
 - 进行中 2 项：A06 界面多语言、A07 阿拉伯语 RTL/Bidi；本轮只清理已接入四语言内的字面量残留（评论徽章、分屏/编辑/属性按钮、CLI 帮助），其余语言与专项未做，状态仍记进行中。
 - 未确认 3 项：B14 脚注编辑路径、B16 Markdown 自动触发与 `/` 菜单、I10 DocxXML/HTML 结构粘贴；需在对应批次开工前先核 Quiet 源码或跑冒烟确认。
 
-## §17 0.3.0 重核（2026-12-15）
+## §17 0.3.0 重核（2026-12-15，两轮）
 
 ### 17.1 重核方法
 
-- 基线：Gedit master `1cd0600`（0.3.0，`internal/appver/appver.go` 与 `mygo.json`）；Quiet 只读快照 `/home/user/quiet-src-67c844c1`（v0.2.12）。本轮只改 `docs/QUIET-GAP.md` 与 `docs/quiet-gap.tsv`，未执行 git 操作。
+- 基线：Gedit master `f39e9f0`（第二轮合入 `65aba77` 数据表/更新/评论闭环 + `de2ac1e` 块级小口收口；第一轮基线 `1cd0600`）；Quiet 只读快照 `/home/user/quiet-src-67c844c1`（v0.2.12）。本轮只改 `docs/QUIET-GAP.md` 与 `docs/quiet-gap.tsv`，未执行 git 操作。
 - 流程：tsv 中所有非「已有」行逐条在仓库内 `grep -n` 实地核对 `文件:行号`；`status` 取值仅限 `已有` / `部分` / `进行中` / `缺失` / `未确认` / `不做` / `暂缓` 及既有复合写法 `已有(反向,Gedit额外)`；`evidence_gedit` 与 `evidence` 列替换为 0.3.0 真实证据，`suggestion` 列记录保留缺口与取舍。
 - 结构约束：tsv 保持 9 列、131 行（含表头，数据行 130），`id` / `domain` / `feature` 文案与列数不变；未增删行。
-- 判定以仓库代码为准：0.3.0 交付清单仅作线索；清单与代码不一致处见 17.5。
+- 判定以仓库代码为准：交付清单仅作线索；与清单不一致处见 17.5。
 
-### 17.2 状态迁移表（0.2.2 → 0.3.0）
+### 17.2 状态迁移表（0.2.2 → 0.3.0 最终口径）
 
 | 编号 | 名称 | 0.2.2 | 0.3.0 | 0.3.0 依据（摘） |
 |---|---|---|---|---|
 | F02 | 多顶层文件夹并排 | 部分 | 已有 | `internal/libraryroots/roots_multi.go:13,40,54,71`；`tree.go:206` |
-| B02 | Callout 结构化编辑 | 部分 | 已有 | `internal/docxml/blocks.go:271`；`richblocks.go:33,615` |
+| B02 | Callout 结构化编辑 | 部分 | 已有 | `internal/docxml/blocks.go:271`；`richblocks.go:34,615` |
+| B03 | 代码块 caption/换行/行号/命名/show-code/raw | 部分 | 已有 | `internal/richmeta/meta.go:68,196,203`；`internal/docxml/blocks.go:118,140,165`；`internal/export/render.go:118` |
 | B05 | 图片裁剪/宽度/对齐/图注/远程图 | 部分 | 已有 | `internal/richmeta/meta.go:87`；`richblocks.go:153,220`；`internal/prefs/prefs.go:237` |
 | B08 | 子页面列表块 | 部分 | 已有 | `blocks_aux.go:59`；`nav.go:148` |
-| B14 | 脚注 | 未确认 | 部分 | `internal/docxml/docxml.go:890`；无上标/跳转（见 17.5） |
-| B16 | Markdown 自动排版与 `/` 插入菜单 | 未确认 | 部分 | `markdown_input.go:18,50,79`；`app.go:1185` |
+| B10 | 提醒 Reminder | 部分 | 已有 | `blocks_aux.go:142,150,179`；`richblocks.go:81,322,365`；`app.go:178` |
+| B11 | 按钮 Button | 部分 | 已有 | `internal/docxml/aux.go:155`；`richblocks.go:405,433` |
+| B13 | 行内文字色/高亮 | 部分 | 已有 | `richblocks.go:618,653`；`internal/docxml/aux.go:222` |
+| B17 | 有序列表 seq/seq_auto | 部分 | 已有 | `internal/docxml/aux.go:360,373,409,431`；`richblocks.go:954,989` |
+| R01 | 范围评论 | 部分 | 已有 | `internal/comment/comment.go:241`；`comments.go:382`；`cmd/gedit/comment.go:366` |
+| T02 | 数据表单元格编辑/内嵌视图 | 部分 | 已有 | `datatable_view.go:158`；`blocks_aux.go:95`；`internal/datatable/import.go:83` |
+| T05 | 数据表 CLI | 部分 | 已有 | `cmd/gedit/datatable03.go:400,410,448,487`；`internal/datatable/schema_ops.go:118` |
 | E05 | 搜索结果元信息与筛选 | 部分 | 已有 | `internal/library/filter.go:45,58,86`；CLI `--tag/--folder/--since` |
 | E08 | 子文档面板与新建子文档 | 部分 | 已有 | `childpages_new.go:61`；`nav.go:130,148` |
 | E10 | 大纲位置/隐藏持久化 | 部分 | 已有 | `pansync.go:11,16,24`；`internal/prefs/prefs.go:241,242` |
@@ -455,36 +461,38 @@
 | H03 | 版本命名/单删/另存副本 | 部分 | 已有 | `internal/safety/versions.go:464,206,227` |
 | H04 | 回收站保留天数/dry-run/审计日志 | 部分 | 已有 | `internal/trash/trash.go:304,317,308`；`cmd/gedit/trash_policy.go:13` |
 | I05 | 导入 Logseq / iA Writer | 部分 | 已有 | `internal/importer/importer.go:29,49,53` |
-| I10 | HTML/DocxXML 结构粘贴 | 未确认 | 部分 | `internal/htmlpaste/htmlpaste.go:34,39`；损失清单见 17.4 |
-| W02 | 可编辑分屏 | 部分 | 已有 | `windows.go:515,280`；第二面板可编辑、独立缓冲区、原子写回 |
+| W02 | 可编辑分屏 | 部分 | 已有 | `windows.go:515,280` |
 | W03 | 多窗口与几何恢复 | 部分 | 已有 | `windows.go:328,335,346`；`internal/session` WindowRecord |
 | W04 | 快速笔记目标文件夹/模板/清附件 | 部分 | 已有 | `internal/prefs/prefs.go:171-173`；`internal/inbox/note.go` |
 | W07 | 系统启动项开关与对账 | 部分 | 已有 | `internal/autostart/autostart.go:202,266,114` |
-| A02 | 自定义 CSS 主题配对加载 | 部分 | 已有 | `internal/ctheme/file.go:49,121,150`；仍仅 CSS 变量子集 |
-| A03 | 字体收藏与近期 | 部分 | 已有 | `internal/fontprefs/fontprefs.go:20,26,15`（最近 8 个） |
-| A06 | 界面多语言（9 语言） | 进行中 | 部分 | 4/9：`internal/i18n/i18n.go:40`；locales `zh-Hans/en/ja/ar` |
-| A07 | 阿拉伯语 RTL/Bidi 排版 | 进行中 | 部分 | `internal/i18n/i18n.go:180,190`；`app.go:1953`、`external.go:251`、`windows.go:438` |
+| A02 | 自定义 CSS 主题配对加载 | 部分 | 已有 | `internal/ctheme/file.go:49,121,150` |
+| A03 | 字体收藏与近期 | 部分 | 已有 | `internal/fontprefs/fontprefs.go:20,26,15` |
 | X02 | CLI 只读扩展 | 部分 | 已有 | `cmd/gedit/main.go:130-138`；`outline --json` 块序号锚点 |
 | X03 | CLI 写入扩展 | 部分 | 已有 | `cmd/gedit/main.go:141-159`；`cmd/gedit/mutate03.go:80` dry-run/`--apply` |
-| X04 | CLI 评论/版本/回收站/属性/格式/替换/间距 | 部分 | 已有 | `comment03.go:16,74,111`；`extend03.go:25,142,231,255`；`version_admin.go` |
+| X04 | CLI 评论/版本/回收站/属性/格式/替换/间距 | 部分 | 已有 | `comment03.go:15,60,97`；`extend03.go:25,142,231,255`；`version_admin.go` |
 | X05 | CLI 导出/模板/指南导入 | 部分 | 已有 | `extend03.go:300,369,439`；PDF 依赖外部转换器 |
-| X10 | 匿名统计开关 | 缺失 | 已有 | `internal/telemetry/telemetry.go:32,42,48`；默认关、9 类事件白名单、空 endpoint 不发送 |
-| Z01 | 应用内更新 | 缺失 | 部分 | `internal/update/update.go:73,141,44`；公钥空/无服务器/无下载按钮等，见 17.4 |
-| Z02 | 崩溃报告开关 | 缺失 | 已有 | `internal/crash/crash.go:133,187,191`；GUI 报告列表未做 |
-| Z03 | 开始指南导入 | 缺失 | 已有 | `internal/agent/guide.go:28`；`extend03.go:439`；首启横幅未做 |
-| Z04 | Git 远程备份 | 部分 | 已有 | `internal/backup/gitpush.go:86,39`；`backup git remote add/push/status` |
-| Z06 | 拼写波浪线 | 部分 | 已有 | `spell.go:145,492`；`spell_vim.go:169,238`；中文分词/语法未做 |
-| Z08 | 快捷键速查与自定义 | 部分 | 已有 | `internal/keymap/keymap.go:107,21`；无按键捕获 |
+| Z04 | Git 远程备份 | 部分 | 已有 | `internal/backup/gitpush.go:86,39` |
+| Z06 | 拼写波浪线 | 部分 | 已有 | `spell.go:145,492`；`spell_vim.go:169,238` |
+| Z08 | 快捷键速查与自定义 | 部分 | 已有 | `internal/keymap/keymap.go:107,21` |
 | Z10 | 页宽/字号/行高/段距/标题缩放 | 部分 | 已有 | `internal/prefs/prefs.go:267,268`；`appearance.go` |
+| B14 | 脚注 | 未确认 | 已有 | `internal/docxml/footnote.go:41`；`internal/export/render.go:16,24,59,474`；`doclinks.go:87` |
+| X10 | 匿名统计开关 | 缺失 | 已有 | `internal/telemetry/telemetry.go:32,42,48`；默认关、9 类事件白名单、空 endpoint 不发送 |
+| Z01 | 应用内更新 | 缺失 | 已有 | `internal/update/update.go:87,94`；`features_gui.go:119`；`cmd/gedit/update.go` |
+| Z02 | 崩溃报告开关 | 缺失 | 已有 | `internal/crash/crash.go:133,187,191`；`cmd/gedit/crash.go` |
+| Z03 | 开始指南导入 | 缺失 | 已有 | `internal/agent/guide.go:28`；`extend03.go:439` |
+| B16 | Markdown 自动排版与 `/` 插入菜单 | 未确认 | 部分 | `markdown_input.go:18,50,79`；`app.go:1185` |
+| I10 | HTML/DocxXML 结构粘贴 | 未确认 | 部分 | `internal/htmlpaste/htmlpaste.go:55,67,80`；损失清单见 17.4 |
+| A06 | 界面多语言（9 语言） | 进行中 | 部分 | 4/9：`internal/i18n/i18n.go:40`；locales `zh-Hans/en/ja/ar` |
+| A07 | 阿拉伯语 RTL/Bidi 排版 | 进行中 | 部分 | `internal/i18n/i18n.go:180,190`；`app.go:1953`、`external.go:251`、`windows.go:438` |
 
-状态维持不变、但证据与建议列按 0.3.0 代码重核细化的行：F05、B03、B04、B09、B10、B11、B12、B13、B17、H02、I03、R01、T01、T02、T03、T05、W06、A05、X07、X08、Z07、Z09。
+状态维持 0.2.2 结论、但证据与建议列按 0.3.0 代码重核细化的行：B04、B09、B12、F05、H02、I03、T01、T03、W06、A05、X07、X08、Z07、Z09。
 
 ### 17.3 新统计（总数仍为 130）
 
 | 状态 | 项数 | 说明 |
 |---|---:|---|
-| 已有 | 86 | 含 `已有(反向,Gedit额外)` 2 项（E04 拼音搜索、I09 独立 HTML 导出） |
-| 部分 | 28 | 骨架或子集已有，保留缺口见 17.4 |
+| 已有 | 96 | 含 `已有(反向,Gedit额外)` 2 项（E04 拼音搜索、I09 独立 HTML 导出）；普通已有 94 |
+| 部分 | 18 | 骨架或子集已有，保留缺口见 17.4 |
 | 进行中 | 0 | — |
 | 缺失 | 0 | — |
 | 未确认 | 0 | — |
@@ -492,47 +500,34 @@
 | 暂缓 | 6 | 同步 v1/v2/v3、iPad/iPhone/Android/Web |
 | 合计 | 130 | 与 `quiet-gap.tsv` 131 行（含表头）一致 |
 
-可比对项（剔除不做/暂缓 16 项）共 114：已有 86、部分 28。
+可比对项（剔除不做/暂缓 16 项）共 114：已有 96、部分 18。
 
-### 17.4 真没做 / 只做了一半的清单（28 项部分）
-
-下表只列真正没做完或只做了一半的项；「取舍」说明是刻意不做还是留待后续。
+### 17.4 真没做 / 只做了一半的清单（18 项部分，与 tsv 逐条对应）
 
 | 编号 | 差在哪（0.3.0 实测） | 取舍 / 为什么不做 |
 |---|---|---|
-| F05 | 拖拽不支持跨顶层文件夹（跨根要先切库）；撤销为单步 LIFO；文件夹/页面拖放未做 | 跨根移动涉及多库状态与权限，0.3.0 限定单库内移动；撤销沿用既有文件操作栈 |
-| B03 | `show_code`、`raw`（md-raw）未纳入 PreMeta 白名单；`label` 不进 HTML 渲染 | Raw 块由 B18 逐字节兜底保留；命名仅随属性往返，不作为展示承诺 |
+| A05 | `text` 风格仅插入短码，不能换渲染引擎；Emoji 分类/搜索/最近/插入已有 | 渲染引擎依赖平台字体与图片集，不内置第二套引擎 |
+| A06 | 4/9 语言：缺繁中、韩、西、法、土；词条框架、回退、切换持久化已通；6 个新 prefs 键已注册 CLI 键表并由 `TestPrefsRegistryParity` 反射双向校验 | 缺语言随词条翻译批次；CLI 键表覆盖已由反射测试防再漏 |
+| A07 | 仅语言级 RTL 根布局镜像；无行内 Bidi 段落方向、无 RTL 字符检测与 caret 几何修正 | 编辑器渲染层未暴露 Bidi 段落与字符偏移回调；当前只对齐布局方向，不做行内双向排版 |
 | B04 | 合并/拆分仅 DocxXML 表格模型可用（`xmlTableReady` 门控）；Markdown 往返不带 colspan/rowspan 元数据 | GFM 不表达合并单元格；复杂表走 DocxXML 模型或转数据表，不在 Markdown 注释里伪造跨列/跨行 |
 | B09 | 面板内无实时跳动倒计时组件、无颜色选择 UI；导出为静态剩余时间文本行 | 0.3.0 只做属性往返与快照式剩余时间渲染；动态秒级组件后置 |
-| B10 | 弹层只能改到期时间；全天/通知开关无独立 UI；后台到期不主动推送，会话内同一目标只提醒一次 | 通知依赖平台桌面通知能力，失败降级状态栏；后台调度未纳入本期 |
-| B11 | `action` 动作只保留属性不执行；颜色无选择 UI；阅读视图/导出退化为链接 | 按钮动作触发与权限边界未定义；先对齐链接按钮，动作执行后置 |
 | B12 | 内嵌数据表围栏块为只读视图，完整编辑在数据表视图；无跨块实时同步 | 围栏是引用/快照视图，避免嵌入表与主表双写冲突 |
-| B13 | 编辑器内无自定义 hex 输入；hex 仅随源码、粘贴与 `<span style>`/`<mark>` 往返保留 | 工具栏提供预设命名色；自定义色输入留待颜色选择器扩展 |
-| B14 | 上标显示与点击跳转未实现；文末脚注聚合未做 | 文末聚合 Quiet 也未做；上标/跳转属编辑器渲染与锚点工作，本期只保证引用/定义往返不丢 |
 | B16 | 包裹型标记（`**粗**`、`` `代码` ``）实时配对转换、代码块骨架后的语言选择未做；富文本触发路径与 Quiet 不同 | MyGo 无逐键钩子，结构化编辑器经插入动作落块；前缀自动排版覆盖同一组输入意图 |
-| B17 | 结构化编辑器无续号/新列表/改起始值菜单；纯富文本往返起始编号被规范化，表达式靠 Markdown 注释承载 | 编号表达式随 DocxXML 源码与 MD 注释往返；UI 菜单后置 |
+| F05 | 拖拽不支持跨顶层文件夹（跨根要先切库）；撤销为单步 LIFO；文件夹/页面拖放未做 | 跨根移动涉及多库状态与权限，0.3.0 限定单库内移动；撤销沿用既有文件操作栈 |
 | H02 | 背景维护类快照未纳入库预算淘汰；预算默认 0=不限（上限 200MB） | 预算淘汰只作用于文档版本快照；维护类快照的计入口径需先定义，避免误删撤销/恢复依据 |
 | I03 | `relation` / `rollup` / `url` / `mSelect` 降级文本并写导入报告；非真实关联/查找引用字段 | 思源数据库结构与 Gedit 数据表模型不对齐；降级保内容不丢，类型重建留待字段层补齐 |
 | I10 | 结构化路径不保留表格与图片；Markdown 出口丢颜色与下划线；DocxXML 出口不写颜色/对齐/callout/图片/hr；源码编辑器右键菜单粘贴仍纯文本（仅 ⌘V 走 HTML 路径）；上下标不专门处理 | 粘贴能力受 richtext 模型与各目标格式表达力限制；丢项进入 `Stats.Limitations` 明示，不伪造保留 |
-| R01 | GUI 内联编辑评论未做（编辑仅 CLI `comment edit`）；CLI 未提供新建范围评论的参数 | 范围锚点与闭环动作已通；评论编辑 UI 与 CLI 范围建评随下一评论批次 |
-| T01 | 笔记列、查找引用字段未做；`relation` 单元格按 `<csv>@<row>` 文本解析 | 字段模型覆盖文本/数字/日期/勾选/单选/多选/URL/公式/关联；笔记列与查找引用属后续字段批次 |
-| T02 | 文档内嵌数据表块仍只读围栏视图，无活视图实时同步 | 内嵌块打开完整数据表视图编辑；只读引用避免双写 |
+| T01 | note 笔记列已加（TEXT 亲和、进 TypeSpecs/迁移/GUI 标签）；relation 仍是 `<csv>@<首列键值>` 弱引用；rollup/lookup 查找引用字段未做 | 字段模型覆盖文本/数字/日期/勾选/单选/多选/URL/公式/关联/笔记；查找引用与汇总属后续字段批次 |
 | T03 | 看板不支持拖拽改分组（卡片走「移动到…」下拉）；甘特条不支持拖拽改期 | 原生拖拽只支持列表行；看板分组与甘特排期改走确定性控件，后续再接拖拽 |
-| T05 | 字段删除/改名、列删除未做；schema 字段 CRUD 不完整 | 记录 CRUD、列新增、视图、迁移与类型查询已有；列结构变更保护先于删除/改名 |
 | W06 | 仅产出打包关联声明文件（desktop / Info.plist.fragment / reg.template），安装时不执行系统注册 | 系统注册属打包安装器职责；App 内不篡改 OS 关联 |
-| A05 | `text` 风格仅插入短码，不能换渲染引擎；Emoji 分类/搜索/最近/插入已有 | 渲染引擎依赖平台字体与图片集，不内置第二套引擎 |
-| A06 | 4/9 语言：缺繁中、韩、西、法、土；6 个新 prefs 键（`cjkSpacing`/`autoCalculate`/`paragraphGap`/`headingScale`/`emojiStyle`/`spellLangFrontMatter`）未注册进 CLI 键表 | 词条框架、回退与切换已通；缺语言随词条翻译批次；CLI 键表注册受并行约束顺延 |
-| A07 | 仅语言级 RTL 根布局镜像；无行内 Bidi 段落方向、无 RTL 字符检测与 caret 几何修正 | 编辑器渲染层未暴露 Bidi 段落与字符偏移回调；当前只对齐布局方向，不做行内双向排版 |
 | X07 | 无 QuickJS / JS 引擎与 prelude 自定义脚本；脚本走受限 CLI DSL（变量、逐行命令、禁递归 run） | 刻意不引入 JS 运行时；DSL 复用既有 CLI 分发、dry-run 与原子写语义 |
 | X08 | 未接 Codex/Claude 外部模型；Agent 面板仅内置动作 + MCP 工具调用，位置引用经 `--context` JSON 传入 | 外部模型连接属 Agent 集成批次；本期闭合工具清单、历史与上下文传递 |
-| Z01 | 内置公钥常量为空（发布前需填）；无真实更新服务器；GUI 只有检查按钮没有下载按钮；`minOs` 仅展示不拦截；不支持断点续传 | 更新管线框架与验签路径已就位；真实服务、签名密钥与下载安装留到正式发布批次 |
 | Z07 | 宏 `q`/`@` 置灰未实现；`Ctrl-v` 块选择未做；寄存器、`.` 重复等未做 | Vim 常用移动/插入/修改/搜索/文本对象已覆盖；宏与块选择属高级编辑，后置 |
-| Z09 | 富文本自动配对与退格回标题无独立开关；部分行为开关仅 Markdown/XML 源码编辑器生效；6 个新 prefs 键未进 CLI 键表 | 受 MyGo 无逐键钩子限制，开关按编辑器表面划分；源码编辑器与富文本行为差异在设置面板标注范围 |
+| Z09 | 富文本自动配对与退格回标题无独立开关；部分行为开关仅 Markdown/XML 源码编辑器生效；6 个新 prefs 键已注册 CLI 键表并有 parity 反射校验 | 受 MyGo 无逐键钩子限制，开关按编辑器表面划分；源码编辑器与富文本行为差异在设置面板标注范围 |
 
-### 17.5 与交付清单判定不一致的项（以代码为准）
+### 17.5 复核说明
 
-- **B14 脚注**：清单口径称 Gedit 对齐 Quiet 的「引用+定义保留 / 上标 / 跳转」。代码核实：`internal/docxml/docxml.go:890` 只做 `[^id]` 与 `<footnote-ref>` 往返；仓库内无上标渲染与点击跳转实现，故记 `部分`（非 `已有`）。
-- **B13 行内颜色**：清单列入交付。代码核实：`richblocks.go:517` 颜色按钮只给命名色与背景色、清除；自定义 hex 无编辑器输入入口，仅随源码/粘贴往返，故记 `部分`。
-- **Z02 崩溃报告**：按清单记 `已有`，但代码核实 GUI 报告列表未做（默认关、本地日志、全局 recover、CLI `crash list/show/clear/set/test` 已有）；缺口已写入建议列。
-- **A06 / A07**：清单允许 `部分` / `进行中` 二选一。代码核实 4/9 语言已可切换、RTL 根布局已生效，均记 `部分`，不再记 `进行中`。
-- **Z06 拼写**：清单记 `已有`；代码核实波浪线（richtext WavyUnderline 与源码诊断下划线）、建议、用户词典、语言开关已有，中文分词与语法检查未做，维持 `已有` 并在建议列注明边界。
+- 第二轮 10 项改判（B03、B10、B11、B13、B14、B17、R01、T02、T05、Z01）均经仓库代码核实，证据行号见 tsv；保留限制已逐条写入对应 `suggestion`，未并入「已有」口径掩盖。
+- 第一轮记录的两处代码分歧本轮已闭环：B13 编辑器内自定义 hex 输入已落地（`richblocks.go:618`）；B14 ref→def 上标与点击跳转已落地（`internal/docxml/footnote.go`、`doclinks.go:87`）。B14 仍缺 def→ref 反向跳转，且不做文末聚合，口径与 Quiet 对齐。
+- Z01 虽记「已有」，发布前仍需：填内置公钥常量、接真实更新服务器；断点续传未做。
+- Z02 记「已有」但 GUI 报告列表未做；Z03 记「已有」但库为空时的首启横幅未做；缺口均已写入建议列。

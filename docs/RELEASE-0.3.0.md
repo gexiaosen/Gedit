@@ -3,26 +3,26 @@
 对齐 Quiet 能力的收口版：把 0.2.2 缺口矩阵里除「明确不做」「暂缓」以外的条目一次性推到「已有」。块级富文本、辅助块、导航与面板、窗口与历史、CLI 与 Agent、导入、数据表、设置与外观、周边（统计/更新/崩溃/指南/备份）九条线一并落地。
 
 - 版本 `0.3.0`，模块 `github.com/gexiaosen/gedit`，许可 GPL-3.0
-- 起点 `74fb14c`（v0.2.2）；本批改动 276 文件 / +24586 −487，新增 98 个 Go 文件、11 份 `docs/` 文档、45 张截图
-- 48 个包、725 个 `Test*` 函数；门禁口径见文末「工程与发布」
+- 起点 `74fb14c`（v0.2.2）；相对 v0.2.2 合计 310 文件 / +28199 −597，新增 114 个 Go 文件、11 份 `docs/` 文档、56 张截图
+- 48 个包、769 个 `Test*` 函数；门禁口径见文末「工程与发布」
 
 ## 更新描述（可直接用作发版说明）
 
 - 块级富文本补齐：Callout（六类型/标题/折叠/颜色）、代码块 caption/换行/行号、表格表标题/表头/列宽/单元格底色/垂直对齐、图片宽度/对齐/图注/裁剪/远程图开关
-- 新增辅助块：子页面列表、倒计时、提醒、按钮、内嵌数据表、行内文字色与高亮、有序列表 seq/seq_auto；补脚注引用往返
+- 新增辅助块：子页面列表、倒计时、提醒（全天/通知开关）、按钮（可执行动作）、内嵌数据表、行内文字色与自定义 hex、有序列表 seq/seq_auto 与编号菜单；补脚注上标与跳转
 - Markdown 输入体验：行首 `#`/`-`/`1.`/`>`/`[]` 自动规范化、三反引号围栏骨架、`/` 可搜索插入面板
 - 导航与面板：多顶层文件夹并排、拖拽移动与撤销、搜索标签/文件夹/时间筛选、子文档面板、大纲位置持久化、属性面板区块开关、范围评论
 - 窗口与历史：可编辑多分屏、多窗口几何恢复、快速笔记、`gedit://` URL scheme、快照预算、版本命名、回收站保留
 - CLI 与 Agent：只读/写入/评论/版本/导出全量扩展，`gedit run` 受限 DSL，Agent 位置引用，数据表子命令
 - 导入：思源 av 数据库转数据表、Logseq、iA Writer、HTML 富文本粘贴结构保留
-- 数据表：字段类型收口 + 旧库无损迁移、单元格编辑、筛选/排序/分组、看板/日历/甘特/表单视图
+- 数据表：字段类型收口（含笔记列）+ 旧库无损迁移、单元格编辑、筛选/排序/分组、看板/日历/甘特/表单视图、字段 CRUD CLI
 - 设置与外观：拼写波浪线、Vim 可视模式与搜索导航、快捷键速查与自定义、排版设置与预览、CSS 深色配对、字体收藏/近期、Emoji 选择器
-- 周边：匿名统计（默认关）、更新检查/下载/验签、崩溃报告（默认关）、开始指南导入、Git 备份远程推送
+- 周边：匿名统计（默认关）、更新检查/GUI 下载/验签/minOs 拦截、崩溃报告（默认关）、开始指南导入、Git 备份远程推送
 
 ## 一、块级富文本（B02 / B03 / B04 / B05）
 
 - **B02 Callout**：六种类型、可选标题、可折叠、颜色；DocxXML 与 Markdown 双向往返。标题与类型在属性弹出层编辑，不做块内行内编辑。
-- **B03 代码块**：caption、软换行、行号开关，三者进入 HTML 预览与导出渲染，不再只在源里往返。
+- **B03 代码块**：caption、软换行、行号开关、`showCode`（跟随/显示/隐藏三态）、`raw`（原样输出），全部进入 HTML 预览与导出渲染；`label` 命名代码块在 HTML 里产出可定位锚点（`id` / `data-label`），能被引用与跳转。
 - **B04 表格**：表标题、表头三态（无/首行/首列）、列宽、单元格底色、垂直对齐。Markdown 表格通过同一属性弹出层编辑，元数据写回 `<!-- gedit:table {...} -->`，表格本体仍是合法 GFM；底色与对齐在 HTML 渲染里产出真实 CSS。合并单元格的跨行跨列元数据仍只在 DocxXML 表格模型里维护，Markdown 工具栏不编辑它。
 - **B05 图片**：宽度、对齐、图注、裁剪、远程图开关。远程图默认关闭时渲染为占位块，选中后可在图片属性弹层选「本次加载 / 始终加载 / 不加载」；「本次加载」仅当次会话有效，不落盘。
 
@@ -32,13 +32,13 @@
 
 - **B08 子页面列表块**：按同目录兄弟文档解析，显示标题与相对路径，点击打开，空态给提示。
 - **B09 倒计时**：目标日期/时间/可选标题，显示剩余天数，过期显示「已过去」；时钟经 `docxml.SetNow` 注入以便测试。
-- **B10 提醒**：日期选择 + 全天开关 + 清除；打开文档时评估，同文档同目标每会话只通知一次；通知不可用或发送失败降级为状态栏提示。
-- **B11 按钮**：颜色、文案、链接（外部 URL 或库内路径）；外部走系统打开、库内路径跳转；非法链接置灰并在状态栏说明。
+- **B10 提醒**：截止时间、全天开关、通知开关（关通知只留状态栏标记）、清除；打开文档时评估，同文档同目标每会话只通知一次；后台每 60 秒节流扫描一次到期提醒，不必重开文档也能触发，通知不可用或发送失败降级为状态栏提示。
+- **B11 按钮**：文案、链接（外部 URL 或库内路径）、8 个命名底色；`action` 真执行，支持 `open-doc:` / `open-url:` / `command:` 三种前缀，外部走系统打开、库内路径跳转、`command:` 走命令面板的 `cmd:` 动作；非法链接或未知动作在弹层红字提示并把「执行动作」置灰，不静默失败。
 - **B12 内嵌数据表块**：围栏 ```` ```datatable ````，首行可选 `src:` 指定库内相对路径，其余内联 CSV；只读视图，可打开完整数据表；CSV 解析复用 `internal/datatable`。
-- **B13 行内文字色与高亮**：15 个命名色 + 合法 hex，高亮 8 个预设 + 清除；DocxXML 映射 run 的 `text-color` / `background-color`，Markdown 承载 `<span style>` / `<mark>`。
-- **B14 脚注**：定性结论是 Quiet 只做到「引用 + 定义保留、上标、点击跳转」，没有文末脚注区聚合（定义行就地以 caption 样式显示）。Gedit 对齐同一水平：`[^1]` / `[^1]: …` 原样往返、DocxXML `<footnote-ref>` 往返，**不做文末聚合**。Quiet 证据见 `docs/MARKDOWN-INPUT.md`。
+- **B13 行内文字色与高亮**：15 个命名色 + 自定义 `#rrggbb` 输入框（非法值拒绝并提示）+ 高亮 8 个预设 + 清除；DocxXML 映射 run 的 `text-color` / `background-color`，Markdown 承载 `<span style>` / `<mark>`。
+- **B14 脚注**：`[^1]` / `[^1]: …` 原样往返、DocxXML `<footnote-ref>` 往返；阅读与 HTML 视图里引用渲染为上标，点击跳到对应定义段，定义缺失时降级为不可点。定性结论是 Quiet 也只做到「引用 + 定义保留、上标、点击跳转」，没有文末脚注区聚合（定义行就地以 caption 样式显示），Gedit 对齐同一水平、**不做文末聚合**。Quiet 证据见 `docs/MARKDOWN-INPUT.md`。
 - **B16 Markdown 自动排版与 `/` 插入菜单**：行首输入 `# `…`###### `、`- `、`1. `、`> `、`[] ` 自动规范化；第三个反引号把独行围栏补成代码块骨架；行首 `/` 弹出可搜索插入面板。规则是 soft 的：只重写行首标记，不动已输入内容，不在行中触发。插入清单与命令面板同源，只有一份数据。
-- **B17 有序列表编号**：DocxXML `<ol numbering="seq|seq_auto" start="N">`，Markdown 经 `<!-- gedit:ol numbering="..." start="..." -->` 承载；覆盖固定起始、续号、中间插入后整列重算、跨列表段落重置。
+- **B17 有序列表编号**：DocxXML `<ol numbering="seq|seq_auto" start="N">`，Markdown 经 `<!-- gedit:ol numbering="..." start="..." -->` 承载；GUI「列表编号」弹层给「续号（`seq_auto`）/ 新列表（重置为 1）/ 起始值 `start=N`」三个入口；覆盖固定起始、续号、中间插入后整列重算、跨列表段落重置。
 
 相关文档：`docs/BLOCKS-AUX.md`、`docs/MARKDOWN-INPUT.md`。截图：`aux-sub-page-list.png`、`aux-datatable.png`、`aux-special-blocks.png`、`aux-slash-menu.png`。
 
@@ -50,7 +50,7 @@
 - **E08 子文档面板与新建子文档**：阅读视图末尾列出直接子文档，一键新建并打开。父子关系由 wiki 链接推断，不是显式父子 ID；父文档改名不会回写子文档链接。
 - **E10 大纲位置与隐藏**：显示/隐藏、左/右持久化到库偏好，重启保持；CLI `gedit prefs set outlineVisible/outlineSide`。
 - **P10 属性面板区块开关**：宽度、阅读设置、引用、大纲、信息行五项独立开关，逐项持久化并注册到 CLI。`panelOutline` 门控的是全局大纲面板，`panelWidth`/`panelReading` 门控外观面板对应区块。
-- **R01 范围评论**：选中文本新建评论时记录起止块与字符偏移；解决态不计入未解决徽章；线程内可「转待办 / 转内容」；偏移按 rune 计算，块哈希命中优先、引文子串次之、否则标 Orphan。CLI 的评论命令保持既有面目，未新增创建范围评论的参数。
+- **R01 范围评论**：选中文本新建评论时记录起止块与字符偏移；解决态不计入未解决徽章；线程内可「转待办 / 转内容」；偏移按 rune 计算，块哈希命中优先、引文子串次之、否则标 Orphan。评论正文支持 GUI 内联编辑（与 CLI 共用同一写路径，保留 `edited` 时间戳，非本人编辑被拒）；CLI `comment add` 新增 `--start-block` / `--start-offset` / `--end-block` / `--end-offset` 直接建范围评论，非法偏移与块索引被拒。
 
 相关文档：`docs/NAV-PANELS.md`。截图：`nav-roots-multi.png`、`nav-drag-undo.png`、`nav-search-filters.png`、`nav-child-panel.png`、`nav-outline-left.png`、`nav-panel-blocks.png`、`nav-comment-range.png`。
 
@@ -88,10 +88,10 @@
 
 ## 七、数据表（T01 / T02 / T03 / T05）
 
-- **T01 类型收口**：9 类字段 → SQLite 亲和类型 / 值编码 / 空值语义的显式映射（`internal/datatable/storage.go`）；旧库走备份 + 事务重建的迁移，脏值原样保留，迁移幂等。
-- **T02 表格视图**：单元格按类型给编辑器（文本、数字校验、日期、复选框、单选/多选、URL）；Tab / Shift-Tab / 方向键 / Enter 确认 / Esc 取消；增删行、改列名、加减列。内嵌数据表块可「打开完整数据表」后直接编辑。
+- **T01 类型收口**：10 类字段（含 0.3.0 新增的 note 笔记列）→ SQLite 亲和类型 / 值编码 / 空值语义的显式映射（`internal/datatable/storage.go`）；旧库走备份 + 事务重建的迁移，脏值原样保留，迁移幂等。
+- **T02 表格视图**：单元格按类型给编辑器（文本、数字校验、日期、复选框、单选/多选、URL）；Tab / Shift-Tab / 方向键 / Enter 确认 / Esc 取消；增删行、改列名、加减列。内嵌数据表块可「打开完整数据表」后直接编辑；围栏按源表 CSV/SQLite 的 mtime 决定重读，改完数据表回到文档就能看到新数据，不必重开文档。
 - **T03 多视图**：筛选（字段条件组合）、排序（多字段）、分组（可折叠）；看板、日历、甘特、表单四种视图。视图配置持久化在元数据 JSON 里。看板不支持拖拽改分组，甘特条不支持拖拽改期/依赖/进度。
-- **T05 数据表 CLI**：`datatable list|show|rows|insert-row|update-cell|delete-row|add-col|set-view|migrate-schema|types`，默认 dry-run、`--apply` 落盘、快照 + 原子写、`--json`。
+- **T05 数据表 CLI**：`datatable list|show|rows|insert-row|update-cell|delete-row|add-col|add-field|rename-field|delete-field|reorder-field|set-view|migrate-schema|types`（`add-col` 与 `add-field`、`delete-field` 与 `delete-col` 同义），默认 dry-run、`--apply` 落盘、快照 + 原子写、`--json`。删字段前检查筛选/排序/分组/看板/日历/甘特等视图是否引用它，列出引用位置并拒绝，`--force` 才覆盖。
 
 相关文档：`docs/DATATABLE.md`。截图：`p3-table-edit.png`、`p3-board.png`、`p3-calendar.png`、`p3-gantt.png`、`p3-form.png`。
 
@@ -100,7 +100,7 @@
 - **Z06 拼写波浪线**：编辑器内波浪线标注 + 语言选择 + front matter 开关。
 - **Z07 Vim 体验**：可视模式 `v/V/gv`、搜索导航 `*` `#` `n` `N`、IME 切换友好处理。宏 `q`/`@` 置灰并说明原因，`Ctrl-v` 块选择未做。
 - **Z08 快捷键速查与自定义**：`⌘/` 打开速查面板；键位以文本描述符修改，落 `<库>/.gedit/keymap.json`。没有「按下一次键」的捕获式录入。
-- **Z09 编辑行为开关收口**：范围标注、CJK 间距、源码编辑器自动计算等开关归位；富文本侧的自动配对、退格回标题没有独立开关（沿用既有行为）。
+- **Z09 编辑行为开关收口**：范围标注、CJK 间距、源码编辑器自动计算等开关归位；0.3.0 新增的偏好键全部注册进 `gedit prefs get/set/--json`，并加了反射双向校验测试（Settings 字段 ↔ CLI 键表）防再漏。富文本侧的自动配对、退格回标题仍没有独立开关（沿用既有行为）。
 - **Z10 排版设置**：页宽、正文字号、行高、段距、标题缩放，带实时预览。
 - **A02 自定义 CSS 主题收口**：注释头元信息、深色两套变量、面板列表；查找顺序为配对 `name.dark.css` > inline `[data-theme="dark"]` > 浅色回退。
 - **A03 字体**：搜索、收藏、近期（最近 8 个），落 `<库>/.gedit/fonts.json`。
@@ -111,7 +111,7 @@
 ## 九、周边（X10 / Z01 / Z02 / Z03 / Z04）
 
 - **X10 匿名统计**：默认关闭。独立 `<库>/.gedit/privacy.json`；事件白名单 9 类，非白名单事件直接拒绝入队；开关打开但 endpoint 为空时只写本地队列、绝不发包。CLI `privacy status|set`，GUI 在「隐私与更新」弹层。
-- **Z01 更新管线**：清单 JSON schema、下载、大小校验、SHA-256、可选 ed25519 验签都是真实实现，测试覆盖校验和不符与签名不符；`scripts/make-update-manifest.sh` 生成清单，`cmd/gedit-update-sign` 供发布侧签名。**内置公钥常量当前为空，发布包需填入；无真实更新服务器；GUI 只有检查按钮，没有下载按钮；`minOs` 仅展示不拦截；不支持断点续传。**
+- **Z01 更新管线**：清单 JSON schema、下载、大小校验、SHA-256、可选 ed25519 验签都是真实实现，测试覆盖校验和不符与签名不符；`scripts/make-update-manifest.sh` 生成清单，`cmd/gedit-update-sign` 供发布侧签名。GUI 在「有可用更新」时给「下载更新」按钮，复用 CLI 的下载 + 大小校验 + SHA-256 + ed25519 验签，校验或验签失败在写盘前返回、目标目录不落盘；`minOs` 真拦截，系统版本不满足时禁用下载并说明原因（系统版本源可注入，测试用 fake）。**内置公钥常量当前为空，发布包需填入；无真实更新服务器；不支持断点续传。**
 - **Z02 崩溃报告**：默认关闭。报告落 `<库>/.gedit/crash/*.log`（版本/平台/OS/Arch/来源/panic/堆栈）；CLI 与 GUI 各挂全局 recover；`crash list|show|clear|set|test`。GUI 的报告列表未做。
 - **Z03 开始指南导入**：CLI `guide import` 与 GUI 菜单共用 `agent.ImportGuide`，幂等、`--overwrite` 才重置；指南内容覆盖块、评论、CLI、MCP、备份、更新、隐私。库为空时的首启横幅未做。
 - **Z04 Git 备份远程推送**：`backup git remote add` / `push [--remote --branch --dry-run]` / `status`；远程配置存 `<库>/.gedit/git-backup.json`；push 必须显式调用，快照提交不会自动推送；无 git 二进制时报错并建议改用 mirror；失败时保留 git 原始错误尾部。GUI 面板给「推送快照到远程」与领先/落后显示。
@@ -121,7 +121,7 @@
 ## 工程与发布
 
 - 每批交付的门禁固定 8 条并在合并后用 master 重跑：`gofmt -l .`（无输出）、`go vet ./...`、`go build ./...`、`go test ./... -count=1`（48 包全 ok）、`GOFLAGS=-p=1 go test -race ./... -count=1`（无 DATA RACE）、`GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./...`、`GOOS=darwin GOARCH=amd64 CGO_ENABLED=0 go build ./...`、`bash scripts/smoke.sh`（`==> 冒烟通过`）。
-- i18n 四语言（zh-Hans / en / ja / ar）键集一致，0.3.0 收口时各 809 键；键集与 `{{.占位符}}` 由 `internal/i18n/i18n_test.go` 强制校验。
+- i18n 四语言（zh-Hans / en / ja / ar）键集一致，0.3.0 收口时各 842 键；键集与 `{{.占位符}}` 由 `internal/i18n/i18n_test.go` 强制校验。
 - 版本口径：`mygo.json` 与 `internal/appver/appver.go` 同步升到 `0.3.0`；MCP `ServerVersion` 改为引用 `appver.Version`，不再各处硬编码。
 - 打包：`scripts/build-all.sh` 出 linux/amd64、linux/arm64、darwin/universal、windows/amd64 四套；macOS 由发布者本机构建签名。
 
@@ -135,8 +135,12 @@
 - CLI：`export --format pdf` 依赖外部转换器；`gedit run` 是受限 DSL，不是 JavaScript。
 - 导入：I10 富文本粘贴只算部分——结构化路径不保留表格与图片，Markdown 出口丢颜色与下划线，DocxXML 出口不写颜色/对齐/callout/图片/hr，源码编辑器右键粘贴仍是纯文本。
 - 数据表：看板不支持拖拽改分组；甘特条不支持拖拽改期/依赖/进度；单选/多选候选不强制；CSV 后端不做写入规范化。
-- 设置与外观：Vim 宏 `q`/`@` 置灰、`Ctrl-v` 块选择未做；快捷键无按键捕获录入；富文本自动配对与退格回标题无独立开关；Emoji `text` 风格仅短码；6 个新偏好键未注册进 CLI 键表。
-- 周边：更新管线无真实服务器、内置公钥待填、GUI 无下载按钮、`minOs` 不拦截、不支持断点续传；崩溃报告无 GUI 列表；指南导入无首启横幅；统计队列与崩溃报告无后台定时重试。
+- 设置与外观：Vim 宏 `q`/`@` 置灰、`Ctrl-v` 块选择未做；快捷键无按键捕获录入；富文本自动配对与退格回标题无独立开关；Emoji `text` 风格仅短码。
+- 周边：更新管线无真实服务器、内置公钥待填、不支持断点续传；崩溃报告无 GUI 列表；指南导入无首启横幅；统计队列与崩溃报告无后台定时重试。
+- 脚注：上标只在 HTML 导出与阅读视图生效（MyGo richtext 无上标属性，结构化编辑器内引用仍是普通 run）；只做 ref→def 跳转，def→ref 反向跳转未接线。
+- 提醒：后台扫描只覆盖已加载/活动文档，未打开的标签页不扫；节流 60 秒。
+- 按钮：`command:` 分派只覆盖命令面板的 `cmd:` 动作，`block:` 插入类不在分派内。
+- 数据表：relation 仍是 `<csv>@<首列键值>` 弱引用，未升级为「目标表 id + 行 id」；rollup/lookup 未提供。
 - 界面语言 4 种（zh-Hans / en / ja / ar），Quiet 为 9 种。
 - 明确不做：画板/白板与 `.excalidraw`、LaTeX、Mermaid、分栏、无障碍专项、多人协作。
 - 暂缓：I7 网络同步（v1/v2/v3）、I8 移动端（iPad/iPhone/Android）与 Web/wasm。

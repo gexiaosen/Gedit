@@ -10,28 +10,28 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 
 | 领域 | 内容 | 文档链接 |
 |---|---|---|
-| 块级富文本 | Callout 六种类型 / 标题 / 折叠 / 颜色；代码块 caption / 自动换行 / 行号；表格表标题 / 表头三态 / 列宽 / 单元格底色 / 垂直对齐（Markdown 经 `<!-- gedit:table ... -->` 注释承载）；图片宽度 / 对齐 / 图注 / 裁剪 / 远程图开关与占位加载 | `docs/BLOCKS-RICH.md` |
-| 辅助块与行内样式 | 子页面列表、倒计时、提醒、按钮、内嵌数据表围栏（只读）；行内文字色 / 高亮；有序列表 `seq` / `seq_auto` 编号；脚注引用与定义原样保留（不做文末聚合） | `docs/BLOCKS-AUX.md` |
+| 块级富文本 | Callout 六种类型 / 标题 / 折叠 / 颜色；代码块 caption / 自动换行 / 行号 / 显示代码三态 / 原样输出，命名块渲染为可定位锚点（`id` + `data-label`）；表格表标题 / 表头三态 / 列宽 / 单元格底色 / 垂直对齐（Markdown 经 `<!-- gedit:table ... -->` 注释承载）；图片宽度 / 对齐 / 图注 / 裁剪 / 远程图开关与占位加载 | `docs/BLOCKS-RICH.md` |
+| 辅助块与行内样式 | 子页面列表、倒计时、提醒（全天 / 通知开关）、按钮（`open-doc:` / `open-url:` / `command:` 动作分派 + 8 个命名底色）、内嵌数据表围栏（只读，按源表修改时间重读）；行内文字色 / 高亮与自定义 `#rrggbb`；有序列表续号 / 重置 / 起始值弹层；脚注引用与定义保留、点击跳到定义段（不做文末聚合） | `docs/BLOCKS-AUX.md` |
 | Markdown 输入 | 行首 `#` / `-` / `1.` / `>` / `[]` 前缀规范化与三反引号围栏骨架；行首 `/` 弹出可搜索插入面板，条目与命令面板同源 | `docs/MARKDOWN-INPUT.md` |
-| 导航与面板 | 多个顶层文件夹挂载 / 卸载 / 改名 / 排序 / 切换；拖拽移动 + 悬停展开 + 撤销；搜索结果标签 / 文件夹 / 时间筛选（GUI 筛选条 + CLI `--tag` / `--folder` / `--since`）；子文档面板与新建子文档；大纲左右 / 隐藏持久化；属性面板五区块开关；范围评论（起止锚点 / 解决态 / 转待办） | `docs/NAV-PANELS.md` |
+| 导航与面板 | 多个顶层文件夹挂载 / 卸载 / 改名 / 排序 / 切换；拖拽移动 + 悬停展开 + 撤销；搜索结果标签 / 文件夹 / 时间筛选（GUI 筛选条 + CLI `--tag` / `--folder` / `--since`）；子文档面板与新建子文档；大纲左右 / 隐藏持久化；属性面板五区块开关；范围评论（起止锚点 / 解决态 / 转待办 / 转内容）与评论回复内联编辑 | `docs/NAV-PANELS.md` |
 | 窗口与历史 | 可编辑多分屏；多窗口与窗口几何恢复；快速笔记目标文件夹 / 命名模板 / 清空附件；`gedit://doc/<rel>` 链接；启动项开关与对账；快照保留 / 间隔 / 库预算；版本命名 / 单删 / 另存副本；回收站保留天数 | `docs/WINDOWS-HISTORY.md` |
-| CLI 与 Agent | 只读 `blocks` / `links` / `path` / `info` / `check` / `outline --json`；写入 `insert` / `replace` / `delete` / `move` / `set` / `rename` / `duplicate` / `pin` / `unpin` / `mkdir`（默认 dry-run，`--apply` 落盘）；评论 / 版本 / 回收站 / 属性 / 格式命令；导出 `pdf` / `html` / `md` / `txt`；模板与开始指南导入；`gedit run` 受限 CLI DSL；`agent tools` / `history` / `run --context`；`datatable`、`privacy`、`update`、`crash` 子命令 | `docs/CLI-0.3.md`、`docs/COMMENTS-CLI.md` |
+| CLI 与 Agent | 只读 `blocks` / `links` / `path` / `info` / `check` / `outline --json`；写入 `insert` / `replace` / `delete` / `move` / `set` / `rename` / `duplicate` / `pin` / `unpin` / `mkdir`（默认 dry-run，`--apply` 落盘）；评论 `add` 范围锚点参数与 `edit` / `export` / `import`，版本 / 回收站 / 属性 / 格式命令；导出 `pdf` / `html` / `md` / `txt`；模板与开始指南导入；`gedit run` 受限 CLI DSL；`agent tools` / `history` / `run --context`；`datatable`、`privacy`、`update`、`crash` 子命令 | `docs/CLI-0.3.md`、`docs/COMMENTS-CLI.md` |
 | 导入 | 思源 av 数据库转为数据表；Logseq、iA Writer 目录导入；HTML 富文本粘贴结构部分保留 | `docs/IMPORT-P3.md` |
-| 数据表 | 字段类型收口 SQLite 并迁移旧库；单元格编辑与键盘导航；筛选 / 排序 / 分组；看板 / 日历 / 甘特 / 表单视图与视图配置持久化；数据表 CLI | `docs/DATATABLE.md` |
-| 设置与外观 | 拼写波浪线总开关与检查语言；Vim `v` / `V` / `gv` / `*` / `#` / `n` / `N`（宏 `q` / `@` 置灰）；快捷键速查 `⌘/` 与自定义 `.gedit/keymap.json`；编辑行为开关收口；页宽 / 字号 / 行高 / 段距 / 标题缩放与预览；CSS 主题深色配对；字体收藏 / 近期；Emoji 选择器 | `docs/SETTINGS-APPEARANCE.md` |
-| 周边 | 匿名功能统计（默认关、白名单事件、`privacy.json`）；更新检查 / 下载 / 验签（无后台轮询、不替换运行中二进制）；崩溃报告（默认关、`crash` 子命令）；开始指南导入；Git 备份远程推送 | `docs/UPDATE.md`、`docs/PRIVACY-CRASH.md` |
+| 数据表 | 字段类型收口 SQLite 并迁移旧库（含 note 笔记列）；单元格编辑与键盘导航；筛选 / 排序 / 分组；看板 / 日历 / 甘特 / 表单视图与视图配置持久化；数据表 CLI 字段增 / 删 / 改名 / 排序，删字段前检查视图引用；内嵌围栏按源表 mtime 重读 | `docs/DATATABLE.md` |
+| 设置与外观 | 拼写波浪线总开关与检查语言；Vim `v` / `V` / `gv` / `*` / `#` / `n` / `N`（宏 `q` / `@` 置灰）；快捷键速查 `⌘/` 与自定义 `.gedit/keymap.json`；编辑行为与新增偏好键全部注册 `gedit prefs`（注册表与字段反射双向校验）；页宽 / 字号 / 行高 / 段距 / 标题缩放与预览；CSS 主题深色配对；字体收藏 / 近期；Emoji 选择器 | `docs/SETTINGS-APPEARANCE.md` |
+| 周边 | 匿名功能统计（默认关、白名单事件、`privacy.json`）；更新检查 / 下载 / 验签（GUI 下载按钮复用 CLI 大小 / SHA-256 / ed25519 校验路径，验签失败不落盘，`minOs` 真拦截；无后台轮询、不替换运行中二进制）；崩溃报告（默认关、`crash` 子命令）；开始指南导入；Git 备份远程推送 | `docs/UPDATE.md`、`docs/PRIVACY-CRASH.md` |
 
 ## 0.3.0 更新要点
 
 - 块属性从源码编辑前移到结构化弹层：Callout / 代码 / 表格 / 图片的常用属性可在 GUI 直接改，Markdown 用 HTML 注释往返保留，不认识的注释与属性原样留存。
-- 补齐子页面列表、倒计时、提醒、按钮、内嵌数据表等辅助块，以及行内颜色 / 高亮和有序列表续号；脚注引用与定义保留，但不做文末聚合。
+- 补齐子页面列表、倒计时、提醒（全天 / 通知）、按钮动作分派、内嵌数据表等辅助块；行内颜色 / 高亮支持自定义 hex，有序列表有续号 / 重置 / 起始值弹层；脚注引用与定义保留、可点击跳到定义段，但不做文末聚合。
 - 多个本地文件夹可并排挂载；侧栏拖拽移动并支持撤销，搜索可按标签、文件夹、时间筛选；子文档以 wiki 链接关系组织，可在面板新建。
 - 分屏第二面板可编辑，多窗口位置尺寸重启恢复；快速笔记的目标、命名模板与附件清理可配；文档可经 `gedit://doc/<rel>` 链接打开。
-- CLI 形成读写闭环：写操作默认 dry-run 预览、`--apply` 才落盘；另有逐行调用子命令的脚本 DSL、Agent 位置上下文与数据表命令。
+- CLI 形成读写闭环：写操作默认 dry-run 预览、`--apply` 才落盘；评论可按起止锚点建范围评论，内联编辑与 CLI 共用写路径；另有逐行调用子命令的脚本 DSL、Agent 位置上下文与数据表命令。
 - 导入侧新增思源数据库转数据表、Logseq、iA Writer；HTML 粘贴只保留部分结构，缺失项如实记录在限制一节。
-- 数据表字段类型收口 SQLite 并迁移旧库，旧值无法解析时原样保留；新增甘特视图，表格 / 看板 / 日历 / 甘特 / 表单五视图的配置可持久化。
+- 数据表字段类型收口 SQLite 并迁移旧库，旧值无法解析时原样保留；新增 note 笔记列与字段增删改名 / 排序 CLI，内嵌围栏按源表修改时间重读；表格 / 看板 / 日历 / 甘特 / 表单五视图的配置可持久化。
 - 快捷键可查看与自定义，排版参数带实时预览；自定义主题支持深色配对文件，字体与 Emoji 有收藏 / 近期。
-- 匿名统计、崩溃上报与更新检查都默认关闭或显式触发，不采集文档正文、路径、标题、作者或机器标识。
+- 匿名统计、崩溃上报与更新下载都默认关闭或显式触发，不采集文档正文、路径、标题、作者或机器标识；更新资产经大小 / SHA-256 / ed25519 验签，失败不落盘。
 - 同步、移动端 / Web 与画板、LaTeX / Mermaid、分栏、无障碍专项、多人协作仍按既定边界不做或暂缓，见下节与路线图。
 
 ## 0.3.0 已知限制（如实记录）
@@ -46,9 +46,12 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 - 导出：PDF 导出依赖本机外部转换器；无转换器的服务器请用 `html` / `txt`。
 - 脚本：`gedit run` 是受限 CLI DSL，不是 JavaScript / QuickJS，不支持管道、重定向与命令替换。
 - 粘贴：结构化路径不保留表格与图片；Markdown 出口丢颜色与下划线；源码编辑器右键粘贴仍是纯文本（结构保留走 `⌘V` 快捷键路径）。
-- 数据表：看板不支持拖拽改分组；甘特条不支持拖拽改期，也不画依赖关系与进度；甘特 / 日历只到日粒度。
+- 数据表：看板不支持拖拽改分组；甘特条不支持拖拽改期，也不画依赖关系与进度；甘特 / 日历只到日粒度；`relation` 仍是 `<csv>@<首列键值>` 弱引用，`rollup` / `lookup` 未做；`note` 笔记列不校验目标文档是否存在。
+- 脚注：上标只在 HTML 导出 / 阅读视图生效（mygo richtext 无上标属性，结构化编辑器内 ref 仍是普通 run）；只做 ref → def 跳转，def → ref 反向跳转未做；不做文末聚合。
+- 提醒：后台每 60 秒节流扫描到期并通知一次，只覆盖已加载 / 活动文档，未打开的标签页不扫；会话内同一目标只提醒一次。
+- 按钮：`command:` 动作只分派命令面板的 `cmd:` 项，`block:` 插入类不在分派内；未知动作在弹层红字提示并置灰「执行动作」。
 - 编辑与输入：Vim 宏 `q` / `@` 置灰、`Ctrl-v` 块选择未做；富文本自动配对 / 退格回标题无独立开关；text 风格 Emoji 仅为短码文本。
-- 更新：无真实更新服务器；内置验签公钥待填；GUI 只有检查按钮，下载走 CLI。
+- 更新：无真实更新服务器；内置验签公钥常量为空、发布前需填；下载不支持断点续传；`minOs` 不可解析时保守放行不拦截。
 - 多语言：仅 4 种界面语言（Quiet 为 9 种）；其余语言与 CLI 帮助本地化待补。
 - 明确不做：画板 / 白板、LaTeX、Mermaid、分栏、无障碍专项、多人协作；网络同步（I7）与移动端 / Web / wasm（I8）暂缓。
 
@@ -155,13 +158,13 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 - `I5-42` MCP server、插件骨架与 Git 镜像备份（0.2.2，已完成）：`gedit mcp serve` 6 个工具（写操作默认 dry-run），`plugin install claude|codex` 生成配置片段；`backup mirror` 增量清单备份与 `backup git` 本地快照；说明见 `docs/SIYUAN-MCP-BACKUP.md`
 - `I5-43` 思源真实 `.sy` 导入（0.2.2，已完成部分；0.3.0 补数据库导入）：`import siyuan <工作空间> --dest <库> [--dry-run|--apply] [--json]`，块数组 + `NodeDocument` 根 + PascalCase 字段；专用块降级文本；0.2.2 时数据库块（NodeAttributeView）不导入只记报告，0.3.0 起 av 数据库转为数据表，见下条 `0.3.0 · 导入与数据表`
 - `I5-44` GFM 表格降级、拼写与 Vim 补齐（0.2.2，已完成）：GFM 表格可转数据表（导出 `.csv` + 注释、可撤销），数据表列宽自适应；拼写大小写变体/重复字母/专名抑制与建议排序补齐；Vim 文本对象与 `>> << ~ J`、Ctrl-d/u 补齐；说明见 `docs/TABLES-GFM.md`、`docs/EDITING.md`
-- `0.3.0 · 富块属性（2026-12-15，已完成）`：Callout 类型 / 标题 / 折叠 / 颜色，代码块 caption / label / 换行 / 行号，表格标题 / 表头三态 / 列宽 / 单元格底色 / 垂直对齐，图片宽度 / 对齐 / 图注 / 裁剪 / 远程开关；Markdown 经 `gedit:callout|code|table|image` HTML 注释往返，未知注释与坏 JSON 原样保留，说明见 `docs/BLOCKS-RICH.md`
-- `0.3.0 · 辅助块与 Markdown 输入（2026-12-15，已完成）`：子页面列表 / 倒计时 / 提醒 / 按钮 / 内嵌数据表围栏（只读）、行内颜色 / 高亮、`seq` / `seq_auto` 编号、脚注引用与定义保留（无文末聚合）、行首前缀自动规范化与三反引号骨架、`/` 可搜索插入面板；说明见 `docs/BLOCKS-AUX.md`、`docs/MARKDOWN-INPUT.md`
-- `0.3.0 · 导航与面板（2026-12-15，已完成）`：多顶层文件夹挂载 / 卸载 / 改名 / 排序，拖拽移动 + 悬停展开 + 文件操作撤销，标签 / 文件夹 / 时间筛选（GUI 与 CLI 共用规则），子文档面板与新建子文档，大纲位置 / 隐藏持久化，属性面板五区块开关，范围评论起止锚点与转待办 / 转内容；说明见 `docs/NAV-PANELS.md`
+- `0.3.0 · 富块属性（2026-12-15，已完成）`：Callout 类型 / 标题 / 折叠 / 颜色，代码块 caption / label / 换行 / 行号 / `showCode` 三态 / `raw` 原样输出，命名块在 HTML 产出可定位锚点（`id` + `data-label`），表格标题 / 表头三态 / 列宽 / 单元格底色 / 垂直对齐，图片宽度 / 对齐 / 图注 / 裁剪 / 远程开关；Markdown 经 `gedit:callout|code|table|image` HTML 注释往返，未知注释与坏 JSON 原样保留，说明见 `docs/BLOCKS-RICH.md`
+- `0.3.0 · 辅助块与 Markdown 输入（2026-12-15，已完成）`：子页面列表 / 倒计时 / 提醒（全天 / 通知开关）/ 按钮（`open-doc:` / `open-url:` / `command:` 分派 + 命名底色）/ 内嵌数据表围栏（只读，按源表 mtime 重读）、行内颜色 / 高亮与自定义 `#rrggbb`、列表续号 / 重置 / 起始值弹层、脚注 ref → def 点击跳转（无文末聚合）、行首前缀自动规范化与三反引号骨架、`/` 可搜索插入面板；说明见 `docs/BLOCKS-AUX.md`、`docs/MARKDOWN-INPUT.md`
+- `0.3.0 · 导航与面板（2026-12-15，已完成）`：多顶层文件夹挂载 / 卸载 / 改名 / 排序，拖拽移动 + 悬停展开 + 文件操作撤销，标签 / 文件夹 / 时间筛选（GUI 与 CLI 共用规则），子文档面板与新建子文档，大纲位置 / 隐藏持久化，属性面板五区块开关，范围评论起止锚点与转待办 / 转内容，评论回复内联编辑（与 CLI 共用写路径、保留 edited 时间）；说明见 `docs/NAV-PANELS.md`
 - `0.3.0 · 窗口与历史（2026-12-15，已完成）`：第二面板可编辑（独立缓冲区与撤销历史），多窗口共享库锁与几何记录恢复，快速笔记文件夹 / 模板 / 清空附件配置，`gedit://doc/<rel>` 链接解析，启动项对账与调试构建跳过，快照保留份数 / 最小间隔 / 库预算淘汰，版本命名 / 单删 / 另存副本，回收站保留天数与到期清理；说明见 `docs/WINDOWS-HISTORY.md`
-- `0.3.0 · CLI 与 Agent（2026-12-15，已完成）`：只读 `blocks` / `links` / `path` / `info` / `check` / `outline --json`；写入命令默认 dry-run、`--apply` 落盘并先留快照；评论 edit / export / import，版本 label / named / delete / copy，`trash policy`，`props set|unset`，`format` / `replace-text` / `normalize`；`export --format txt`，`template from`，`guide import`；`gedit run` 逐行 CLI DSL（非 JS）；`agent tools` / `history` / `run --context`；说明见 `docs/CLI-0.3.md`
-- `0.3.0 · 导入与数据表（2026-12-15，已完成）`：思源 av 数据库转 SQLite 数据表（降级字段进报告），Logseq 属性行 / 任务标记 / 双链，iA Writer `.txt` 落地 `.md`，HTML 粘贴三条路径部分保留；字段类型 → SQLite 列亲和收口与旧库无损迁移（无法解析值原样 fallback），单元格行内编辑与键盘导航，看板 / 日历 / 甘特 / 表单视图与视图配置持久化，`datatable` CLI；说明见 `docs/IMPORT-P3.md`、`docs/DATATABLE.md`
-- `0.3.0 · 设置与周边（2026-12-15，已完成）`：快捷键速查 `⌘/` 与 `.gedit/keymap.json` 自定义 / 清除 / 恢复默认，排版段距 / 标题缩放与实时预览，CSS 主题深色配对文件与段内 dark 段，字体收藏 / 近期，Emoji 选择器分类 / 搜索 / 近期；匿名统计白名单事件与本地队列、崩溃本地报告与上传开关、更新检查 / 清单 / 下载 / 验签骨架、Git 备份远程推送；说明见 `docs/SETTINGS-APPEARANCE.md`、`docs/UPDATE.md`、`docs/PRIVACY-CRASH.md`
+- `0.3.0 · CLI 与 Agent（2026-12-15，已完成）`：只读 `blocks` / `links` / `path` / `info` / `check` / `outline --json`；写入命令默认 dry-run、`--apply` 落盘并先留快照；评论 `add` 起止块 / 偏移范围参数与 `edit` / `export` / `import`，版本 label / named / delete / copy，`trash policy`，`props set|unset`，`format` / `replace-text` / `normalize`；`export --format txt`，`template from`，`guide import`；`gedit run` 逐行 CLI DSL（非 JS）；`agent tools` / `history` / `run --context`；说明见 `docs/CLI-0.3.md`
+- `0.3.0 · 导入与数据表（2026-12-15，已完成）`：思源 av 数据库转 SQLite 数据表（降级字段进报告），Logseq 属性行 / 任务标记 / 双链，iA Writer `.txt` 落地 `.md`，HTML 粘贴三条路径部分保留；字段类型 → SQLite 列亲和收口与旧库无损迁移（无法解析值原样 fallback），含 note 笔记列，单元格行内编辑与键盘导航，看板 / 日历 / 甘特 / 表单视图与视图配置持久化，`datatable` CLI 字段增 / 删 / 改名 / 排序（删字段前检查视图引用、`--force` 覆盖），内嵌围栏按源表 mtime 重读；说明见 `docs/IMPORT-P3.md`、`docs/DATATABLE.md`
+- `0.3.0 · 设置与周边（2026-12-15，已完成）`：快捷键速查 `⌘/` 与 `.gedit/keymap.json` 自定义 / 清除 / 恢复默认，排版段距 / 标题缩放与实时预览，CSS 主题深色配对文件与段内 dark 段，字体收藏 / 近期，Emoji 选择器分类 / 搜索 / 近期；0.3.0 新增偏好键全部注册 `gedit prefs` 并有注册表双向校验；匿名统计白名单事件与本地队列、崩溃本地报告与上传开关、GUI 下载更新按钮（复用 CLI 大小 / SHA-256 / ed25519 验签、失败不落盘、`minOs` 真拦截）、Git 备份远程推送；说明见 `docs/SETTINGS-APPEARANCE.md`、`docs/UPDATE.md`、`docs/PRIVACY-CRASH.md`
 - `.excalidraw` 显示为“不支持”，不渲染、不写入
 
 ## 运行
@@ -190,10 +193,10 @@ bash scripts/smoke.sh          # 构建、全量测试、竞态、CLI 与往返�
 
 - 只读：`blocks`、`links`、`path`、`info`、`check`、`outline`（增强 `--json` 字段）
 - 写入（默认 dry-run，`--apply` 落盘）：`insert`、`replace`、`delete`、`move`、`set`、`rename`、`duplicate`、`pin`、`unpin`、`mkdir`
-- 评论 / 版本 / 回收站 / 属性 / 格式：`comment edit|export|import`、`version label|named|delete|copy`、`trash policy`、`props set|unset`、`format`、`replace-text`、`normalize`
+- 评论 / 版本 / 回收站 / 属性 / 格式：`comment add|edit|export|import`、`version label|named|delete|copy`、`trash policy`、`props set|unset`、`format`、`replace-text`、`normalize`
 - 导出与导入：`export --format txt`、`template from`、`guide import`
 - 脚本与 Agent：`run`、`agent tools|history|run`
-- 数据表与周边：`datatable`、`privacy`、`update`、`crash`、`backup git remote|push`
+- 数据表与周边：`datatable`（含 `add-field` / `rename-field` / `delete-field` / `reorder-field`）、`privacy`、`update`、`crash`、`backup git remote|push`
 
 示例：
 
