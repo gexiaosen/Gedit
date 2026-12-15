@@ -10,14 +10,23 @@ import (
 )
 
 func (c *cli) cmdAgent(argv []string) int {
-	if helpWanted(argv) {
+	if helpWanted(argv) || len(argv) == 0 {
 		fmt.Fprint(c.stdout, c.helpText("cli.help.agent"))
+		if len(argv) == 0 {
+			return c.failUsage("agent 子命令: run <动作> | tools | history")
+		}
 		return exitOK
 	}
-	if len(argv) == 0 || argv[0] != "run" {
-		return c.failUsage("agent 子命令: run <动作>")
+	switch argv[0] {
+	case "run":
+		return c.cmdAgentRun(argv[1:])
+	case "tools":
+		return c.cmdAgentTools(argv[1:])
+	case "history":
+		return c.cmdAgentHistory(argv[1:])
+	default:
+		return c.failUsage("未知 agent 子命令: %s", argv[0])
 	}
-	return c.cmdAgentRun(argv[1:])
 }
 
 func (c *cli) cmdAgentRun(argv []string) int {
@@ -25,7 +34,8 @@ func (c *cli) cmdAgentRun(argv []string) int {
 	dryRun := fs.Bool("dry-run", false, "只预览，不写盘（默认）")
 	apply := fs.Bool("apply", false, "应用计划：原子写 + 版本快照 + 写历史")
 	argsJSON := fs.String("args", "{}", "动作参数 JSON 对象")
-	reordered := reorderArgs(argv, []string{"dry-run", "apply"}, []string{"args"})
+	contextJSON := fs.String("context", "{}", "位置引用 JSON：当前文档 / 块 / 选区等上下文")
+	reordered := reorderArgs(argv, []string{"dry-run", "apply"}, []string{"args", "context"})
 	if err := fs.Parse(reordered); err != nil {
 		return c.failUsage("解析 agent run 参数: %v", err)
 	}
@@ -33,15 +43,22 @@ func (c *cli) cmdAgentRun(argv []string) int {
 	if len(pos) != 1 {
 		return c.failUsage("agent run 需要一个动作名称")
 	}
+	if *apply && *dryRun {
+		return c.failUsage("--apply 与 --dry-run 不能同时指定")
+	}
 	action := pos[0]
 
 	params, err := parseArgsJSON(*argsJSON)
 	if err != nil {
 		return c.failUsage("解析 --args JSON: %v", err)
 	}
+	context, err := parseArgsJSON(*contextJSON)
+	if err != nil {
+		return c.failUsage("解析 --context JSON: %v", err)
+	}
 
 	runner := agent.New(c.root)
-	plan, err := runner.Plan(action, params)
+	plan, err := runner.Plan(action, params, context)
 	if err != nil {
 		return c.failBusiness("%v", err)
 	}

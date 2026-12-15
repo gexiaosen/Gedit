@@ -31,6 +31,8 @@ func (c *cli) cmdTemplate(argv []string) int {
 		return c.cmdTemplateSave(rest)
 	case "new":
 		return c.cmdTemplateNew(rest)
+	case "from":
+		return c.cmdTemplateFrom(rest)
 	default:
 		return c.failUsage("未知 template 子命令: %q", sub)
 	}

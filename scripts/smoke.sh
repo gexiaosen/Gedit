@@ -114,6 +114,19 @@ step "评论删除 gedit comment delete --yes" go run ./cmd/gedit --library "$LI
 comment_count="$(go run ./cmd/gedit --library "$LIB" --json comment list 北京笔记.md | python3 -c 'import sys,json; print(len(json.load(sys.stdin)["threads"]))')"
 [[ "$comment_count" == "0" ]] || fail_step "评论 CLI（删除后列表非空: $comment_count）"
 
+# --- 3c. 0.3.0 CLI 往返（blocks / info / insert dry-run+apply / guide） --------
+
+echo "==> 0.3.0 CLI 往返"
+step "块列表 gedit blocks --json" go run ./cmd/gedit --library "$LIB" --json blocks 写作功能.md
+step "文档信息 gedit info --json" go run ./cmd/gedit --library "$LIB" --json info 写作功能.md
+step "插入 dry-run 计划 gedit insert" go run ./cmd/gedit --library "$LIB" insert 冒烟/新页.md --at end --text "冒烟插入段"
+step "插入写盘 gedit insert --apply" go run ./cmd/gedit --library "$LIB" insert 冒烟/新页.md --at end --text "冒烟插入段" --apply
+grep -q "冒烟插入段" "$LIB/冒烟/新页.md" \
+  || fail_step "insert --apply 未落盘到 冒烟/新页.md"
+step "指南导入 gedit guide import" go run ./cmd/gedit --library "$LIB" guide import
+echo "==> 库体检 gedit check（报告问题不阻断冒烟）"
+go run ./cmd/gedit --library "$LIB" check || echo "check: 报告了待处理问题（非阻断）"
+
 # --- 4. DocxXML AllBlocks 往返测试（用例名不存在时跳过并说明） -----------------
 
 echo "==> DocxXML AllBlocks 测试"

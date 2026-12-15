@@ -89,6 +89,12 @@ func (c *cli) cmdComment(argv []string) int {
 		return c.commentDelete(rest)
 	case "react":
 		return c.commentReact(rest)
+	case "edit":
+		return c.commentEdit(rest)
+	case "export":
+		return c.commentExport(rest)
+	case "import":
+		return c.commentImport(rest)
 	default:
 		return c.failUsage("未知 comment 子命令: %s", sub)
 	}
