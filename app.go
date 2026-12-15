@@ -11,17 +11,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eason/gedit/internal/comment"
-	"github.com/eason/gedit/internal/datatable"
-	"github.com/eason/gedit/internal/docxml"
-	"github.com/eason/gedit/internal/export"
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/libraryroots"
-	"github.com/eason/gedit/internal/prefs"
-	"github.com/eason/gedit/internal/safety"
-	"github.com/eason/gedit/internal/session"
-	"github.com/eason/gedit/internal/spell"
-	"github.com/eason/gedit/internal/vim"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -36,6 +25,8 @@ import (
 	"github.com/gexiaosen/gedit/internal/prefs"
 	"github.com/gexiaosen/gedit/internal/safety"
 	"github.com/gexiaosen/gedit/internal/session"
+	"github.com/gexiaosen/gedit/internal/spell"
+	"github.com/gexiaosen/gedit/internal/vim"
 )
 
 // app is the state of the window: the library, the chosen file, and the

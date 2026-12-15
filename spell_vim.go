@@ -11,14 +11,14 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/spell"
-	"github.com/eason/gedit/internal/vim"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/spell"
+	"github.com/gexiaosen/gedit/internal/vim"
 )
 
 // --- editor surface ---------------------------------------------------------

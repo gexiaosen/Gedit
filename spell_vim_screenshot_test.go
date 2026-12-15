@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eason/gedit/internal/library"
-	"github.com/eason/gedit/internal/vim"
 	"github.com/egoist/mygo/ui"
+	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/vim"
 )
 
 // spellVimSample contains two misspellings (qick, misspeling) alongside
