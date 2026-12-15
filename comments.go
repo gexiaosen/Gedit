@@ -34,7 +34,7 @@ func (a *app) loadComments(f library.File) []*comment.Thread {
 	case library.DocxXML:
 		threads, err := comment.ParseThreads(a.content)
 		if err != nil {
-			a.err = "评论解析失败：" + err.Error()
+			a.err = i18n.T("cm.parseFailed", map[string]any{"Error": err.Error()})
 			return nil
 		}
 		return threads
@@ -482,7 +482,7 @@ func (a *app) plainDocText() string {
 func (a *app) locateQuote(th *comment.Thread) {
 	res := a.resolved(th)
 	if !res.Found {
-		a.status = "原文已修改，评论已转为全文评论"
+		a.status = i18n.T("cm.movedToWhole")
 		return
 	}
 	if res.Status == comment.ResolveWhole {
@@ -496,7 +496,7 @@ func (a *app) locateQuote(th *comment.Thread) {
 		hi := clampInt(ps+res.End, ps, pe)
 		doc.SetSelection(lo, hi)
 		doc.ScrollToParagraph(res.Block, ui.ScrollStart)
-		a.status = "已定位到引文"
+		a.status = i18n.T("cm.quoteLocated")
 		return
 	}
 	var src string
@@ -525,7 +525,7 @@ func (a *app) locateQuote(th *comment.Thread) {
 	}
 	editor.Select(off, end)
 	editor.ScrollTo(line)
-	a.status = "已定位到引文"
+	a.status = i18n.T("cm.quoteLocated")
 }
 
 // toggleThreadReaction adds or removes emoji for the current reader on the
@@ -685,7 +685,7 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 			}
 			ui.Row(c).Grow(1)
 			if th.Solved && th.SolvedBy != "" {
-				ui.Text(c, th.SolvedBy+" 解决").FontSize(10).TextColor(t.TextMuted)
+				ui.Text(c, i18n.T("cm.solvedBy", map[string]any{"Author": th.SolvedBy})).FontSize(10).TextColor(t.TextMuted)
 			}
 		})
 		ui.Row(c).Gap(6).Children(func() {

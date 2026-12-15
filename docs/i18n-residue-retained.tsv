@@ -1,0 +1,885 @@
+file	line	reason	reason_detail	literal
+agentpanel.go	222	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	资源: 
+agentpanel.go	234	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	提示词: 
+agentpanel.go	308	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	%s  %d → %d 字节
+agentpanel.go	311	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	行 %d: - %s
+agentpanel.go	314	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	行 %d: + %s
+agentpanel.go	400	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	参数 JSON 解析失败: 
+agentpanel.go	465	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	名称和命令不能为空
+agentpanel.go	542	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	 必填
+agentpanel.go	552	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	；参数: 
+app.go	755	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	Markdown 源码
+app.go	769	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	DocxXML 源码
+app.go	1334	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	XML 语法错误：%w
+app.go	1412	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	Markdown 源码编辑器未就绪
+app.go	1425	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	数据表未就绪
+app.go	1429	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	此文件不支持编辑
+app.go	2282	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	DocxXML 正文
+app.go	2310	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	DocxXML 正文
+app.go	2713	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	Markdown 正文
+app.go	2771	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	Markdown 正文
+attachclean_ui.go	37	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	清理失败: 
+attachclean_ui.go	48	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	没有可撤销的清理记录
+attachclean_ui.go	50	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销失败: 
+attachclean_ui.go	55	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已恢复上一次清理的附件
+attachclean_ui.go	64	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销失败: 
+attachclean_ui.go	68	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已恢复本次清理的附件
+datatable_view.go	1145	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	后端迁移失败：
+datatable_view.go	1148	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已切换到 %s：%d 行，备份 %s
+datatable_view.go	1168	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选项 1
+datatable_view.go	1168	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选项 2
+datatable_view.go	1216	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	文件夹读取失败：
+datatable_view.go	1286	R4	写入文档内容或存储契约的标识符 / 前缀 / 文件名约定	{数量}*0.9
+dragmove.go	61	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	不能把文档拖到另一篇文档上
+dragmove.go	71	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	当前文档尚未保存
+dragmove.go	81	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	文档已经在这个文件夹里
+dragmove.go	84	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	移动失败：
+dragmove.go	89	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	移动失败：
+dragmove.go	114	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	（已自动改名）
+dragmove.go	116	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已移动到 
+external.go	84	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	不是文件: 
+external.go	88	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	不支持的类型: 
+external.go	115	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	备份目录: 
+external.go	156	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	保存失败: 
+external.go	163	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已保存 
+external.go	192	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	仅支持 .md / .markdown / .xml 文件
+external.go	214	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	打开失败: 
+external.go	235	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	打开文件
+external.go	237	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选择文件失败: 
+external.go	361	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	请选择或填写库目录
+external.go	366	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	库目录无效
+external.go	371	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	库目录不存在: 
+external.go	388	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	目标路径非法
+external.go	405	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	创建目录失败: 
+external.go	409	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	写入失败: 
+external.go	412	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已保存到 
+external.go	435	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	无法重新启动: 
+external.go	442	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	启动库窗口失败: 
+external.go	468	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选择库目录
+external_app.go	22	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	当前文件有未保存的改动。
+external_app.go	41	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	打开外部文件
+external_app.go	43	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选择文件失败: 
+external_app.go	58	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	打开外部文件失败: 
+files.go	26	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	扫描失败：
+files.go	123	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	未命名
+files.go	125	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	新建文档失败：
+files.go	147	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	新建文件夹失败：
+files.go	169	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	新文件没有出现在扫描结果里
+files.go	207	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	名称不能为空
+files.go	210	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	名称不能包含路径分隔符
+files.go	213	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	名称不能以 . 开头
+files.go	247	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	文件扩展名不能修改
+files.go	280	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	同名文件或文件夹已经存在
+files.go	333	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	当前文档尚未保存成功
+files.go	339	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	移到回收站失败：
+files.go	351	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	回收站索引保存失败：
+files.go	464	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	未命名
+files.go	470	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	模板读取失败：
+files.go	474	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	新建文档失败：
+folderview.go	347	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	未命名
+folderview.go	349	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	新建文档失败：
+gallery.go	41	R3	组件画廊 gallery.go 演示数据与占位文案	按钮
+gallery.go	42	R3	组件画廊 gallery.go 演示数据与占位文案	四种视觉权重 × 五种状态；Primary 为每个表面唯一的主操作。
+gallery.go	48	R3	组件画廊 gallery.go 演示数据与占位文案	图标按钮
+gallery.go	49	R3	组件画廊 gallery.go 演示数据与占位文案	方形工具栏按钮、图标加文字按钮，以及分组与分隔线。
+gallery.go	55	R3	组件画廊 gallery.go 演示数据与占位文案	单行输入框
+gallery.go	56	R3	组件画廊 gallery.go 演示数据与占位文案	单行输入，可带前置图标、错误态与只读态。
+gallery.go	62	R3	组件画廊 gallery.go 演示数据与占位文案	多行输入框
+gallery.go	63	R3	组件画廊 gallery.go 演示数据与占位文案	多行文本区域，用于描述、备注等长文本。
+gallery.go	69	R3	组件画廊 gallery.go 演示数据与占位文案	下拉选择
+gallery.go	70	R3	组件画廊 gallery.go 演示数据与占位文案	从一组互斥选项中选择一项。
+gallery.go	72	R3	组件画廊 gallery.go 演示数据与占位文案	进行中
+gallery.go	72	R3	组件画廊 gallery.go 演示数据与占位文案	已完成
+gallery.go	76	R3	组件画廊 gallery.go 演示数据与占位文案	复选与开关
+gallery.go	77	R3	组件画廊 gallery.go 演示数据与占位文案	布尔选择：复选框勾选项，开关即时切换状态。
+gallery.go	79	R3	组件画廊 gallery.go 演示数据与占位文案	通知
+gallery.go	83	R3	组件画廊 gallery.go 演示数据与占位文案	卡片
+gallery.go	84	R3	组件画廊 gallery.go 演示数据与占位文案	带标题与次要信息的独立面板，可在底部放操作按钮。
+gallery.go	86	R3	组件画廊 gallery.go 演示数据与占位文案	卡片
+gallery.go	86	R3	组件画廊 gallery.go 演示数据与占位文案	次要信息
+gallery.go	90	R3	组件画廊 gallery.go 演示数据与占位文案	列表项
+gallery.go	91	R3	组件画廊 gallery.go 演示数据与占位文案	双行标题加副标题，右侧元信息与尾部操作。
+gallery.go	93	R3	组件画廊 gallery.go 演示数据与占位文案	首页改版
+gallery.go	93	R3	组件画廊 gallery.go 演示数据与占位文案	副标题
+gallery.go	93	R3	组件画廊 gallery.go 演示数据与占位文案	12月18日
+gallery.go	98	R3	组件画廊 gallery.go 演示数据与占位文案	小号标签 pill，标记分类、状态或筛选条件。
+gallery.go	104	R3	组件画廊 gallery.go 演示数据与占位文案	徽章
+gallery.go	105	R3	组件画廊 gallery.go 演示数据与占位文案	紧凑状态计数 pill，中性、强调、危险三种语义。
+gallery.go	111	R3	组件画廊 gallery.go 演示数据与占位文案	空状态
+gallery.go	112	R3	组件画廊 gallery.go 演示数据与占位文案	列表或面板暂无内容时的居中占位与引导操作。
+gallery.go	114	R3	组件画廊 gallery.go 演示数据与占位文案	暂无内容
+gallery.go	114	R3	组件画廊 gallery.go 演示数据与占位文案	这里还没有东西
+gallery.go	118	R3	组件画廊 gallery.go 演示数据与占位文案	加载骨架
+gallery.go	119	R3	组件画廊 gallery.go 演示数据与占位文案	内容加载前的占位块，标明文本行的位置与长度。
+gallery.go	125	R3	组件画廊 gallery.go 演示数据与占位文案	分隔线
+gallery.go	126	R3	组件画廊 gallery.go 演示数据与占位文案	水平或垂直 hairline，分隔工具栏与列表分组。
+gallery.go	132	R3	组件画廊 gallery.go 演示数据与占位文案	键位提示
+gallery.go	133	R3	组件画廊 gallery.go 演示数据与占位文案	快捷键按键的视觉提示，等宽字体小 pill。
+gallery.go	139	R3	组件画廊 gallery.go 演示数据与占位文案	弹层
+gallery.go	140	R3	组件画廊 gallery.go 演示数据与占位文案	依附锚点的临时面板，承载补充信息与临时操作。
+gallery.go	142	R3	组件画廊 gallery.go 演示数据与占位文案	弹层标题
+gallery.go	146	R3	组件画廊 gallery.go 演示数据与占位文案	对话框
+gallery.go	147	R3	组件画廊 gallery.go 演示数据与占位文案	居中模态面板，含标题、内容与底部操作区。
+gallery.go	153	R3	组件画廊 gallery.go 演示数据与占位文案	分段控件
+gallery.go	154	R3	组件画廊 gallery.go 演示数据与占位文案	一组互斥视图的切换按钮，等宽分段。
+gallery.go	156	R3	组件画廊 gallery.go 演示数据与占位文案	列表
+gallery.go	156	R3	组件画廊 gallery.go 演示数据与占位文案	网格
+gallery.go	160	R3	组件画廊 gallery.go 演示数据与占位文案	页签
+gallery.go	161	R3	组件画廊 gallery.go 演示数据与占位文案	文档风格标签行，切换并列视图。
+gallery.go	163	R3	组件画廊 gallery.go 演示数据与占位文案	文件
+gallery.go	163	R3	组件画廊 gallery.go 演示数据与占位文案	搜索
+gallery.go	189	R3	组件画廊 gallery.go 演示数据与占位文案	只读文本
+gallery.go	255	R3	组件画廊 gallery.go 演示数据与占位文案	详情
+gallery.go	263	R3	组件画廊 gallery.go 演示数据与占位文案	悬停
+gallery.go	264	R3	组件画廊 gallery.go 演示数据与占位文案	按下
+gallery.go	265	R3	组件画廊 gallery.go 演示数据与占位文案	禁用
+gallery.go	266	R3	组件画廊 gallery.go 演示数据与占位文案	加载
+gallery.go	300	R3	组件画廊 gallery.go 演示数据与占位文案	单行输入
+gallery.go	300	R3	组件画廊 gallery.go 演示数据与占位文案	请输入名称
+gallery.go	301	R3	组件画廊 gallery.go 演示数据与占位文案	带图标
+gallery.go	301	R3	组件画廊 gallery.go 演示数据与占位文案	搜索…
+gallery.go	304	R3	组件画廊 gallery.go 演示数据与占位文案	错误态
+gallery.go	304	R3	组件画廊 gallery.go 演示数据与占位文案	该项不能为空
+gallery.go	311	R3	组件画廊 gallery.go 演示数据与占位文案	多行输入
+gallery.go	312	R3	组件画廊 gallery.go 演示数据与占位文案	支持换行、撤销与输入法
+gallery.go	318	R3	组件画廊 gallery.go 演示数据与占位文案	进行中
+gallery.go	318	R3	组件画廊 gallery.go 演示数据与占位文案	已完成
+gallery.go	318	R3	组件画廊 gallery.go 演示数据与占位文案	已归档
+gallery.go	318	R3	组件画廊 gallery.go 演示数据与占位文案	状态
+gallery.go	324	R3	组件画廊 gallery.go 演示数据与占位文案	记住本次选择
+gallery.go	325	R3	组件画廊 gallery.go 演示数据与占位文案	桌面通知
+gallery.go	331	R3	组件画廊 gallery.go 演示数据与占位文案	卡片标题
+gallery.go	332	R3	组件画廊 gallery.go 演示数据与占位文案	次要说明文字，描述这张卡片的用途与上下文。
+gallery.go	343	R3	组件画廊 gallery.go 演示数据与占位文案	首页改版
+gallery.go	344	R3	组件画廊 gallery.go 演示数据与占位文案	张三 · 8 工时
+gallery.go	345	R3	组件画廊 gallery.go 演示数据与占位文案	进行中
+gallery.go	347	R3	组件画廊 gallery.go 演示数据与占位文案	进行中
+gallery.go	351	R3	组件画廊 gallery.go 演示数据与占位文案	接口联调
+gallery.go	352	R3	组件画廊 gallery.go 演示数据与占位文案	李四 · 5 工时
+gallery.go	353	R3	组件画廊 gallery.go 演示数据与占位文案	已完成
+gallery.go	361	R3	组件画廊 gallery.go 演示数据与占位文案	已激活
+gallery.go	369	R3	组件画廊 gallery.go 演示数据与占位文案	新
+gallery.go	392	R3	组件画廊 gallery.go 演示数据与占位文案	左侧
+gallery.go	394	R3	组件画廊 gallery.go 演示数据与占位文案	右侧
+gallery.go	407	R3	组件画廊 gallery.go 演示数据与占位文案	打开弹层
+gallery.go	412	R3	组件画廊 gallery.go 演示数据与占位文案	弹层标题
+gallery.go	414	R3	组件画廊 gallery.go 演示数据与占位文案	这里是弹层内容，承载临时操作与补充信息。
+gallery.go	420	R3	组件画廊 gallery.go 演示数据与占位文案	打开对话框
+gallery.go	427	R3	组件画廊 gallery.go 演示数据与占位文案	对话框内容区，承载需要用户确认的操作。
+gallery.go	432	R3	组件画廊 gallery.go 演示数据与占位文案	确定
+gallery.go	440	R3	组件画廊 gallery.go 演示数据与占位文案	列表
+gallery.go	440	R3	组件画廊 gallery.go 演示数据与占位文案	网格
+gallery.go	440	R3	组件画廊 gallery.go 演示数据与占位文案	分栏
+gallery.go	440	R3	组件画廊 gallery.go 演示数据与占位文案	视图
+housekeeping.go	39	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	清理回收站失败：
+housekeeping.go	43	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已按保留 %d 天自动清理 %d 项
+housekeeping.go	61	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	保存偏好失败：
+housekeeping.go	90	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	命名失败：
+housekeeping.go	103	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	读取快照失败：
+housekeeping.go	108	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	未命名
+housekeeping.go	112	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	快照另存为
+housekeeping.go	114	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	另存失败：
+housekeeping.go	121	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	另存失败：
+housekeeping.go	124	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	快照已另存到 
+housekeeping.go	127	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	快照已另存 · %s
+housekeeping.go	163	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	保留 %d 天
+main.go	39	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	这个库已经在另一个 Gedit 窗口中打开：
+main.go	87	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	外部 · 
+main.go	193	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	初稿正文，用于历史版本预览。
+main.go	194	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	修订正文，用于历史版本预览。
+media.go	145	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	插入图片失败：
+media.go	156	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	没有打开的文档
+media.go	160	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	无法解码图片：%w
+media.go	219	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	切到 Markdown 编辑后再拖入图片
+media.go	231	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	读取图片失败：
+media.go	235	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	插入图片失败：
+media.go	247	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	| 列 1 | 列 2 | 列 3 |\n| --- | --- | --- |\n|  |  |  |\n|  |  |  |\n
+nav.go	23	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	<!-- gedit:toc 目录块 -->
+palette.go	117	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	最近 · 
+palette.go	131	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	 · 不支持
+palette.go	292	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	命令面板
+palette.go	295	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	查找与替换（富文本、源码）
+palette.go	296	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销编辑，或撤销最近一次文件操作
+palette.go	297	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	关闭弹层；专注模式下退出专注
+palette.go	298	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	立即保存当前文档
+palette.go	300	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	聚焦主栏 / 第二栏
+palette.go	303	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	拼写建议 / 修正菜单
+palette.go	304	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	Normal / Insert / Visual 模式（外观设置中开启）
+pdfprint.go	28	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	导出 PDF
+pdfprint.go	30	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	PDF 导出失败：
+pdfprint.go	44	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	PDF 导出失败：
+pdfprint.go	49	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	PDF 导出失败：
+pdfprint.go	52	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已导出 PDF · %s
+pdfprint.go	64	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	打印失败：
+pdfprint.go	69	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	打印失败：无法打开默认程序：
+pins.go	23	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	置顶保存失败：
+richblocks.go	31	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	提示
+richblocks.go	32	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	注意
+richblocks.go	33	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	警告
+richblocks.go	97	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	提示
+richblocks.go	136	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	小
+richblocks.go	136	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	中
+richblocks.go	136	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	大
+richblocks.go	136	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	原始
+richblocks.go	147	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	左
+richblocks.go	147	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	中
+richblocks.go	147	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	右
+richblocks.go	250	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选择附件
+richblocks.go	252	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	选择附件失败：
+richblocks.go	272	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	附件路径：
+richblocks.go	276	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	无法打开：
+richblocks.go	278	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已打开 
+richblocks.go	288	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	读取附件失败：
+richblocks.go	294	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	创建 .assets 失败：
+richblocks.go	300	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	保存附件失败：
+richblocks.go	316	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已插入 
+richblocks.go	391	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	文字 · 
+richblocks.go	397	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	背景 · 
+roots.go	127	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	当前文档尚未保存
+roots.go	135	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	这个库已经在另一个 Gedit 窗口中打开：
+roots.go	137	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	切换库失败：
+undo.go	26	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销失败：原路径已存在
+undo.go	31	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销失败：新路径已不存在
+undo.go	36	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销重命名失败：
+undo.go	39	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已撤销：重命名
+undo.go	45	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已撤销：删除
+undo.go	47	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销新建
+undo.go	51	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已撤销：新建
+undo.go	53	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销恢复
+undo.go	57	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	已撤销：恢复
+undo.go	70	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销删除失败：回收站条目已不存在
+undo.go	81	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	撤销删除失败：
+undo.go	92	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	失败：文件已不存在
+undo.go	96	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	失败：
+xmltable.go	28	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	表格操作失败：
+xmltable.go	44	R1	诊断性错误前缀（包装底层 err.Error()；状态栏短暂展示，错误链原文不翻译）	没有可合并的相邻单元格
+cmd/gedit/agent.go	18	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	agent 子命令: run <动作>
+cmd/gedit/agent.go	25	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	只预览，不写盘（默认）
+cmd/gedit/agent.go	26	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	应用计划：原子写 + 版本快照 + 写历史
+cmd/gedit/agent.go	27	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	动作参数 JSON 对象
+cmd/gedit/agent.go	30	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 agent run 参数: %v
+cmd/gedit/agent.go	34	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	agent run 需要一个动作名称
+cmd/gedit/agent.go	40	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 --args JSON: %v
+cmd/gedit/agent.go	63	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已应用:
+cmd/gedit/agent.go	65	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	预览未写入（dry-run）
+cmd/gedit/agent.go	98	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	动作: %s (%s)\n
+cmd/gedit/agent.go	100	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	预览:
+cmd/gedit/agent.go	103	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	  - %s  %d → %d 字节%s\n
+cmd/gedit/agent.go	106	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	      行 %d: - %s\n
+cmd/gedit/agent.go	109	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	      行 %d: + %s\n
+cmd/gedit/agent.go	117	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（新建）
+cmd/gedit/attachments.go	30	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	attachments 需要子命令: unused / clean / undo / list
+cmd/gedit/attachments.go	45	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 attachments 子命令: %s
+cmd/gedit/attachments.go	52	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	扫描附件失败: %v
+cmd/gedit/attachments.go	60	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 attachments unused 参数: %v
+cmd/gedit/attachments.go	75	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s\t%d 字节\t%s\n
+cmd/gedit/attachments.go	79	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未引用 %d 项，可释放 %d 字节；已引用 %d 项\n
+cmd/gedit/attachments.go	91	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	把未引用附件移入附件回收站（默认为预览）
+cmd/gedit/attachments.go	92	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	仅预览，不移动文件（默认行为）
+cmd/gedit/attachments.go	94	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 attachments clean 参数: %v
+cmd/gedit/attachments.go	102	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	预览：未引用 %d 项，可释放 %d 字节（未移动任何文件；加 --apply 执行）\n
+cmd/gedit/attachments.go	109	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	清理失败: %v
+cmd/gedit/attachments.go	112	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已清理 %d 项（%d 字节）→ %s\n
+cmd/gedit/attachments.go	113	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	撤销: gedit attachments undo %s\n
+cmd/gedit/attachments.go	129	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 attachments undo 参数: %v
+cmd/gedit/attachments.go	141	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	没有可撤销的附件清理记录
+cmd/gedit/attachments.go	143	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	撤销失败: %v
+cmd/gedit/attachments.go	146	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已恢复 %d 项\n
+cmd/gedit/attachments.go	155	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 attachments list 参数: %v
+cmd/gedit/attachments.go	159	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取附件回收站失败: %v
+cmd/gedit/attachments.go	171	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s\t%d 项\t%d 字节\t%s\n
+cmd/gedit/backup.go	24	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 backup 子命令: %s
+cmd/gedit/backup.go	34	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	执行复制并写清单（默认 dry-run）
+cmd/gedit/backup.go	35	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	只预览，不写盘
+cmd/gedit/backup.go	36	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	默认跳过的元数据目录也一并复制
+cmd/gedit/backup.go	37	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	删除目标中源库已不存在的文件
+cmd/gedit/backup.go	38	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	允许覆盖非空非镜像目录
+cmd/gedit/backup.go	40	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 backup mirror 参数: %v
+cmd/gedit/backup.go	44	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	backup mirror 需要一个目标目录
+cmd/gedit/backup.go	55	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	镜像备份失败: %v
+cmd/gedit/backup.go	62	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	复制 %d，未变化 %d，删除 %d，保留孤儿 %d，跳过 %d，失败 %d\n
+cmd/gedit/backup.go	65	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（dry-run；加 --apply 执行镜像）
+cmd/gedit/backup.go	68	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	失败: %s: %s\n
+cmd/gedit/backup.go	82	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	初始化 git 仓库
+cmd/gedit/backup.go	83	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	提交一次快照
+cmd/gedit/backup.go	84	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	汇报未提交变更
+cmd/gedit/backup.go	86	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 backup git 参数: %v
+cmd/gedit/backup.go	103	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	git 快照失败: %v
+cmd/gedit/backup.go	112	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已初始化 git 仓库并写入 .gitignore
+cmd/gedit/backup.go	115	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已提交: %s\n
+cmd/gedit/backup.go	117	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	没有未提交变更，无需快照
+cmd/gedit/backup.go	121	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	工作区干净
+cmd/gedit/backup.go	123	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未提交变更 %d 项\n
+cmd/gedit/cli_v2.go	37	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 outline 参数: %v
+cmd/gedit/cli_v2.go	41	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	outline 需要一个相对路径
+cmd/gedit/cli_v2.go	54	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取 %q 失败: %v
+cmd/gedit/cli_v2.go	89	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 backlinks 参数: %v
+cmd/gedit/cli_v2.go	93	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	backlinks 需要一个相对路径
+cmd/gedit/cli_v2.go	129	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	汇总全库标签及计数
+cmd/gedit/cli_v2.go	131	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 tags 参数: %v
+cmd/gedit/cli_v2.go	170	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	tags 需要一个相对路径，或使用 --list 汇总全库标签
+cmd/gedit/cli_v2.go	182	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	(无标签)
+cmd/gedit/cli_v2.go	210	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 props 参数: %v
+cmd/gedit/cli_v2.go	214	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	props 需要一个相对路径
+cmd/gedit/cli_v2.go	247	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 mv 参数: %v
+cmd/gedit/cli_v2.go	251	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	mv 需要来源和目标两个路径
+cmd/gedit/cli_v2.go	268	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未找到: %s
+cmd/gedit/cli_v2.go	271	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	来源与目标相同: %s
+cmd/gedit/cli_v2.go	279	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	目标已存在，不覆盖: %s
+cmd/gedit/cli_v2.go	281	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	检查目标 %q 失败: %v
+cmd/gedit/cli_v2.go	284	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	创建目录失败: %v
+cmd/gedit/cli_v2.go	287	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	移动失败: %v
+cmd/gedit/cli_v2.go	304	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	彻底删除，不进回收站
+cmd/gedit/cli_v2.go	306	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 rm 参数: %v
+cmd/gedit/cli_v2.go	310	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	rm 需要一个相对路径
+cmd/gedit/cli_v2.go	325	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	彻底删除失败: %v
+cmd/gedit/cli_v2.go	331	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	移入回收站失败: %v
+cmd/gedit/cli_v2.go	357	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	trash 需要子命令: list / restore / purge
+cmd/gedit/cli_v2.go	370	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 trash 子命令: %s
+cmd/gedit/cli_v2.go	377	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 trash list 参数: %v
+cmd/gedit/cli_v2.go	390	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	库根目录
+cmd/gedit/cli_v2.go	402	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 trash restore 参数: %v
+cmd/gedit/cli_v2.go	406	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	trash restore 需要一个回收站 id 或原始路径
+cmd/gedit/cli_v2.go	419	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	回收站未找到: %s
+cmd/gedit/cli_v2.go	423	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	恢复失败: %v
+cmd/gedit/cli_v2.go	434	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	清空整个回收站
+cmd/gedit/cli_v2.go	436	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 trash purge 参数: %v
+cmd/gedit/cli_v2.go	440	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	trash purge 需要回收站 id，或使用 --all 清空回收站
+cmd/gedit/cli_v2.go	446	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	清空回收站失败: %v
+cmd/gedit/cli_v2.go	449	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已清空回收站: %d 项\n
+cmd/gedit/cli_v2.go	464	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	回收站未找到: %s
+cmd/gedit/cli_v2.go	467	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	彻底删除失败: %v
+cmd/gedit/cli_v2.go	484	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	导出格式: html 或 md
+cmd/gedit/cli_v2.go	485	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	导出目标文件路径
+cmd/gedit/cli_v2.go	487	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 export 参数: %v
+cmd/gedit/cli_v2.go	491	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	export 需要一个相对路径
+cmd/gedit/cli_v2.go	494	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	export 需要 --format html|md
+cmd/gedit/cli_v2.go	497	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	export 需要 --out <文件>
+cmd/gedit/cli_v2.go	516	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	不支持的导出格式: %s（应为 html 或 md）
+cmd/gedit/cli_v2.go	519	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	导出失败: %v
+cmd/gedit/cli_v2.go	541	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	version 需要子命令: list / restore
+cmd/gedit/cli_v2.go	552	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 version 子命令: %s
+cmd/gedit/cli_v2.go	559	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 version list 参数: %v
+cmd/gedit/cli_v2.go	563	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	version list 需要一个相对路径
+cmd/gedit/cli_v2.go	571	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取版本快照失败: %v
+cmd/gedit/cli_v2.go	590	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	快照序号（0 为最新）
+cmd/gedit/cli_v2.go	592	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 version restore 参数: %v
+cmd/gedit/cli_v2.go	596	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	version restore 需要一个相对路径
+cmd/gedit/cli_v2.go	599	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	version restore 需要 --index N
+cmd/gedit/cli_v2.go	609	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取版本快照失败: %v
+cmd/gedit/cli_v2.go	612	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	版本序号超出范围: %d（共 %d 份）
+cmd/gedit/cli_v2.go	617	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取快照失败: %v
+cmd/gedit/cli_v2.go	627	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	恢复失败: %v
+cmd/gedit/cli_v2.go	650	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未找到: %s
+cmd/gedit/cli_v2.go	664	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 open 参数: %v
+cmd/gedit/cli_v2.go	668	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	open 需要一个相对路径
+cmd/gedit/cli_v2.go	680	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	提示: 未启动图形界面；可在 Gedit GUI 中打开该文档。
+cmd/gedit/commands.go	131	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	(空)
+cmd/gedit/commands.go	184	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	显示不支持类型
+cmd/gedit/commands.go	186	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 ls 参数: %v
+cmd/gedit/commands.go	190	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	ls 最多一个路径参数
+cmd/gedit/commands.go	227	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 cat 参数: %v
+cmd/gedit/commands.go	231	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	cat 需要一个相对路径
+cmd/gedit/commands.go	245	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取 %q 失败: %v
+cmd/gedit/commands.go	252	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 %q 失败: %v
+cmd/gedit/commands.go	276	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	文档标题
+cmd/gedit/commands.go	278	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 new 参数: %v
+cmd/gedit/commands.go	282	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	new 需要一个相对路径
+cmd/gedit/commands.go	295	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已存在: %s
+cmd/gedit/commands.go	297	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	检查 %q 失败: %v
+cmd/gedit/commands.go	306	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	创建目录失败: %v
+cmd/gedit/commands.go	309	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 %q 失败: %v
+cmd/gedit/commands.go	345	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	按正则表达式搜索
+cmd/gedit/commands.go	346	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	拼音搜索（暂未支持）
+cmd/gedit/commands.go	347	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	输出逐行命中元信息（行号、片段、偏移、总数）
+cmd/gedit/commands.go	349	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 search 参数: %v
+cmd/gedit/commands.go	353	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	search 需要一个关键词
+cmd/gedit/commands.go	411	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	  行%d: %s\n
+cmd/gedit/commands.go	414	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	  还有 %d 处\n
+cmd/gedit/commands.go	432	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 recent 参数: %v
+cmd/gedit/commands.go	440	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	输出 recent 失败: %v
+cmd/gedit/commands.go	445	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（还没有最近打开的文档）
+cmd/gedit/comment.go	72	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	comment 需要子命令: list / add / reply / resolve / reopen / delete / react
+cmd/gedit/comment.go	93	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 comment 子命令: %s
+cmd/gedit/comment.go	111	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取 %q 失败: %v
+cmd/gedit/comment.go	154	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	保存评论失败: %v
+cmd/gedit/comment.go	159	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取 %q 失败: %v
+cmd/gedit/comment.go	163	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写回评论失败: %v
+cmd/gedit/comment.go	167	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	保存快照失败: %v
+cmd/gedit/comment.go	170	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入文档失败: %v
+cmd/gedit/comment.go	246	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	筛选: open / resolved / all
+cmd/gedit/comment.go	248	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 comment list 参数: %v
+cmd/gedit/comment.go	252	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	comment list 需要一个文档路径
+cmd/gedit/comment.go	295	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（%d 条回复）
+cmd/gedit/comment.go	310	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	评论正文
+cmd/gedit/comment.go	311	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	评论作者（默认取偏好或 USER）
+cmd/gedit/comment.go	312	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	引用的原文
+cmd/gedit/comment.go	313	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	直接给定块索引（从 0 开始）
+cmd/gedit/comment.go	315	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 comment add 参数: %v
+cmd/gedit/comment.go	319	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	comment add 需要一个文档路径
+cmd/gedit/comment.go	391	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	回复正文
+cmd/gedit/comment.go	392	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	回复作者（默认取偏好或 USER）
+cmd/gedit/comment.go	394	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 comment reply 参数: %v
+cmd/gedit/comment.go	398	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	comment reply 需要文档路径和评论 id
+cmd/gedit/comment.go	438	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 comment 参数: %v
+cmd/gedit/comment.go	442	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	命令需要文档路径和评论 id
+cmd/gedit/comment.go	484	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	确认删除（不加则只预览并以退出码 1 结束）
+cmd/gedit/comment.go	486	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 comment delete 参数: %v
+cmd/gedit/comment.go	490	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	comment delete 需要文档路径和评论 id
+cmd/gedit/comment.go	542	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 comment react 参数: %v
+cmd/gedit/comment.go	546	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	comment react 需要文档路径、评论 id 和表情
+cmd/gedit/font.go	28	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 font 子命令: %s
+cmd/gedit/font.go	64	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	font download 需要一个字体键（noto-sans-sc 或 noto-serif-sc）
+cmd/gedit/font.go	68	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知字体: %s（可选: %s）
+cmd/gedit/font.go	80	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	下载 %s 失败（%s）: %v
+cmd/gedit/font.go	87	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已存在，跳过: %s (%s)\n
+cmd/gedit/font.go	89	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已安装: %s (%d 字节) → %s\n
+cmd/gedit/import.go	17	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	import 需要来源子命令（siyuan）
+cmd/gedit/import.go	23	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知导入来源: %s
+cmd/gedit/import.go	33	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	目标库目录（默认当前库）
+cmd/gedit/import.go	34	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	只统计预览，不写盘（默认）
+cmd/gedit/import.go	35	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	执行导入并写盘
+cmd/gedit/import.go	37	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 import siyuan 参数: %v
+cmd/gedit/import.go	41	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	import siyuan 需要一个思源工作空间目录
+cmd/gedit/import.go	51	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	思源导入失败: %v
+cmd/gedit/import.go	66	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	文档 %d，附件 %d，跳过 %d，失败 %d
+cmd/gedit/import.go	69	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（dry-run；加 --apply 执行导入）
+cmd/gedit/import.go	74	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	报告: %s\n
+cmd/gedit/import.go	77	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	失败: %s: %s\n
+cmd/gedit/mcp.go	20	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	mcp 需要子命令 list 或 call
+cmd/gedit/mcp.go	30	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 mcp 子命令: %s
+cmd/gedit/mcp.go	41	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	MCP server 退出: %v
+cmd/gedit/mcp.go	66	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	  工具 %d
+cmd/gedit/mcp.go	68	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	；资源: 不支持
+cmd/gedit/mcp.go	70	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	；资源 %d
+cmd/gedit/mcp.go	73	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	；提示词: 不支持
+cmd/gedit/mcp.go	75	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	；提示词 %d
+cmd/gedit/mcp.go	84	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	工具参数 JSON 对象
+cmd/gedit/mcp.go	87	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 mcp call 参数: %v
+cmd/gedit/mcp.go	91	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	mcp call 需要 <服务器> 与 <工具>
+cmd/gedit/mcp.go	99	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 --args JSON: %v
+cmd/gedit/mcp.go	106	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	连接服务器 %q 失败: %v
+cmd/gedit/mcp.go	110	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	调用工具 %q 失败: %v
+cmd/gedit/mcp.go	113	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	工具返回错误: %s
+cmd/gedit/mcp.go	126	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已连接
+cmd/gedit/mcp.go	128	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已禁用
+cmd/gedit/mcp.go	130	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	错误
+cmd/gedit/migrate.go	18	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	只打印迁移计划（默认行为）
+cmd/gedit/migrate.go	19	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	备份后执行迁移
+cmd/gedit/migrate.go	21	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 migrate 参数: %v
+cmd/gedit/migrate.go	35	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	迁移检查失败: %v
+cmd/gedit/migrate.go	49	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	库: %s\n
+cmd/gedit/migrate.go	51	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	备份: %s\n
+cmd/gedit/migrate.go	54	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	无需迁移
+cmd/gedit/migrate.go	56	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	待迁移
+cmd/gedit/migrate.go	62	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已迁移 %d 项；备份位于库内 %s\n
+cmd/gedit/migrate.go	66	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	无需迁移，未写盘。
+cmd/gedit/migrate.go	68	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（dry-run；加 --apply 执行迁移，写盘前会自动备份）
+cmd/gedit/output.go	84	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	无法扫描库目录 %q: %v
+cmd/gedit/plugin.go	26	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 plugin 子命令: %s
+cmd/gedit/plugin.go	36	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	只打印配置片段，不写文件
+cmd/gedit/plugin.go	37	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入配置（Codex 默认只打印）
+cmd/gedit/plugin.go	38	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	Claude .mcp.json 路径（默认 ./.mcp.json）
+cmd/gedit/plugin.go	40	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 plugin install 参数: %v
+cmd/gedit/plugin.go	44	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	plugin install 需要 claude 或 codex
+cmd/gedit/plugin.go	48	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知客户端: %s（claude 或 codex）
+cmd/gedit/plugin.go	84	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	生成 .mcp.json 失败: %v
+cmd/gedit/plugin.go	88	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	重启 Claude Code 后，Gedit 会作为 MCP 服务器出现在工具列表中。
+cmd/gedit/plugin.go	96	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 %s 失败: %v
+cmd/gedit/plugin.go	98	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已写入 %s；%s\n
+cmd/gedit/plugin.go	105	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	重启 Codex 后，Gedit 会作为 MCP 服务器出现在工具列表中。
+cmd/gedit/plugin.go	111	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	获取用户目录失败: %v
+cmd/gedit/plugin.go	115	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	创建 %s 失败: %v
+cmd/gedit/plugin.go	119	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 %s 失败: %v
+cmd/gedit/plugin.go	123	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 %s 失败: %v
+cmd/gedit/plugin.go	130	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	# ~/.codex/config.toml 片段
+cmd/gedit/plugin.go	132	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	\n# AGENTS.md 建议块
+cmd/gedit/plugin.go	137	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已写入 %s；%s\n
+cmd/gedit/plugin.go	137	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	 与 
+cmd/gedit/prefs.go	72	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	prefs get 需要一个键名
+cmd/gedit/prefs.go	76	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知偏好键: %s
+cmd/gedit/prefs.go	88	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	prefs set 需要 <键名> 和 <值>
+cmd/gedit/prefs.go	92	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知偏好键: %s
+cmd/gedit/prefs.go	96	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 %s 失败: %v
+cmd/gedit/prefs.go	100	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	保存偏好失败: %v
+cmd/gedit/prefs.go	109	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 prefs 子命令: %q（get / set 或无参数列出全部）
+cmd/gedit/table.go	36	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table 需要子命令: list / add-row / views / view / page / export-csv / export-xlsx / import-xlsx / migrate-sqlite / sql / expo
+cmd/gedit/table.go	65	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 table 子命令: %s
+cmd/gedit/table.go	72	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table list 参数: %v
+cmd/gedit/table.go	76	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table list 需要一个相对路径
+cmd/gedit/table.go	115	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	共 %d 行，仅显示前 %d 行\n
+cmd/gedit/table.go	125	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table add-row 参数: %v
+cmd/gedit/table.go	129	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table add-row 需要一个相对路径
+cmd/gedit/table.go	137	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取数据表 %q 失败: %v
+cmd/gedit/table.go	142	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	序列化 CSV 失败: %v
+cmd/gedit/table.go	150	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 %q 失败: %v
+cmd/gedit/table.go	156	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s · 已追加空行，共 %d 行\n
+cmd/gedit/table.go	182	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table views 参数: %v
+cmd/gedit/table.go	186	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table views 需要一个相对路径
+cmd/gedit/table.go	194	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取数据表 %q 失败: %v
+cmd/gedit/table.go	212	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	（没有已保存的视图）
+cmd/gedit/table.go	217	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	 · 分组:
+cmd/gedit/table.go	246	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table view 参数: %v
+cmd/gedit/table.go	250	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table view 需要一个相对路径和视图名称
+cmd/gedit/table.go	259	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取数据表 %q 失败: %v
+cmd/gedit/table.go	263	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未找到视图 %q（用 table views 列出可用视图）
+cmd/gedit/table.go	306	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	视图 %s · %s · 共 %d 行\n
+cmd/gedit/table.go	336	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取文件夹 %q 失败: %v
+cmd/gedit/table.go	342	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取数据表 %q 失败: %v
+cmd/gedit/table.go	373	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已保存视图名称
+cmd/gedit/table.go	374	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	窗口起始行
+cmd/gedit/table.go	375	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	窗口行数
+cmd/gedit/table.go	377	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table page 参数: %v
+cmd/gedit/table.go	381	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table page 需要一个相对路径
+cmd/gedit/table.go	391	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未找到视图 %q（用 table views 列出可用视图）
+cmd/gedit/table.go	426	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	视图 %s · 共 %d 行 · 窗口 %d–%d\n
+cmd/gedit/table.go	453	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table export-csv 参数: %v
+cmd/gedit/table.go	457	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table export-csv 需要一个相对路径和一个输出 CSV 路径
+cmd/gedit/table.go	469	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	序列化 CSV 失败: %v
+cmd/gedit/table.go	472	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写出 %q 失败: %v
+cmd/gedit/table.go	475	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s · 已导出 CSV: %s\n
+cmd/gedit/table.go	484	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table export-xlsx 参数: %v
+cmd/gedit/table.go	488	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table export-xlsx 需要一个相对路径和一个输出 xlsx 路径
+cmd/gedit/table.go	500	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	导出 xlsx 失败: %v
+cmd/gedit/table.go	503	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s · 已导出 xlsx: %s（%d 行）\n
+cmd/gedit/table.go	512	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table import-xlsx 参数: %v
+cmd/gedit/table.go	516	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table import-xlsx 需要一个 xlsx 路径和一个目标 CSV 路径
+cmd/gedit/table.go	533	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取 xlsx %q 失败: %v
+cmd/gedit/table.go	536	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	xlsx %q 中没有工作表数据
+cmd/gedit/table.go	542	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 CSV 表头失败: %v
+cmd/gedit/table.go	546	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 CSV 行失败: %v
+cmd/gedit/table.go	551	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	CSV 编码失败: %v
+cmd/gedit/table.go	555	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写出 %q 失败: %v
+cmd/gedit/table.go	558	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s · 已导入 %d 行到 %s\n
+cmd/gedit/table.go	590	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	只输出迁移计划，不写盘
+cmd/gedit/table.go	591	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	从 SQLite 后端回退到 CSV 后端
+cmd/gedit/table.go	593	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table migrate-sqlite 参数: %v
+cmd/gedit/table.go	597	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table migrate-sqlite 需要一个相对路径
+cmd/gedit/table.go	611	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	迁移失败: %v
+cmd/gedit/table.go	619	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	迁移
+cmd/gedit/table.go	621	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	回退
+cmd/gedit/table.go	623	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s · %s（%d 行，%s → %s）\n
+cmd/gedit/table.go	625	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	备份: %s\n
+cmd/gedit/table.go	646	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table sql 参数: %v
+cmd/gedit/table.go	650	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table sql 需要数据表路径和一条 SELECT 语句
+cmd/gedit/table.go	659	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	当前数据表后端不支持 SQL 查询（仅 SQLite 后端可用）
+cmd/gedit/table.go	663	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	SQL 执行失败: %v
+cmd/gedit/table.go	671	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	共 %d 行\n
+cmd/gedit/table.go	679	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	导出的 SQLite 数据库文件路径
+cmd/gedit/table.go	681	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table export-sqlite 参数: %v
+cmd/gedit/table.go	685	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table export-sqlite 需要数据表路径和 --out <文件>
+cmd/gedit/table.go	692	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	导出 SQLite 失败: %v
+cmd/gedit/table.go	695	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%s · 已导出到 %s\n
+cmd/gedit/table.go	704	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 table query 参数: %v
+cmd/gedit/table.go	708	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	table query 需要一个 Markdown 文档路径
+cmd/gedit/table.go	716	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取文档 %q 失败: %v
+cmd/gedit/table.go	722	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析查询块失败: %v
+cmd/gedit/table.go	726	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	执行查询失败: %v
+cmd/gedit/table.go	732	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	%d 行 · 来源 %s（后端 %s）\n
+cmd/gedit/template.go	35	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 template 子命令: %q
+cmd/gedit/template.go	42	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 template list 参数: %v
+cmd/gedit/template.go	46	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取模板目录失败: %v
+cmd/gedit/template.go	62	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	模板名（默认取文档标题）
+cmd/gedit/template.go	63	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	覆盖同名模板；默认另存为带序号的副本
+cmd/gedit/template.go	65	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 template save 参数: %v
+cmd/gedit/template.go	69	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	template save 需要一个文档路径
+cmd/gedit/template.go	82	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取 %q 失败: %v
+cmd/gedit/template.go	90	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 %q 失败: %v
+cmd/gedit/template.go	109	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	模板名不能为空
+cmd/gedit/template.go	114	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	保存模板失败: %v
+cmd/gedit/template.go	127	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	文档标题（替换 {{title}} 占位符）
+cmd/gedit/template.go	129	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	解析 template new 参数: %v
+cmd/gedit/template.go	133	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	template new 需要 <模板名> 和 <目标路径>
+cmd/gedit/template.go	145	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已存在: %s
+cmd/gedit/template.go	147	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	检查 %q 失败: %v
+cmd/gedit/template.go	156	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取模板 %q 失败: %v
+cmd/gedit/template.go	159	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	创建目录失败: %v
+cmd/gedit/template.go	162	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	写入 %q 失败: %v
+cmd/gedit/theme.go	36	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	未知 theme 子命令: %s
+cmd/gedit/theme.go	42	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	读取主题目录失败: %v
+cmd/gedit/theme.go	62	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	theme apply 需要主题名字（或 none 清除）
+cmd/gedit/theme.go	72	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	主题文件不存在: %s
+cmd/gedit/theme.go	80	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	保存设置失败: %v
+cmd/gedit/theme.go	85	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已清除自定义主题
+cmd/gedit/theme.go	87	R6	CLI 非帮助业务输出与错误细节（--json 机器可读路径不受影响；帮助文本已四语言）	已应用主题: %s\n
+internal/agent/agent.go	55	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	读文档
+internal/agent/agent.go	56	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	读取库内文档，预览前若干行（只读）
+internal/agent/agent.go	58	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	文档路径
+internal/agent/agent.go	58	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	相对库根目录
+internal/agent/agent.go	62	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	搜索库
+internal/agent/agent.go	63	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	按关键词搜索全库标题、路径与正文（只读）
+internal/agent/agent.go	65	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	关键词
+internal/agent/agent.go	69	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	替换文本
+internal/agent/agent.go	70	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	在指定文档内把旧文本替换为新文本，先预览差异
+internal/agent/agent.go	72	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	文档路径
+internal/agent/agent.go	73	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	旧文本
+internal/agent/agent.go	74	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	新文本
+internal/agent/agent.go	79	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	新建文档
+internal/agent/agent.go	80	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	在库内新建 Markdown 文档，已存在时拒绝覆盖
+internal/agent/agent.go	82	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	文档路径
+internal/agent/agent.go	82	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	可省略 .md 后缀
+internal/agent/agent.go	83	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	标题
+internal/agent/agent.go	84	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	正文
+internal/agent/agent.go	89	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	插入块
+internal/agent/agent.go	90	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	把一段内容追加到文档末尾，先预览新增片段
+internal/agent/agent.go	92	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	文档路径
+internal/agent/agent.go	93	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	插入内容
+internal/agent/agent.go	98	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	整理标签
+internal/agent/agent.go	99	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	去重并排序文档 front matter 中的标签
+internal/agent/agent.go	100	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	文档路径
+internal/agent/agent.go	261	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	读取文档（只读）
+internal/agent/agent.go	267	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 搜索关键词为空
+internal/agent/agent.go	271	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 搜索表达式: %w
+internal/agent/agent.go	289	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	命中 %d 篇文档
+internal/agent/agent.go	301	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 旧文本为空
+internal/agent/agent.go	304	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 文档中未找到旧文本
+internal/agent/agent.go	309	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	替换 %d 处文本
+internal/agent/agent.go	310	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	预览：以下片段将被替换
+internal/agent/agent.go	320	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 文档已存在: 
+internal/agent/agent.go	323	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	新建 Markdown 文档
+internal/agent/agent.go	324	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	预览：将新建文档并写入正文
+internal/agent/agent.go	334	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 插入内容为空
+internal/agent/agent.go	338	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	在文档末尾插入内容
+internal/agent/agent.go	339	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	预览：以下片段将追加到文档末尾
+internal/agent/agent.go	354	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	标签已规范，无需变更
+internal/agent/agent.go	356	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	预览：标签去重并排序
+internal/agent/agent.go	359	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	整理 front matter 标签
+internal/agent/agent.go	371	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 文档中未找到旧文本
+internal/agent/agent.go	377	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	已替换 %d 处文本: %s
+internal/agent/agent.go	388	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 文档已存在: 
+internal/agent/agent.go	394	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	已新建文档: 
+internal/agent/agent.go	407	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	已插入内容: 
+internal/agent/agent.go	418	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	标签已规范，无需变更: 
+internal/agent/agent.go	423	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	已整理标签: 
+internal/agent/agent.go	450	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 不支持的类型: 
+internal/agent/agent.go	455	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	agent: 未找到文档: 
+internal/attachclean/attachclean.go	30	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	路径越出库根目录
+internal/attachclean/attachclean.go	111	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	不是目录: 
+internal/attachclean/attachclean.go	426	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	目标已存在，未覆盖: %s
+internal/ctheme/ctheme.go	167	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	--%s: 无法解析 %q
+internal/datatable/base.go	50	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未识别的字段: 
+internal/datatable/base.go	128	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	存在未解析的行
+internal/datatable/base.go	177	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	缩进异常，已跳过一行
+internal/datatable/base.go	182	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	列表项出现在映射位置，已跳过
+internal/datatable/base.go	188	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	无法解析的行: 
+internal/datatable/base.go	288	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	跳过无法解析的映射行: 
+internal/datatable/datatable.go	217	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	2006年1月2日
+internal/datatable/datatable.go	274	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	是
+internal/datatable/datatable.go	274	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	否
+internal/datatable/datatable.go	283	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	是
+internal/datatable/datatable.go	634	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段序号超出范围
+internal/datatable/datatable.go	721	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读数据源，不能删除行
+internal/datatable/datatable.go	724	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	行序号超出范围: %d
+internal/datatable/datatable.go	735	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	单元格超出范围: %d,%d
+internal/datatable/datatable.go	738	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读数据源，不能编辑单元格
+internal/datatable/datatable.go	741	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	公式列只读
+internal/datatable/datatable.go	754	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读数据源，不能新增字段
+internal/datatable/datatable.go	758	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段名不能为空
+internal/datatable/datatable.go	765	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段已存在: %s
+internal/datatable/datatable.go	786	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读数据源，不能重命名字段
+internal/datatable/datatable.go	789	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段序号超出范围
+internal/datatable/datatable.go	793	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段名不能为空
+internal/datatable/datatable.go	804	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读数据源，不能删除字段
+internal/datatable/datatable.go	807	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段序号超出范围
+internal/datatable/datatable.go	827	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读数据源，不能修改字段类型
+internal/datatable/datatable.go	830	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段序号超出范围
+internal/datatable/folder.go	16	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	文件名
+internal/datatable/folder.go	17	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	修改时间
+internal/datatable/folder.go	18	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	大小
+internal/datatable/folder.go	19	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	首行
+internal/datatable/folder.go	36	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	不是目录: 
+internal/datatable/folder.go	102	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	(二进制文件)
+internal/datatable/formula.go	64	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段引用未闭合: {…}
+internal/datatable/formula.go	68	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字段名为空
+internal/datatable/formula.go	91	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	字符串未闭合
+internal/datatable/formula.go	110	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	非法数字: %q
+internal/datatable/formula.go	146	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	非法字符: %q
+internal/datatable/formula.go	200	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	表达式末尾多余内容: %q
+internal/datatable/formula.go	300	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	缺少右括号 )
+internal/datatable/formula.go	306	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未知标识符: %q
+internal/datatable/formula.go	325	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	函数参数缺少右括号 )
+internal/datatable/formula.go	329	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	意外的标记: %q
+internal/datatable/formula.go	365	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	不是公式列
+internal/datatable/formula.go	392	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未知表达式节点
+internal/datatable/formula.go	398	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未知字段: %s
+internal/datatable/formula.go	403	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	循环引用: %s
+internal/datatable/formula.go	482	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	除以零
+internal/datatable/formula.go	487	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未知运算: %s
+internal/datatable/formula.go	494	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	round 需要 1 或 2 个参数
+internal/datatable/formula.go	512	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	if 需要 3 个参数: if(条件, 真值, 假值)
+internal/datatable/formula.go	525	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	contains 需要 2 个参数: contains(文本, 子串)
+internal/datatable/formula.go	548	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	无法解析日期: %q
+internal/datatable/formula.go	552	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	date 最多 1 个参数
+internal/datatable/formula.go	555	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未知函数: %s
+internal/datatable/formula.go	573	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	需要数字: %q
+internal/datatable/formula.go	613	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	是
+internal/datatable/migrate.go	69	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	数据表不存在: %s
+internal/datatable/migrate.go	75	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	该数据表已经是 SQLite 后端，无需迁移
+internal/datatable/migrate.go	90	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	快照当前 CSV 到版本历史
+internal/datatable/migrate.go	91	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	备份 CSV 与元数据到 
+internal/datatable/migrate.go	92	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	在 
+internal/datatable/migrate.go	92	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	 创建 SQLite 数据库并写入 
+internal/datatable/migrate.go	92	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	 行
+internal/datatable/migrate.go	93	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	元数据标记 backend=sqlite；CSV 保留为只读副本
+internal/datatable/migrate.go	103	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	SQLite 后端未注册，无法迁移
+internal/datatable/migrate.go	114	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	写入 SQLite 失败: %w
+internal/datatable/migrate.go	137	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	该数据表已经是 CSV 后端，无需回退
+internal/datatable/migrate.go	152	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	从 SQLite 读取失败: %w
+internal/datatable/migrate.go	168	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	回写 CSV 失败: %w
+internal/datatable/query.go	59	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	查询块行格式应为 `键: 值`: %q
+internal/datatable/query.go	90	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	limit 应为非负整数: %q
+internal/datatable/query.go	96	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	查询块缺少 `table:` 行
+internal/datatable/query.go	135	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	无法解析筛选条件: %q
+internal/datatable/query.go	145	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	sort 缺少列名
+internal/datatable/query.go	150	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	降序
+internal/datatable/query.go	152	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	升序
+internal/datatable/query.go	192	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	查询表名为空
+internal/datatable/query.go	234	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	读取数据表 %q 失败: %w
+internal/datatable/sqlsafe.go	29	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	SQL 语句为空
+internal/datatable/sqlsafe.go	33	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只允许执行单条 SELECT 语句
+internal/datatable/sqlsafe.go	38	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	无法解析 SQL 语句
+internal/datatable/sqlsafe.go	41	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只允许执行 SELECT 语句，收到: 
+internal/datatable/sqlsafe.go	49	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	只读查询禁止使用 
+internal/datatable/store.go	109	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	SQLite 后端未注册
+internal/datatable/store_sqlite.go	634	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	 = '是') 
+internal/datatable/view.go	92	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	（空）
+internal/datatable/view.go	107	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	默认
+internal/datatable/view.go	309	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未分类
+internal/datatable/view.go	312	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	是
+internal/datatable/view.go	314	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	否
+internal/datatable/view.go	389	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	名称
+internal/datatable/view.go	389	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	标题
+internal/datatable/xlsx.go	30	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	打开 xlsx 失败: %w
+internal/datatable/xlsx.go	100	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	解析共享字符串失败: %w
+internal/datatable/xlsx.go	176	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	xlsx 中没有工作表
+internal/datatable/xlsx.go	196	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	解析工作表失败: %w
+internal/datatable/xlsx.go	390	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	数据表
+internal/docxml/docxml.go	318	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	> 画板未实现（已在本次重写中排除）\n\n
+internal/docxml/docxml.go	320	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	> 数据表将在 I5 实现\n\n
+internal/docxml/docxml.go	322	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	> 表格将在后续迭代实现\n\n
+internal/docxml/docxml.go	383	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	<!-- gedit:sub-page-list 子页面列表 -->\n\n
+internal/docxml/docxml.go	386	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	> 📑 子页面列表（Gedit 暂不结构化展示，源码已原样保留）\n\n
+internal/docxml/docxml.go	391	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	<!-- gedit:toc 目录块 -->\n\n
+internal/docxml/docxml.go	394	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	> 📑 目录块（Gedit 暂不自动生成目录，源码已原样保留）\n\n
+internal/docxml/docxml.go	407	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	> 公式（源码保留，不渲染 LaTeX）：`
+internal/docxml/docxml.go	478	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	图片
+internal/docxml/docxml.go	673	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	@用户
+internal/docxml/docxml.go	675	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	引用
+internal/docxml/rich.go	67	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	包含暂不支持结构化编辑的块：<%s>
+internal/docxml/rich.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	生成的 DocxXML 不合法：%w
+internal/docxml/special.go	54	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	倒计时
+internal/docxml/special.go	56	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	按钮
+internal/docxml/special.go	58	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	提醒
+internal/docxml/special.go	83	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	已结束
+internal/docxml/special.go	95	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	已结束
+internal/docxml/special.go	133	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	%d天 %02d:%02d:%02d
+internal/docxml/special.go	146	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	⏳ 倒计时：%s\n\n
+internal/docxml/special.go	149	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	⏳ 倒计时：
+internal/docxml/special.go	155	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	（目标 
+internal/docxml/special.go	165	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	按钮
+internal/docxml/special.go	193	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	提醒
+internal/docxml/tables.go	114	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 未找到表格
+internal/docxml/tables.go	299	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 合并起点不是单元格
+internal/docxml/tables.go	306	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 选区超出表格
+internal/docxml/tables.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 选区与合并单元格交叉
+internal/docxml/tables.go	356	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 拆分位置不是单元格
+internal/docxml/tables.go	368	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 该单元格未合并
+internal/docxml/tables.go	395	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	docxml: 列索引超出表格
+internal/i18n/i18n.go	41	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	简体中文
+internal/i18n/i18n.go	43	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	日本語
+internal/i18n/i18n.go	405	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	2006年1月2日
+internal/i18n/i18n.go	410	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	2006年1月2日
+internal/i18n/i18n.go	421	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	2006年1月2日 15:04
+internal/i18n/i18n.go	425	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	2006年1月2日 15:04
+internal/importer/siyuan.go	392	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	块引用
+internal/importer/siyuan.go	451	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	(子项)
+internal/importer/siyuan.go	618	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	# 思源笔记导入报告\n\n
+internal/importer/siyuan.go	619	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	- 文档：%d\n
+internal/importer/siyuan.go	620	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	- 附件：%d\n
+internal/importer/siyuan.go	621	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	- 跳过：%d\n
+internal/importer/siyuan.go	622	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	- 失败：%d\n
+internal/importer/siyuan.go	624	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	- 未识别块类型：%s\n
+internal/importer/siyuan.go	626	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	\n## 导入文档\n\n
+internal/importer/siyuan.go	630	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	\n## 附件\n\n
+internal/importer/siyuan.go	635	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	\n## 跳过\n\n
+internal/importer/siyuan.go	641	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	\n## 失败\n\n
+internal/inbox/inbox.go	17	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	收件箱.md
+internal/inbox/inbox.go	47	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	# 收件箱\n\n
+internal/library/library.go	302	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	数据表
+internal/library/library.go	304	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	HTML 只读
+internal/library/library.go	306	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	暂不支持
+internal/mcp/plugin.go	57	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	Gedit 已注册为 Codex 的 MCP 服务器：命令 `
+internal/mcp/plugin.go	58	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	配置见 `~/.codex/config.toml` 的 `[mcp_servers.gedit]`；重启 Codex 后生效。\n
+internal/mcp/server.go	165	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	显式 true 才落盘；默认 dry-run 只返回预览。
+internal/migrate/migrate.go	136	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	创建备份目录: %w
+internal/migrate/migrate.go	147	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	备份 %s: %w
+internal/migrate/migrate.go	154	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	写入备份 %s: %w
+internal/migrate/migrate.go	162	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	迁移 %s: %w
+internal/migrate/migrate.go	200	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	回收站索引字段完整性
+internal/migrate/migrate.go	204	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	无回收站索引，无需迁移
+internal/migrate/migrate.go	208	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	索引不可读，跳过: %v
+internal/migrate/migrate.go	213	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	索引 JSON 无法解析，跳过
+internal/migrate/migrate.go	246	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	索引字段完整
+internal/migrate/migrate.go	250	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	有 %d 条记录缺少 original / deleted_at / dir 字段，补默认值后重写索引
+internal/migrate/migrate.go	263	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	快照文件命名（<unixnano>.snap 与 <unixnano>.name）
+internal/migrate/migrate.go	292	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	无版本快照目录，无需迁移
+internal/migrate/migrate.go	296	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	扫描快照目录: %w
+internal/migrate/migrate.go	300	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	快照命名已是当前格式
+internal/migrate/migrate.go	304	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	发现 %d 个旧命名快照/标签文件，重命名为 .snap / .name
+internal/migrate/migrate.go	316	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	重命名 %s: %w
+internal/migrate/migrate.go	330	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	会话文件格式（当前为 tabs + active 结构）
+internal/migrate/migrate.go	334	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	无会话文件，无需迁移
+internal/migrate/migrate.go	338	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	会话文件不可读，跳过: %v
+internal/migrate/migrate.go	350	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	会话 JSON 无法解析，跳过
+internal/migrate/migrate.go	365	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	会话已是当前格式
+internal/migrate/migrate.go	374	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	旧单窗会话格式（活动文档 %q），转换为 tabs 结构
+internal/migrate/migrate.go	394	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	数据表元数据格式（fields 对象数组 + sortColumn 名称）
+internal/migrate/migrate.go	398	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	无数据表元数据目录，无需迁移
+internal/migrate/migrate.go	402	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	元数据目录不可读，跳过: %v
+internal/migrate/migrate.go	437	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	数据表元数据已是当前格式
+internal/migrate/migrate.go	441	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	%d 个旧版数据表元数据（%s），规范化为当前 fields/sortColumn 结构
+internal/migrate/migrate.go	452	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	columns 旧字段
+internal/migrate/migrate.go	455	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	sortCol 旧排序字段
+internal/migrate/migrate.go	460	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	fields 为旧字符串列表
+internal/migrate/migrate.go	465	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	version=%d 非当前 v1
+internal/migrate/migrate.go	510	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	设置文件新字段补全
+internal/migrate/migrate.go	514	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	无 settings.json，默认值在加载时生效，无需迁移
+internal/migrate/migrate.go	518	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	设置文件不可读，跳过: %v
+internal/migrate/migrate.go	523	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	设置 JSON 无法解析，跳过
+internal/migrate/migrate.go	534	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	设置字段完整
+internal/migrate/migrate.go	538	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	缺少 %d 个新字段（%s），用默认值补全后原子重写
+internal/pdfexport/pdfexport.go	66	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 引擎不可用：环境变量 GEDIT_PDF_ENGINE=%q 未找到可执行文件
+internal/pdfexport/pdfexport.go	77	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	未找到 PDF 转换器：请安装 Chromium / Google Chrome、WeasyPrint 或 Pandoc（也可设置环境变量 GEDIT_PDF_ENGINE 指向转换器可执行文件）
+internal/pdfexport/pdfexport.go	167	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：无法创建临时目录：%v
+internal/pdfexport/pdfexport.go	174	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：无法写入临时 HTML：%v
+internal/pdfexport/pdfexport.go	185	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出超时（超过 %s），已终止转换器进程
+internal/pdfexport/pdfexport.go	191	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 转换器 %s 失败：%s
+internal/pdfexport/pdfexport.go	196	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 转换器未生成输出文件：%v
+internal/pdfexport/pdfexport.go	199	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 转换器未生成有效的 PDF 文件（缺少 %PDF- 文件头）
+internal/pdfexport/pdfexport.go	215	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：无法创建目录 %s：%v
+internal/pdfexport/pdfexport.go	219	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：无法创建临时文件：%v
+internal/pdfexport/pdfexport.go	230	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：%v
+internal/pdfexport/pdfexport.go	234	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：写入临时文件：%v
+internal/pdfexport/pdfexport.go	238	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：刷新临时文件：%v
+internal/pdfexport/pdfexport.go	241	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：关闭临时文件：%v
+internal/pdfexport/pdfexport.go	244	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	PDF 导出失败：替换目标文件：%v
+internal/prefs/prefs.go	510	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	我
+internal/props/props.go	214	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	模板名不能为空
+internal/props/props.go	250	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	未命名
+internal/props/props.go	295	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	标题
+internal/props/props.go	297	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	日期
+internal/props/props.go	302	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	时间
+internal/props/props.go	306	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	星期
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周日
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周一
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周二
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周三
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周四
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周五
+internal/props/props.go	313	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	周六
+internal/recent/recent.go	150	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	刚刚
+internal/recent/recent.go	152	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	 分钟前
+internal/recent/recent.go	154	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	 小时前
+internal/recent/recent.go	156	R5	内部包格式层文案（解析 / 序列化 / 相对时间 / 日期星期），随格式层后续国际化	 天前
+internal/vim/vim.go	394	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	文本对象缺少配对
+internal/vim/vim.go	495	R2	内部流程 Go error 返回值（日志 / 错误链，不进入可见控件）	未识别的命令: 

@@ -59,7 +59,7 @@ func fontAvailable(name string) bool {
 // fontOptions builds the appearance panel's choices: the follow-system
 // entry first, then the curated families reported as installed.
 func fontOptions(curated []string) []string {
-	out := []string{"跟随系统"}
+	out := []string{systemFontLabel()}
 	fams := installedFontFamilies()
 	for _, f := range curated {
 		if len(fams) == 0 || fams[strings.ToLower(f)] {
@@ -120,12 +120,12 @@ func nonCJKSelected(families ...string) bool {
 }
 
 // systemFontLabel is the panel entry mapped to the empty stored family.
-const systemFontLabel = "跟随系统"
+func systemFontLabel() string { return i18n.T("ap.followSystem") }
 
 // fontDisplay maps a stored family to its panel label.
 func fontDisplay(stored string) string {
 	if stored == "" {
-		return systemFontLabel
+		return systemFontLabel()
 	}
 	return stored
 }
@@ -133,7 +133,7 @@ func fontDisplay(stored string) string {
 // fontFromDisplay maps a panel choice back to the stored family; anything
 // outside the curated common list is treated as follow system.
 func fontFromDisplay(label string) string {
-	if label == "" || label == systemFontLabel {
+	if label == "" || label == systemFontLabel() {
 		return ""
 	}
 	for _, f := range prefs.CommonFontsProportional {

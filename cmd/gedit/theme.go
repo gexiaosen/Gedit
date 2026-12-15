@@ -16,8 +16,13 @@ type themeRow struct {
 }
 
 func (c *cli) cmdTheme(args []string) int {
+	if helpWanted(args) {
+		fmt.Fprint(c.stdout, c.helpText("cli.help.theme"))
+		return exitOK
+	}
 	if len(args) == 0 {
-		return c.failUsage("theme 需要子命令 list | apply <名字> | path")
+		fmt.Fprint(c.stderr, c.helpText("cli.help.theme"))
+		return exitUsage
 	}
 	switch args[0] {
 	case "list":

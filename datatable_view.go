@@ -63,9 +63,9 @@ func (a *app) dtBaseBadge(c *ui.Context) {
 		}
 	}
 	ui.Row(c).Padding(6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, "外部视图（只读）："+a.dtBasePick).FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("dt.externalView", map[string]any{"Name": a.dtBasePick})).FontSize(11).TextColor(t.TextMuted)
 		if problems > 0 {
-			ui.Text(c, fmt.Sprintf("· %d 处格式提示", problems)).FontSize(11).TextColor(t.Danger)
+			ui.Text(c, i18n.T("dt.problemCount", map[string]any{"Count": problems})).FontSize(11).TextColor(t.Danger)
 		}
 	})
 }
@@ -156,14 +156,15 @@ func (a *app) datatableView(c *ui.Context) {
 func (a *app) dtToolbar(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Padding(10, 14).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.TextInput(c, &a.dtFilter).Placeholder("筛选全表…").Width(160)
+		ui.TextInput(c, &a.dtFilter).Placeholder(i18n.T("dt.filterPlaceholder")).Width(160)
 
 		viewOpts := []string{i18n.T("dt.defaultView")}
 		for _, v := range a.dt.MetaViews() {
 			viewOpts = append(viewOpts, v.Name)
 		}
+		extPrefix := i18n.T("dt.externalPrefix", map[string]any{"Name": ""})
 		for _, b := range a.dtBases {
-			viewOpts = append(viewOpts, "外部 · "+b.Name)
+			viewOpts = append(viewOpts, i18n.T("dt.externalPrefix", map[string]any{"Name": b.Name}))
 		}
 		pick := a.dtViewPick
 		if pick == "" {
@@ -178,10 +179,10 @@ func (a *app) dtToolbar(c *ui.Context) {
 				a.dtWorking = a.dt.LegacyView()
 				a.dtBasePick = ""
 				a.commitWorking()
-			case strings.HasPrefix(pick, "外部 · "):
+			case strings.HasPrefix(pick, extPrefix):
 				// External `.base` views are read-only: apply their filters
 				// and columns, but never persist them back to metadata.
-				name := strings.TrimPrefix(pick, "外部 · ")
+				name := strings.TrimPrefix(pick, extPrefix)
 				for _, b := range a.dtBases {
 					if b.Name == name {
 						a.dtWorking = b.ExternalView()
@@ -235,7 +236,7 @@ func (a *app) dtToolbar(c *ui.Context) {
 		if ui.Button(c, i18n.T("dt.source")).Clicked() {
 			a.dtSource = true
 		}
-		storage := ui.Button(c, i18n.T("dt.storage")).Label("存储").Tooltip(i18n.T("dt.storageTooltip"))
+		storage := ui.Button(c, i18n.T("dt.storage")).Label(i18n.T("dt.storage")).Tooltip(i18n.T("dt.storageTooltip"))
 		storage.PopoverMenuButton(func(m *ui.Menu) {
 			if a.dt != nil && a.dt.Backend() == datatable.BackendSQLite {
 				if m.Item(i18n.T("dt.backCSV")).Chosen() {
@@ -359,7 +360,7 @@ func (a *app) dtTableHeader(c *ui.Context, vis []int) {
 				head.Children(func() {
 					name := f.Name
 					if name == "" {
-						name = fmt.Sprintf("列%d", ci+1)
+						name = i18n.T("dt.colName", map[string]any{"Index": ci + 1})
 					}
 					suffix := sortSuffix(a.dtWorking.Sort, f.Name)
 					label := ui.Text(c, name+suffix).FontSize(12).Bold().MaxLines(1)
@@ -482,7 +483,7 @@ func (a *app) dtGroup(c *ui.Context, key string, rows []datatable.ViewRow, vis [
 	}
 	head.Children(func() {
 		ui.Text(c, title).FontSize(12.5).Bold().Grow(1)
-		ui.Text(c, fmt.Sprintf("%d 条", len(rows))).FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, i18n.T("dt.rowCount", map[string]any{"Count": len(rows)})).FontSize(11).TextColor(t.TextMuted)
 	})
 	if !open {
 		return
@@ -855,7 +856,7 @@ func (a *app) dtCalendar(c *ui.Context) {
 			}
 		})
 
-		weekdays := []string{"日", "一", "二", "三", "四", "五", "六"}
+		weekdays := []string{i18n.T("dt.wdSun"), i18n.T("dt.wdMon"), i18n.T("dt.wdTue"), i18n.T("dt.wdWed"), i18n.T("dt.wdThu"), i18n.T("dt.wdFri"), i18n.T("dt.wdSat")}
 		ui.Row(c).Height(28).Children(func() {
 			for _, w := range weekdays {
 				ui.Column(c).Grow(1).Children(func() {
@@ -902,7 +903,7 @@ func (a *app) dtCalendar(c *ui.Context) {
 								ui.Text(c, dayText).FontSize(11.5)
 							}
 							if len(rows) > 0 {
-								ui.Text(c, strconv.Itoa(len(rows))+" 条").FontSize(10.5).TextColor(t.TextMuted)
+								ui.Text(c, i18n.T("dt.rowCount", map[string]any{"Count": len(rows)})).FontSize(10.5).TextColor(t.TextMuted)
 								preview := rows[0].Cells[out.TitleField]
 								if preview != "" {
 									ui.Text(c, preview).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1)
@@ -917,7 +918,7 @@ func (a *app) dtCalendar(c *ui.Context) {
 		if a.dtCalSel != "" {
 			rows := out.Calendar[a.dtCalSel]
 			ui.Row(c).Padding(8, 0).Children(func() {
-				ui.Text(c, a.dtCalSel+" · "+strconv.Itoa(len(rows))+" 条").FontSize(12).Bold().Grow(1)
+				ui.Text(c, a.dtCalSel+" · "+i18n.T("dt.rowCount", map[string]any{"Count": len(rows)})).FontSize(12).Bold().Grow(1)
 			})
 			for _, r := range rows {
 				ui.Row(c).Padding(4, 0).Children(func() {
@@ -972,7 +973,7 @@ func (a *app) dtForm(c *ui.Context) {
 			if prev.Clicked() {
 				a.dtFormIdx--
 			}
-			ui.Text(c, fmt.Sprintf("第 %d / %d 条", a.dtFormIdx+1, n)).FontSize(12).TextColor(t.TextMuted).Grow(1)
+			ui.Text(c, i18n.T("dt.formIndex", map[string]any{"Index": a.dtFormIdx + 1, "Total": n})).FontSize(12).TextColor(t.TextMuted).Grow(1)
 			next := ui.Button(c, i18n.T("dt.formNext")).Disabled(a.dtFormIdx == n-1)
 			if next.Clicked() {
 				a.dtFormIdx++
@@ -1074,7 +1075,7 @@ func (a *app) relationChip(c *ui.Context, cell string) {
 		bad := status == datatable.RelMissingTarget || status == datatable.RelMissingRow
 		label := ref.Key
 		if bad {
-			label = ref.Key + "（失效）"
+			label = ref.Key + i18n.T("dt.orphanRecord")
 		}
 		btn := ui.Button(c, label).Label(i18n.T("dt.openRelation")).Disabled(bad)
 		if status == datatable.RelOK && btn.Clicked() {
@@ -1095,7 +1096,7 @@ func (a *app) openRelation(ref datatable.RelationRef) {
 			return
 		}
 	}
-	a.status = "未找到关联表：" + ref.Rel
+	a.status = i18n.T("dt.relationMissing", map[string]any{"Rel": ref.Rel})
 }
 
 // ---- row and field operations ----

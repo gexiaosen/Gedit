@@ -6,7 +6,6 @@
 package main
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -245,7 +244,7 @@ func (a *app) applySpellDiagnostics(st *editor.State) {
 			Start:    is.Start,
 			End:      is.End,
 			Severity: editor.SeverityWarning,
-			Message:  "疑似拼写: " + is.Word,
+			Message:  i18n.T("sp.suspectTitle", map[string]any{"Word": is.Word}),
 			Source:   "spell",
 		})
 	}
@@ -342,7 +341,7 @@ func (a *app) addSelectedToDictionary() {
 	}
 	a.spellChecker().AddUser(issues[a.spellSel].Word)
 	if err := spell.SaveUserDictionary(spell.DictionaryPath(a.root), a.spellChecker().UserWords()); err != nil {
-		a.status = "用户词典保存失败: " + err.Error()
+		a.status = i18n.T("spell.dictSaveFailed", map[string]any{"Error": err.Error()})
 	}
 	a.invalidateSpell()
 }
@@ -379,7 +378,7 @@ func (a *app) spellOverlay(c *ui.Context) {
 					for i, is := range issues {
 						row := i
 						ui.Row(c).WidthPercent(100).Gap(8).Children(func() {
-							ui.Text(c, fmt.Sprintf("行 %d", spellLine(plain, is.Start))).Font("monospace").FontSize(11).Width(48)
+							ui.Text(c, i18n.T("sp.line", map[string]any{"Line": spellLine(plain, is.Start)})).Font("monospace").FontSize(11).Width(48)
 							ui.Text(c, is.Word).FontSize(12).Grow(1)
 							if ui.Button(c, i18n.T("sp.locate")).Clicked() {
 								a.spellSel = row
@@ -411,7 +410,7 @@ func (a *app) spellOverlay(c *ui.Context) {
 				})
 			})
 			if words := a.spellChecker().UserWords(); len(words) > 0 {
-				ui.Text(c, "用户词典: "+strings.Join(words, "、")).FontSize(11).TextColor(c.Theme().TextMuted).MaxLines(2)
+				ui.Text(c, i18n.T("sp.userDict", map[string]any{"Words": strings.Join(words, "、")})).FontSize(11).TextColor(c.Theme().TextMuted).MaxLines(2)
 			}
 		})
 	})

@@ -86,7 +86,7 @@ func TestThemeKeyResolution(t *testing.T) {
 }
 
 func TestFontDisplayRoundTrip(t *testing.T) {
-	if got := fontFromDisplay(systemFontLabel); got != "" {
+	if got := fontFromDisplay(systemFontLabel()); got != "" {
 		t.Errorf("system label = %q, want empty family", got)
 	}
 	if got := fontFromDisplay("JetBrains Mono"); got != "JetBrains Mono" {
@@ -95,7 +95,7 @@ func TestFontDisplayRoundTrip(t *testing.T) {
 	if got := fontFromDisplay("Not a Real Font"); got != "" {
 		t.Errorf("unknown family = %q, want empty fallback", got)
 	}
-	if got := fontDisplay(""); got != systemFontLabel {
+	if got := fontDisplay(""); got != systemFontLabel() {
 		t.Errorf("empty family display = %q", got)
 	}
 }

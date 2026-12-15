@@ -5,6 +5,7 @@ import (
 	"strconv"
 
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -44,7 +45,7 @@ func (a *app) xmlTableMerge() {
 		}
 		return m.MergeCells(r, c, r2, c2)
 	})
-	a.status = "已合并选中单元格"
+	a.status = i18n.T("xmltable.merged")
 }
 
 func (a *app) xmlTableSplit() {
@@ -55,7 +56,7 @@ func (a *app) xmlTableSplit() {
 		}
 		return m.SplitCell(r, c)
 	})
-	a.status = "已拆分单元格"
+	a.status = i18n.T("xmltable.split")
 }
 
 func (a *app) xmlTableColWidth(delta int) {

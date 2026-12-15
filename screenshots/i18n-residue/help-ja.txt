@@ -1,0 +1,48 @@
+gedit — Gedit ドキュメントライブラリ用コマンドラインツール v2
+
+使い方:
+ gedit [--library <ディレクトリ>] [--json] [--lang <言語>] <コマンド> [引数]
+
+コマンド:
+ ls [--all] [パス]            ライブラリ内ドキュメントを一覧（相対パス昇順）。--all で未対応型も表示
+ cat <相対パス>               ドキュメント内容を出力: .md はそのまま、.xml は Markdown 変換
+ new <相対パス> [--title T]   Markdown ドキュメントを作成。既存ならエラー
+ search <キーワード> [--regex] [--pinyin]
+                             タイトル / パス / 本文を検索（大文字小文字を区別しない）
+ outline <相対パス>           見出し階層でアウトラインを出力（インデント + 行番号）
+ recent [--json]             最近開いたドキュメントを一覧（ライブラリ横断）
+ backlinks <相対パス>         このドキュメントへの参照元ドキュメントを一覧
+ tags [--list] [相対パス]      ドキュメントのタグを読む。--list でライブラリ全体のタグと件数を集計
+ props <相対パス>             front matter を読む（タグ / エイリアス / アイコン / カバー / 日付）
+ mv <元> <先>                ドキュメントを名前変更・移動。拡張子を保持。先が既存ならエラー
+ rm <相対パス> [--permanent]  ライブラリのゴミ箱へ移動。--permanent で完全削除
+ trash list | restore | purge  ゴミ箱の一覧 / 復元 / 完全削除
+ export <相対パス> --format html|md --out <ファイル>
+                             スタンドアロン HTML、または正規化 Markdown コピーを出力
+ version list | restore       スナップショットを一覧。N 番のスナップショットで復元
+ open <相対パス>             絶対パスを出力し、GUI で開く旨を案内
+ table <サブ> <相対パス>      テーブル一覧 / ビュー / ページ / 入出力 / クエリ
+ migrate [--dry-run|--apply] 旧ライブラリ構造を調べ移行計画を出力
+ mcp list | call | serve      サーバーとツールの一覧、ツール呼び出し、または MCP stdio サーバーとして実行
+ agent run <アクション>       内蔵 Agent アクションを実行（既定はドライラン）
+ attachments unused|clean|undo|list
+                             未参照添付のプレビュー / 整理 / 元戻し / 履歴
+ import siyuan <ワークスペース> --dest <ライブラリ> [--dry-run|--apply]
+                             思源ワークスペースを Markdown ドキュメントとして取り込み
+ font list | download        厳選フォントの一覧 / 中国語フォントのダウンロード
+ plugin install claude|codex  Gedit を外部クライアントの MCP サーバーとして登録
+ backup mirror | git         増分ミラーバックアップ / git スナップショットと状態
+ template list | save | new  テンプレート一覧 / テンプレート保存 / テンプレート新規
+ prefs get | set            界面偏好の読取 / 書込み
+ theme list | apply | path   カスタムテーマの一覧 / 適用、テーマディレクトリを出力
+ comment list|add|reply|resolve|reopen|delete|react
+                             コメントの一覧 / 追加 / 返信 / 解決 / 再開 / 削除 / リアクション
+
+グローバル引数:
+ --library <ディレクトリ>, -L <ディレクトリ>  ドキュメントライブラリ（または環境変数 GEDIT_LIBRARY）
+ --json                       機械可読出力: 成功は stdout に JSON、エラーは stderr
+ --lang <言語>                表示言語: zh-Hans / en / ja / ar
+ -h, --help                   ヘルプを表示
+
+終了コード: 0 成功、1 業務失敗、2 使用法エラー。通常出力は stdout、エラーは stderr へ。
+サブコマンドのヘルプは "gedit <コマンド> -h" で確認できます。

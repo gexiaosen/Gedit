@@ -524,7 +524,7 @@ func (a *app) dialogs(c *ui.Context) {
 				if a.deleteIsDir {
 					what = i18n.T("fs.trashFolderWhat")
 				}
-				ui.Text(c, fmt.Sprintf("“%s”这个%s会移到回收站，之后可以在侧栏的回收站里恢复。", a.deleteName, what)).
+				ui.Text(c, i18n.T("fs.trashConfirmBody", map[string]any{"Name": a.deleteName, "What": what})).
 					FontSize(12).TextColor(c.Theme().TextMuted).MaxLines(3)
 				if a.deleteErr != "" {
 					ui.Text(c, a.deleteErr).FontSize(11).TextColor(c.Theme().Danger).MaxLines(2)
@@ -542,7 +542,7 @@ func (a *app) dialogs(c *ui.Context) {
 	}
 	if a.purgeOpen {
 		title := i18n.T("fs.purgeTitle")
-		body := fmt.Sprintf("“%s”会从回收站永久删除，不能再恢复。", a.purgeName)
+		body := i18n.T("fs.purgeBody", map[string]any{"Name": a.purgeName})
 		if a.purgeAll {
 			title = i18n.T("fs.purgeAllTitle")
 			body = i18n.T("fs.purgeAllBody")

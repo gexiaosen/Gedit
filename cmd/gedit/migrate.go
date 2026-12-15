@@ -7,27 +7,14 @@ import (
 	"github.com/gexiaosen/gedit/internal/migrate"
 )
 
-const migrateHelp = `用法: gedit migrate [--dry-run | --apply]
-
-检查旧版库结构并输出逐项迁移计划（默认 dry-run）：
-  - 回收站索引缺字段（original / deleted_at）
-  - 版本快照旧命名（.quiet / .xml / .dat / .snapshot → .snap / .name）
-  - session.json 旧单窗格式 → tabs + active 结构
-  - 数据表元数据旧字段（columns / sortCol / 字符串 fields）
-  - settings.json 缺少新字段（用默认值补全）
-
---apply     执行迁移：先把受影响文件备份到 .gedit/migrate-backup-<时间戳>/，
-            再原子改写；不加 --apply 时只打印计划，不写盘。
-`
-
 // cmdMigrate reports the legacy-state migration plan, or applies it after
 // backing up the affected files.
 func (c *cli) cmdMigrate(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, migrateHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.migrate"))
 		return exitOK
 	}
-	fs := newFlagSet("migrate", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, migrateHelp) })
+	fs := newFlagSet("migrate", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.migrate")) })
 	dryRun := fs.Bool("dry-run", false, "只打印迁移计划（默认行为）")
 	apply := fs.Bool("apply", false, "备份后执行迁移")
 	if err := fs.Parse(argv); err != nil {

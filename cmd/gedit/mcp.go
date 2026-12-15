@@ -11,19 +11,9 @@ import (
 	"github.com/gexiaosen/gedit/internal/mcp"
 )
 
-const mcpHelp = `用法: gedit mcp <子命令>
-
-子命令:
-  mcp list                      列出配置的 MCP 服务器、连接状态与工具数量
-  mcp call <服务器> <工具> --args '<json>'
-                                调用服务器工具，参数为 JSON 对象
-
-全局 --json 输出结构化结果；外部工具返回内容一律按不可信文本展示。
-`
-
 func (c *cli) cmdMcp(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, mcpHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.mcp"))
 		return exitOK
 	}
 	if len(argv) == 0 {
@@ -44,7 +34,7 @@ func (c *cli) cmdMcp(argv []string) int {
 // cmdMcpServe runs Gedit as an MCP stdio server against the current library.
 // It blocks until stdin closes; responses are serialized by the server.
 func (c *cli) cmdMcpServe(argv []string) int {
-	fs := newFlagSet("mcp serve", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, mcpHelp) })
+	fs := newFlagSet("mcp serve", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.mcp")) })
 	_ = fs.Parse(argv)
 	server := mcp.NewServer(c.root)
 	if err := server.Serve(context.Background(), os.Stdin, os.Stdout); err != nil {
@@ -54,7 +44,7 @@ func (c *cli) cmdMcpServe(argv []string) int {
 }
 
 func (c *cli) cmdMcpList(argv []string) int {
-	fs := newFlagSet("mcp list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, mcpHelp) })
+	fs := newFlagSet("mcp list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.mcp")) })
 	_ = fs.Parse(argv)
 
 	ctx, cancel := context.WithTimeout(context.Background(), mcp.DefaultCallTimeout)
@@ -90,7 +80,7 @@ func (c *cli) cmdMcpList(argv []string) int {
 }
 
 func (c *cli) cmdMcpCall(argv []string) int {
-	fs := newFlagSet("mcp call", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, mcpHelp) })
+	fs := newFlagSet("mcp call", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.mcp")) })
 	argsJSON := fs.String("args", "{}", "工具参数 JSON 对象")
 	reordered := reorderArgs(argv, nil, []string{"args"})
 	if err := fs.Parse(reordered); err != nil {

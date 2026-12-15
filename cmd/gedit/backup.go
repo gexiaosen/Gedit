@@ -7,21 +7,9 @@ import (
 	"github.com/gexiaosen/gedit/internal/backup"
 )
 
-const backupHelp = `用法: gedit backup <子命令>
-
-  backup mirror <目标目录> [--apply|--dry-run] [--include-meta] [--prune] [--force]
-                                增量复制库为镜像；清单 .gedit-mirror.json 记录
-                                sha256 + 大小 + mtime。默认 dry-run，--apply 才写盘；
-                                --prune 删除目标中已不存在的文件；--force 允许覆盖
-                                非空非镜像目录。
-  backup git --init             在库根初始化 git 仓库并写入 .gitignore
-  backup git --commit           提交一次快照（message: snapshot <时间>）
-  backup git --status            汇报未提交变更；系统无 git 时提示改用 mirror
-`
-
 func (c *cli) cmdBackup(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, backupHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.backup"))
 		if len(argv) == 0 {
 			return exitUsage
 		}
@@ -39,10 +27,10 @@ func (c *cli) cmdBackup(argv []string) int {
 
 func (c *cli) cmdBackupMirror(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, backupHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.backup"))
 		return exitOK
 	}
-	fs := newFlagSet("backup mirror", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, backupHelp) })
+	fs := newFlagSet("backup mirror", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.backup")) })
 	apply := fs.Bool("apply", false, "执行复制并写清单（默认 dry-run）")
 	dryRun := fs.Bool("dry-run", false, "只预览，不写盘")
 	includeMeta := fs.Bool("include-meta", false, "默认跳过的元数据目录也一并复制")
@@ -87,10 +75,10 @@ func (c *cli) cmdBackupMirror(argv []string) int {
 
 func (c *cli) cmdBackupGit(argv []string) int {
 	if helpWanted(argv) {
-		fmt.Fprint(c.stdout, backupHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.backup"))
 		return exitOK
 	}
-	fs := newFlagSet("backup git", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, backupHelp) })
+	fs := newFlagSet("backup git", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.backup")) })
 	init := fs.Bool("init", false, "初始化 git 仓库")
 	commit := fs.Bool("commit", false, "提交一次快照")
 	status := fs.Bool("status", false, "汇报未提交变更")

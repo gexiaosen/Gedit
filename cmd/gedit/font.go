@@ -11,18 +11,9 @@ import (
 	"github.com/gexiaosen/gedit/internal/prefs"
 )
 
-const fontHelp = `用法: gedit font <子命令>
-
-子命令:
-  font list                      列出 curated 字体并标注是否含中日韩字形（CJK）
-  font download <noto-sans-sc|noto-serif-sc>
-                                 下载中文字体到用户字体目录；已存在则跳过；
-                                 可用 GEDIT_FONT_DIR 覆盖目标目录。
-`
-
 func (c *cli) cmdFont(argv []string) int {
 	if helpWanted(argv) || len(argv) == 0 {
-		fmt.Fprint(c.stdout, fontHelp)
+		fmt.Fprint(c.stdout, c.helpText("cli.help.font"))
 		if len(argv) == 0 {
 			return exitUsage
 		}
@@ -39,7 +30,7 @@ func (c *cli) cmdFont(argv []string) int {
 }
 
 func (c *cli) cmdFontList(argv []string) int {
-	fs := newFlagSet("font list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, fontHelp) })
+	fs := newFlagSet("font list", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.font")) })
 	_ = fs.Parse(argv)
 
 	seen := map[string]bool{}
@@ -66,7 +57,7 @@ func (c *cli) cmdFontList(argv []string) int {
 }
 
 func (c *cli) cmdFontDownload(argv []string) int {
-	fs := newFlagSet("font download", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, fontHelp) })
+	fs := newFlagSet("font download", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, c.helpText("cli.help.font")) })
 	_ = fs.Parse(argv)
 	args := fs.Args()
 	if len(args) != 1 {

@@ -355,7 +355,7 @@ func (a *app) historyPanel(c *ui.Context) {
 					ui.Text(c, e.Result).FontSize(11).TextColor(t.TextMuted).MaxLines(3)
 				}
 				if len(e.Files) > 0 {
-					ui.Text(c, "文件: "+strings.Join(e.Files, ", ")).FontSize(10).TextColor(t.TextMuted)
+					ui.Text(c, i18n.T("ap.files", map[string]any{"Files": strings.Join(e.Files, ", ")})).FontSize(10).TextColor(t.TextMuted)
 				}
 			})
 		}

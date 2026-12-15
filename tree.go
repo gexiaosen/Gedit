@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
 
@@ -139,7 +140,7 @@ func (a *app) rebuildRows() {
 			a.rows = append(a.rows, treeRow{node: n, depth: 0, pinned: true})
 		}
 		if len(pinned) > 0 {
-			a.rows = append([]treeRow{{header: "置顶"}}, a.rows...)
+			a.rows = append([]treeRow{{header: i18n.T("tree.pinHeader")}}, a.rows...)
 		}
 	}
 	// While the current document's child pages are expanded, their regular
