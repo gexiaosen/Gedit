@@ -87,6 +87,8 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdAgent(args)
 	case "attachments":
 		return c.cmdAttachments(args)
+	case "theme":
+		return c.cmdTheme(args)
 	default:
 		fmt.Fprintln(stderr, i18n.In(c.locale, "cli.errUnknownCommand", map[string]any{"Command": cmd}))
 		c.help(stderr)

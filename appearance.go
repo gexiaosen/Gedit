@@ -51,10 +51,15 @@ func pageWidthIndex(pageWidth int) int {
 }
 
 // resolveTheme builds the window theme for the current preferences: one of
-// the four built-ins, or whatever the desktop reports when the preference
-// is "system".
+// the four built-ins, the desktop appearance for "system", patched by the
+// selected custom CSS theme when it loads.
 func (a *app) resolveTheme() *ui.Theme {
-	return themeForID(a.prefs.Theme)
+	base := themeForID(a.prefs.Theme)
+	th := a.loadCustomTheme()
+	if th == nil {
+		return base
+	}
+	return applyThemeOverlay(base, th)
 }
 
 // systemIsDark reports the desktop appearance through mygo's Theme module.
@@ -96,6 +101,9 @@ func (a *app) styleSourceEditor(st *editor.State) {
 		return
 	}
 	st.Font.Family = resolveFamily(a.prefs.MonoFont)
+	if a.themeMonoFont != "" {
+		st.Font.Family = a.themeMonoFont
+	}
 	st.Theme = codeTheme(a.theme, themeKey(a.prefs.Theme), a.prefs.HighlightFollowTheme)
 }
 
@@ -158,6 +166,9 @@ func (a *app) appearancePanel(c *ui.Context) {
 			}
 			a.commitAppearance()
 		}
+
+		a.customThemePanel(c)
+		a.autostartPanel(c)
 
 		ui.Text(c, i18n.T("ap.uiFont")).FontSize(12).Bold()
 		uiFont := fontDisplay(a.prefs.UIFont)
@@ -274,16 +285,24 @@ func (a *app) appearancePanel(c *ui.Context) {
 	})
 }
 
-// markdownTheme builds the Markdown reading theme from the active theme and
-// the typography preferences.
+// markdownTheme builds the Markdown reading theme, applying a custom theme's
+// code background on top of the built-in palette.
 func (a *app) markdownTheme() *markdown.Theme {
-	return buildMarkdownTheme(a.theme, a.prefs)
+	th := buildMarkdownTheme(a.theme, a.prefs)
+	if a.themeHasCodeBG {
+		th.CodeBlockBackground = a.themeCodeBG
+	}
+	return th
 }
 
-// richtextTheme builds the rich text editor theme from the active theme and
-// the typography preferences.
+// richtextTheme builds the rich text editor theme, applying the custom
+// theme's code background on top of the built-in palette.
 func (a *app) richtextTheme() *richtext.Theme {
-	return buildRichtextTheme(a.theme, a.prefs)
+	th := buildRichtextTheme(a.theme, a.prefs)
+	if a.themeHasCodeBG {
+		th.CodeBlockBackground = a.themeCodeBG
+	}
+	return th
 }
 
 func buildMarkdownTheme(t *ui.Theme, s prefs.Settings) *markdown.Theme {
@@ -373,9 +392,13 @@ func buildRichtextTheme(t *ui.Theme, s prefs.Settings) *richtext.Theme {
 // editorFont applies the preferred body size and leading to a rich text
 // editor.
 func (a *app) editorFont() ui.Font {
+	scale := float32(a.themeBodyScale)
+	if scale <= 0 {
+		scale = 1
+	}
 	return ui.Font{
 		Family:     resolveFamily(a.prefs.BodyFont),
-		Size:       float32(a.prefs.FontSize),
+		Size:       float32(a.prefs.FontSize) * scale,
 		LineHeight: float32(a.prefs.LineHeight),
 	}
 }

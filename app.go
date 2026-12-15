@@ -17,10 +17,13 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/attachclean"
+	"github.com/gexiaosen/gedit/internal/autostart"
 	"github.com/gexiaosen/gedit/internal/comment"
+	"github.com/gexiaosen/gedit/internal/ctheme"
 	"github.com/gexiaosen/gedit/internal/datatable"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/export"
+	"github.com/gexiaosen/gedit/internal/htmltext"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/libraryroots"
@@ -368,6 +371,38 @@ type app struct {
 
 	// 库外单文件窗口不参与库锁，也不进入 lockGuard；仅保持引用不被回收。
 	extWindows []*extDoc
+
+	// F03 folder page: the open folder, its sorted visible items, and the
+	// virtual list/grid state backing the card and list layouts. Layout and
+	// sort persist through the preferences.
+	folderRel   string
+	folderOpen  bool
+	folderItems []library.File
+	folderSel   int
+	folderGrid  ui.GridState
+	folderList  ui.ListState
+	wordCache   map[string]int
+
+	// F09 HTML read-only view: htmlSource switches between extracted text and
+	// the raw, monospace source. The document is never editable or savable.
+	htmlSource bool
+
+	// A02 custom CSS theme: the parsed overlay and its load error are cached
+	// until the theme name changes or the user hits "reload". themeCodeBG,
+	// themeMonoFont and themeBodyScale are the overlay values that have no
+	// direct ui.Theme field.
+	themeCacheName  string
+	themeCache      *ctheme.Theme
+	themeLoadErr    string
+	themeCodeBG     ui.Color
+	themeHasCodeBG  bool
+	themeMonoFont   string
+	themeBodyScale  float64
+	themeReloadTick int
+
+	// W07 login-launch registration; the manager is built once at boot and
+	// reconciled against the persisted preference on the real launch path.
+	autostartMgr *autostart.Manager
 }
 
 func newApp(root string) *app {
@@ -390,6 +425,7 @@ func newApp(root string) *app {
 	a.recentStore = &store
 	a.bootLibrary()
 	a.agent.init(root)
+	a.autostartMgr = autostart.Default()
 	return a
 }
 
@@ -605,6 +641,8 @@ func (a *app) open(f library.File) {
 	a.title = f.Title
 	a.rel = f.Rel
 	a.kind = f.Kind
+	a.htmlSource = false
+	a.folderOpen = false
 	a.err = ""
 	a.editing = false
 	a.mdSource = false
@@ -749,6 +787,12 @@ func (a *app) open(f library.File) {
 		a.initDtViewState(t)
 		a.dtPrepared = nil
 		a.dtBases = datatable.DiscoverBases(a.root)
+		a.recordDiskSig(f.Path)
+	case library.HTML:
+		// Read-only: keep the raw bytes for the source toggle, but show the
+		// de-tagged plain text first. No editor state is created, so nothing
+		// on this path can write the file back.
+		a.shown = htmltext.Extract(a.content)
 		a.recordDiskSig(f.Path)
 	}
 	a.commentThreads = a.loadComments(f)
@@ -1849,6 +1893,7 @@ func (a *app) treeRow(c *ui.Context, r treeRow, i int) {
 		a.selected = i
 		if r.node.dir {
 			a.toggleFolder(r.node.rel)
+			a.openFolder(r.node.rel)
 		} else if a.hasChildDoc(r.node.file.Path) {
 			a.toggleDocChildren(r.node.file.Path)
 		} else {
@@ -1963,6 +2008,10 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 			a.trashPane(c)
 			return
 		}
+		if a.folderOpen {
+			a.folderPage(c)
+			return
+		}
 		if !a.focus {
 			a.documentHeader(c)
 			a.spellBar(c)
@@ -1978,6 +2027,9 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 		switch a.kind {
 		case library.DataTable:
 			a.datatableView(c)
+			return
+		case library.HTML:
+			a.htmlView(c)
 			return
 		case library.Markdown:
 			a.renderCover(c)
@@ -2792,6 +2844,18 @@ func (a *app) documentHeader(c *ui.Context) {
 		}
 		if ui.Button(c, i18n.T("app.btnFocus")).Clicked() {
 			a.focus = true
+		}
+		if a.kind == library.HTML {
+			// The HTML view is read-only: no edit or save control appears.
+			// The only toggle switches between extracted text and raw source.
+			label := i18n.T("html.viewSource")
+			if a.htmlSource {
+				label = i18n.T("html.reading")
+			}
+			if ui.Button(c, label).Clicked() {
+				a.htmlSource = !a.htmlSource
+			}
+			ui.Text(c, i18n.T("html.readonlyReason")).FontSize(10.5).TextColor(t.TextMuted).MaxWidth(220)
 		}
 		if len(a.imagePaths()) > 0 {
 			if ui.Button(c, i18n.T("app.btnImage")).Clicked() {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/gexiaosen/gedit/internal/docxml"
+	"github.com/gexiaosen/gedit/internal/htmltext"
 	"github.com/gexiaosen/gedit/internal/i18n"
 	"github.com/gexiaosen/gedit/internal/library"
 )
@@ -106,6 +107,8 @@ func docSourceText(f library.File) string {
 		return stripFrontMatter(string(b))
 	case library.DocxXML:
 		return docxml.ReferencedText(string(b), f.Rel)
+	case library.HTML:
+		return htmltext.Extract(string(b))
 	}
 	return ""
 }
