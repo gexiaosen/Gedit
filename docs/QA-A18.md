@@ -175,3 +175,16 @@
 3. **G1 Vim `dd` 删行接入完整性**：检查 vim 输入事件是否漏接 KeyUp / 文本插入路径，确保 `dd` 整行删除无残留字符。证据 `17-vim-dd.png`、`logs/15-spell-vim-after-dd.md`。
 
 G2（i18n 字面量残留）建议随 0.2.1 收尾批次一并清理，但不阻塞主路径；G4 关窗驻留建议在托盘不可用平台补「最后窗口关闭即退出」兜底。
+
+## 5. 本轮修复（a18-fix）
+
+巡检后的修复已并入 master（提交 `9971723`），逐项对应：
+
+| 编号 | 修复 | 位置 | 验证 |
+|---|---|---|---|
+| S1 | ⌘Z 撤销后置脏并排队自动保存，撤销结果会落盘 | `app.go` `requestUndo` | `rich_undo_test.go` 增断言（撤销后 `dirty` 为真），`TestRichEditorUndoRevertsLastInput` 通过 |
+| S2 | 图片加载包一层守卫：解码失败或拿到 typed nil 位图/SVG 时按普通失败返回，渲染器画占位符而不是解引用空指针 | `app.go` `safeImages`，两处 `markdown.Options.LoadImage` 改用它 | 新增 `image_safe_test.go`（坏图/缺图报错、正常图可加载）；真实窗口 `docs/shots/qa-a18/40-corrupt-image-fixed.png` 显示占位块且进程存活 |
+| G1 | Normal/Visual 模式下未映射的按键不再落到编辑器，待定的 `d` 不会先被输入再被删 | `spell_vim.go` `vimTakeKey` | 新增 `vim_key_consume_test.go`（未映射键在 Normal 吞掉、Insert 放行；`dd` 删当前行不留残字） |
+| G4 | 托盘不可用时，最后一个窗口关闭即退出进程，避免驻留不可见的进程 | `windows.go` `closePrimaryWindow` | 代码审查 + 打包后手动关窗验证 |
+
+仍未修（记录在案）：G2 i18n 字面量残留（评论徽章、分屏/编辑/属性按钮、CLI 子命令帮助）、G3 词典漏判专有词、G5 10 万行 RSS 口径、P1–P4 观感项。
