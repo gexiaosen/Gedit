@@ -544,19 +544,23 @@ func (a *app) toggleReplyReaction(th *comment.Thread, replyIdx int, emoji string
 	a.flushComments()
 }
 
-// reactionChips draws aggregated emoji chips plus the unused picker emojis;
-// clicking a chip or picker emoji toggles the current reader's reaction.
+// reactionChips draws the fixed eight-emoji picker in picker order. Every
+// emoji shows its distinct-responder count and whether the current reader
+// reacted; chips wrap onto the next line instead of overflowing the panel.
 func (a *app) reactionChips(c *ui.Context, list []comment.Reaction, toggle func(emoji string)) {
-	counts := comment.CountReactions(list, a.prefs.AuthorName())
-	present := map[string]bool{}
+	who := a.prefs.AuthorName()
+	counts := comment.CountReactions(list, who)
+	by := map[string]comment.ReactionCount{}
 	for _, rc := range counts {
-		present[rc.Emoji] = true
-		if ui.Button(c, fmt.Sprintf("%s %d", rc.Emoji, rc.Count)).Clicked() {
-			toggle(rc.Emoji)
-		}
+		by[rc.Emoji] = rc
 	}
 	for _, emoji := range comment.AllowedReactions {
-		if !present[emoji] && ui.Button(c, emoji).Clicked() {
+		rc := by[emoji]
+		label := fmt.Sprintf("%s %d", emoji, rc.Count)
+		if rc.Mine {
+			label += " ✓"
+		}
+		if ui.Button(c, label).Clicked() {
 			toggle(emoji)
 		}
 	}
@@ -652,7 +656,7 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 		if quoteRow.Clicked() {
 			a.locateQuote(th)
 		}
-		ui.Row(c).Gap(4).Children(func() {
+		ui.Row(c).Gap(4).Wrap().Children(func() {
 			a.reactionChips(c, th.Reactions, func(emoji string) { a.toggleThreadReaction(th, emoji) })
 		})
 		for i := range th.Replies {
@@ -663,7 +667,7 @@ func (a *app) commentThreadCard(c *ui.Context, th *comment.Thread) {
 					ui.Text(c, commentTime(r.At)).FontSize(10).TextColor(semTextMuted(t))
 				})
 				ui.Text(c, r.Text).FontSize(12).MaxLines(6)
-				ui.Row(c).Gap(4).Children(func() {
+				ui.Row(c).Gap(4).Wrap().Children(func() {
 					a.reactionChips(c, r.Reactions, func(emoji string) { a.toggleReplyReaction(th, i, emoji) })
 				})
 			})

@@ -22,12 +22,15 @@ type PreparedView struct {
 
 // colKey is the parsed, comparison-ready value of one cell in a cached
 // column. The raw lower-cased text stays as the fallback comparison when a
-// cell does not parse as the column's declared type.
+// cell does not parse as the column's declared type. Parsed values are kept
+// by value with presence flags so a cached column does not pin a small heap
+// allocation per row.
 type colKey struct {
-	text string
-	num  *float64
-	when *time.Time
-	flag *bool
+	text   string
+	num    float64
+	when   *time.Time
+	flag   *bool
+	hasNum bool
 }
 
 // PreparedView applies the view definition to the table without copying
@@ -246,7 +249,7 @@ func makeColKey(cell string, typ FieldType) colKey {
 	switch typ {
 	case TypeNumber:
 		if f, err := strconv.ParseFloat(trimmed, 64); err == nil {
-			k.num = &f
+			k.num, k.hasNum = f, true
 		}
 	case TypeDate:
 		if when, ok := parseDate(trimmed); ok {
@@ -262,11 +265,11 @@ func makeColKey(cell string, typ FieldType) colKey {
 func (k colKey) cmp(b colKey, typ FieldType) int {
 	switch typ {
 	case TypeNumber:
-		if k.num != nil && b.num != nil {
+		if k.hasNum && b.hasNum {
 			switch {
-			case *k.num < *b.num:
+			case k.num < b.num:
 				return -1
-			case *k.num > *b.num:
+			case k.num > b.num:
 				return 1
 			}
 			return 0

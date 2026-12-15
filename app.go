@@ -717,7 +717,7 @@ func (a *app) open(f library.File) {
 	a.dtWorking = datatable.ViewMeta{}
 	a.dtViewPick = ""
 	a.dtCollapsed = map[string]bool{}
-	a.dtCalMonth = time.Now()
+	a.dtCalMonth = time.Time{}
 	a.dtCalSel = ""
 	a.dtFormIdx = 0
 	a.dtLocateKey = ""
