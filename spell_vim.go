@@ -101,21 +101,32 @@ func (a *app) activeSurface() surface {
 
 // --- spelling ---------------------------------------------------------------
 
+// spellLang resolves the checker language for the visible note: the front
+// matter override when the preference enables it, otherwise the global
+// SpellLang setting.
+func (a *app) spellLang() string {
+	if a.prefs.SpellLangFrontMatter {
+		return spell.ResolveLang(a.prefs.SpellLang, a.frontmatter)
+	}
+	return a.prefs.SpellLang
+}
+
 func (a *app) spellChecker() *spell.Checker {
 	if a.spellEngine == nil || a.spellRoot != a.root {
-		a.spellEngine = spell.New(a.prefs.SpellLang)
+		a.spellEngine = spell.New(a.spellLang())
 		if words, err := spell.LoadUserDictionary(spell.DictionaryPath(a.root)); err == nil {
 			a.spellEngine.SetUserWords(words)
 		}
 		a.spellRoot = a.root
 	}
-	a.spellEngine.SetLanguage(a.prefs.SpellLang)
+	a.spellEngine.SetLanguage(a.spellLang())
 	return a.spellEngine
 }
 
 // spellIssues returns the cached checker result for the visible document,
-// recomputing only when the text changed. The fallback plain text lets the
-// reader pane show a count even without an editable surface.
+// recomputing only when the text or the resolved language changed. The
+// fallback plain text lets the reader pane show a count even without an
+// editable surface.
 func (a *app) spellIssues() []spell.Issue {
 	if !a.prefs.SpellCheck {
 		a.spellCacheText = ""
@@ -125,13 +136,24 @@ func (a *app) spellIssues() []spell.Issue {
 	if s := a.activeSurface(); s != nil {
 		plain = s.plain()
 	}
-	if plain == a.spellCacheText {
+	cacheKey := plain + "\x00" + a.spellLang()
+	if cacheKey == a.spellCacheText {
 		return a.spellCacheIssues
 	}
-	a.spellCacheText = plain
+	a.spellCacheText = cacheKey
 	a.spellCacheIssues = a.spellChecker().Check(plain)
 	a.spellVersion++
 	return a.spellCacheIssues
+}
+
+// issueAt returns the index of the flagged word containing offset, or -1.
+func issueAt(issues []spell.Issue, offset int) int {
+	for i, is := range issues {
+		if offset >= is.Start && offset < is.End {
+			return i
+		}
+	}
+	return -1
 }
 
 // invalidateSpell forces the next spellIssues call to recheck the text, as
@@ -243,12 +265,33 @@ func (a *app) applySpellDiagnostics(st *editor.State) {
 		diags = append(diags, editor.Diagnostic{
 			Start:    is.Start,
 			End:      is.End,
-			Severity: editor.SeverityWarning,
+			Severity: editor.SeverityError,
 			Message:  i18n.T("sp.suspectTitle", map[string]any{"Word": is.Word}),
 			Source:   "spell",
 		})
 	}
 	st.SetDiagnostics(st.Buffer.Version(), diags)
+	st.OnHover = a.spellHover(st)
+}
+
+// spellHover selects the flagged word under the pointer and surfaces its
+// suggestions in the editor's hover card, mirroring the rich text wavy mark.
+func (a *app) spellHover(st *editor.State) func(editor.HoverRequest) {
+	return func(req editor.HoverRequest) {
+		issues := a.spellIssues()
+		idx := issueAt(issues, req.Offset)
+		if idx < 0 {
+			return
+		}
+		a.spellSel = idx
+		a.refreshSpellSuggestions()
+		is := issues[idx]
+		text := strings.Join(a.spellSuggest, ", ")
+		if text == "" {
+			text = is.Word
+		}
+		st.ShowHover(is.Start, is.End, text, nil)
+	}
 }
 
 // spellBar is the slim row above the editing area: the error count, jump

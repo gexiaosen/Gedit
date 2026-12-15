@@ -553,6 +553,49 @@ func (c *Checker) Suggest(word string, limit int) []string {
 	return res
 }
 
+// FrontMatterLang extracts the checker-language override from a document's
+// front matter. The keys spellLang and lang accept "en" or "zh"; quotes,
+// surrounding whitespace and other keys are ignored. An empty result means
+// the note does not override the global SpellLang preference.
+func FrontMatterLang(front string) string {
+	for _, line := range strings.Split(front, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, ":")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(strings.ToLower(key)) {
+		case "spelllang", "lang":
+			lang := normalizeLangValue(value)
+			if lang != "" {
+				return lang
+			}
+		}
+	}
+	return ""
+}
+
+// ResolveLang picks the checker language for one note: the front-matter
+// override when present, otherwise the persisted global preference.
+func ResolveLang(pref, front string) string {
+	if lang := FrontMatterLang(front); lang != "" {
+		return lang
+	}
+	return normalizeLangValue(pref)
+}
+
+func normalizeLangValue(v string) string {
+	v = strings.ToLower(strings.Trim(strings.TrimSpace(v), "\"' "))
+	switch v {
+	case "en", "zh":
+		return v
+	}
+	return ""
+}
+
 // DictionaryPath returns the per-library user dictionary beside the
 // preferences: <library>/.gedit/dictionary.txt.
 func DictionaryPath(root string) string {

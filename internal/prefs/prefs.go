@@ -58,6 +58,24 @@ const (
 	MinZoom     = 0.8
 	MaxZoom     = 1.6
 	ZoomStep    = 0.1
+
+	// Typography (Z10): paragraphGap is the blank line between two body
+	// paragraphs, in the theme's own spacing unit; headingScale multiplies
+	// the six built-in heading sizes before the body zoom applies, so zoom
+	// and the heading scale stay orthogonal.
+	DefaultParagraphGap = 0.55
+	MinParagraphGap     = 0.2
+	MaxParagraphGap     = 1.5
+	DefaultHeadingScale = 1.0
+	MinHeadingScale     = 0.8
+	MaxHeadingScale     = 1.4
+
+	// Emoji rendering style (A05): "native" draws the platform emoji font;
+	// "text" inserts the plain shortcode so a built-in text style stands in
+	// when the platform has no emoji face.
+	DefaultEmojiStyle = "native"
+	EmojiStyleNative  = "native"
+	EmojiStyleText    = "text"
 )
 
 // validPageWidths are the body widths in DIPs the page-width setting allows;
@@ -213,6 +231,26 @@ type Settings struct {
 	// itself lives outside the library; this preference remembers the intent
 	// so a move or reinstall can be reconciled on the next launch.
 	Autostart bool `json:"autostart"`
+
+	// SpellLangFrontMatter (Z06) lets a note override the checker language
+	// through its front matter (spellLang / lang); off follows SpellLang.
+	SpellLangFrontMatter bool `json:"spellLangFrontMatter"`
+
+	// CJKSpacing inserts a space between CJK characters and adjacent Latin
+	// letters or digits as text is normalized; AutoCalculate evaluates a
+	// trailing "=" arithmetic line and replaces it with the result (Z09).
+	CJKSpacing    bool `json:"cjkSpacing"`
+	AutoCalculate bool `json:"autoCalculate"`
+
+	// ParagraphGap and HeadingScale are the Z10 typography sliders; both are
+	// persisted and apply under, not instead of, BodyZoom.
+	ParagraphGap float64 `json:"paragraphGap"`
+	HeadingScale float64 `json:"headingScale"`
+
+	// EmojiStyle selects the A05 insertion/rendering style: native platform
+	// emoji glyphs, or the plain shortcode rendered with a built-in text
+	// style.
+	EmojiStyle string `json:"emojiStyle"`
 }
 
 // Default returns the factory settings.
@@ -238,6 +276,9 @@ func Default() Settings {
 		AutoPair:              DefaultAutoPair,
 		CodeWrapIndent:        DefaultCodeIndent,
 		BodyZoom:              DefaultZoom,
+		ParagraphGap:          DefaultParagraphGap,
+		HeadingScale:          DefaultHeadingScale,
+		EmojiStyle:            DefaultEmojiStyle,
 	}
 }
 
@@ -294,6 +335,12 @@ type rawSettings struct {
 	FolderSort            *string  `json:"folderSort"`
 	FolderSortDesc        *bool    `json:"folderSortDesc"`
 	Autostart             *bool    `json:"autostart"`
+	SpellLangFrontMatter  *bool    `json:"spellLangFrontMatter"`
+	CJKSpacing            *bool    `json:"cjkSpacing"`
+	AutoCalculate         *bool    `json:"autoCalculate"`
+	ParagraphGap          *float64 `json:"paragraphGap"`
+	HeadingScale          *float64 `json:"headingScale"`
+	EmojiStyle            *string  `json:"emojiStyle"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -422,6 +469,24 @@ func Load(root string) Settings {
 	if raw.Autostart != nil {
 		out.Autostart = *raw.Autostart
 	}
+	if raw.SpellLangFrontMatter != nil {
+		out.SpellLangFrontMatter = *raw.SpellLangFrontMatter
+	}
+	if raw.CJKSpacing != nil {
+		out.CJKSpacing = *raw.CJKSpacing
+	}
+	if raw.AutoCalculate != nil {
+		out.AutoCalculate = *raw.AutoCalculate
+	}
+	if raw.ParagraphGap != nil {
+		out.ParagraphGap = normalizeParagraphGap(*raw.ParagraphGap)
+	}
+	if raw.HeadingScale != nil {
+		out.HeadingScale = normalizeHeadingScale(*raw.HeadingScale)
+	}
+	if raw.EmojiStyle != nil {
+		out.EmojiStyle = normalizeEmojiStyle(*raw.EmojiStyle)
+	}
 	return out
 }
 
@@ -492,6 +557,12 @@ func (s Settings) Normalize() Settings {
 		FolderSort:            normalizeFolderSort(s.FolderSort),
 		FolderSortDesc:        s.FolderSortDesc,
 		Autostart:             s.Autostart,
+		SpellLangFrontMatter:  s.SpellLangFrontMatter,
+		CJKSpacing:            s.CJKSpacing,
+		AutoCalculate:         s.AutoCalculate,
+		ParagraphGap:          normalizeParagraphGap(s.ParagraphGap),
+		HeadingScale:          normalizeHeadingScale(s.HeadingScale),
+		EmojiStyle:            normalizeEmojiStyle(s.EmojiStyle),
 	}
 }
 
@@ -704,6 +775,28 @@ func normalizeFolderLayout(v string) string {
 		return v
 	}
 	return ""
+}
+
+func normalizeParagraphGap(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < MinParagraphGap || v > MaxParagraphGap {
+		return DefaultParagraphGap
+	}
+	return math.Round(v*20) / 20
+}
+
+func normalizeHeadingScale(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < MinHeadingScale || v > MaxHeadingScale {
+		return DefaultHeadingScale
+	}
+	return math.Round(v*20) / 20
+}
+
+func normalizeEmojiStyle(v string) string {
+	switch v {
+	case EmojiStyleNative, EmojiStyleText:
+		return v
+	}
+	return DefaultEmojiStyle
 }
 
 func normalizeFolderSort(v string) string {

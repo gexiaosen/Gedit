@@ -75,6 +75,19 @@ type Machine struct {
 
 	// anchor fixes the Visual selection; head moves with the motion keys.
 	anchor int
+	// visualKind distinguishes character-wise (0) and line-wise (1) Visual
+	// mode; Ctrl-V block-wise selection is not supported yet.
+	visualKind int
+
+	// lastAnchor / lastHead remember the previous Visual selection so gv
+	// restores it; lastVisual reports whether that pair is populated.
+	lastAnchor, lastHead int
+	lastVisual           bool
+
+	// imeComposing reports an active input-method composition. While it is
+	// on, Escape first cancels the composition instead of leaving Insert;
+	// Normal-mode operators still take their keys.
+	imeComposing bool
 
 	// Command is the app-level command the machine requests after Handle,
 	// one of "w", "q", "noh"; the app reads and clears it.
@@ -83,6 +96,22 @@ type Machine struct {
 	// command.
 	Msg string
 }
+
+// MacroSupported reports whether q/@ record and replay a macro. The machine
+// keeps the keys reserved and shows a status message instead; the app greys
+// the binding in the shortcut sheet and documents the limitation.
+const MacroSupported = false
+
+// macroDisabledMsg is the status message shown when the user presses q or @.
+const macroDisabledMsg = "宏录制暂未支持（q/@ 已置灰）"
+
+// SetIMEComposing records whether the active input method is composing
+// text. It lets Escape cancel the composition before it returns to Normal,
+// and keeps Normal-mode operators working while the IME is on.
+func (m *Machine) SetIMEComposing(on bool) { m.imeComposing = on }
+
+// VisualKind reports the active Visual mode: 0 character-wise, 1 line-wise.
+func (m *Machine) VisualKind() int { return m.visualKind }
 
 func (m *Machine) setYank(text string, linewise bool) {
 	m.yank, m.linewise, m.yankDirty = text, linewise, true
@@ -120,6 +149,7 @@ func (m *Machine) Reset() {
 	m.cmdKind = 0
 	m.Command = ""
 	m.Msg = ""
+	m.match = -1
 }
 
 // Label is the status-bar mode label, as Vim shows it: "-- NORMAL --".
@@ -128,6 +158,9 @@ func (m *Machine) Label() string {
 	case Insert:
 		return "-- INSERT --"
 	case Visual:
+		if m.visualKind == 1 {
+			return "-- VISUAL LINE --"
+		}
 		return "-- VISUAL --"
 	case CmdLine:
 		return "-- CMDLINE --"
@@ -144,6 +177,12 @@ func (m *Machine) Handle(k Key, b Buffer) (took bool) {
 	switch m.Mode {
 	case Insert:
 		if k.Name == "Escape" {
+			// An active IME composition is cancelled first; a second
+			// Escape (or Escape with no composition) leaves Insert.
+			if m.imeComposing {
+				m.imeComposing = false
+				return true
+			}
 			m.Mode = Normal
 			m.pending = ""
 			return true
@@ -235,7 +274,18 @@ func (m *Machine) normal(k Key, b Buffer) bool {
 		b.Undo()
 	case 'v':
 		m.anchor = caret(b)
+		m.visualKind = 0
 		m.Mode = Visual
+	case 'V':
+		m.enterLineVisual(b)
+	case '*':
+		m.searchWord(b, false)
+	case '#':
+		m.searchWord(b, true)
+	case 'q', '@':
+		// Macros are reserved but not implemented: the key is consumed and
+		// the status line explains, instead of falling through to the editor.
+		m.Msg = macroDisabledMsg
 	case 'J':
 		m.joinLines(b)
 	case '~':
@@ -272,8 +322,11 @@ func (m *Machine) operatorSecond(r rune, b Buffer) bool {
 	m.pending = ""
 	switch pending {
 	case "g":
-		if r == 'g' {
+		switch r {
+		case 'g':
 			m.move(b, 0, false)
+		case 'v':
+			m.reselectVisual(b)
 		}
 		return true
 	case ">":
@@ -413,6 +466,7 @@ func (m *Machine) visual(k Key, b Buffer) bool {
 	head := caret(b)
 	switch k.Name {
 	case "Escape":
+		m.saveLastVisual(head)
 		m.Mode = Normal
 		return true
 	}
@@ -431,21 +485,107 @@ func (m *Machine) visual(k Key, b Buffer) bool {
 		head = wordPrev(t, head)
 	case 'e':
 		head = wordEnd(t, head)
+	case 'V':
+		if m.visualKind == 1 {
+			m.enterCharVisual(b)
+		} else {
+			m.enterLineVisual(b)
+		}
+		return true
 	case 'v':
+		m.saveLastVisual(head)
 		m.Mode = Normal
 		return true
 	case 'y':
-		m.yankRange(b, m.anchor, head, false)
+		m.yankRange(b, m.anchor, head, m.visualKind == 1)
+		m.saveLastVisual(head)
 		m.Mode = Normal
 		return true
 	case 'd', 'x':
-		m.deleteRange(b, m.anchor, head, false)
+		m.deleteRange(b, m.anchor, head, m.visualKind == 1)
+		m.saveLastVisual(head)
 		m.Mode = Normal
 		return true
 	}
 	head = clamp(head, 0, len([]rune(t)))
+	if m.visualKind == 1 {
+		a, z := lineRange(t, m.anchor, head)
+		m.anchor, head = a, z
+	}
 	b.SetCaret(m.anchor, head)
 	return true
+}
+
+// enterLineVisual switches to line-wise Visual from the caret line outward.
+func (m *Machine) enterLineVisual(b Buffer) {
+	t := text(b)
+	head := caret(b)
+	m.anchor = lineStart(t, head)
+	m.visualKind = 1
+	m.Mode = Visual
+	b.SetCaret(m.anchor, lineEnd(t, head))
+}
+
+// enterCharVisual switches back to character-wise Visual at the caret.
+func (m *Machine) enterCharVisual(b Buffer) {
+	m.anchor = caret(b)
+	m.visualKind = 0
+	m.Mode = Visual
+	b.SetCaret(m.anchor, m.anchor)
+}
+
+// saveLastVisual remembers the current selection for gv, if it spans any
+// character or whole line.
+func (m *Machine) saveLastVisual(head int) {
+	a, z := order(m.anchor, head)
+	if a != z {
+		m.lastAnchor, m.lastHead, m.lastVisual = a, z, true
+	}
+}
+
+// reselectVisual restores the selection gv remembers; without one it reports
+// a status message and stays in Normal.
+func (m *Machine) reselectVisual(b Buffer) {
+	if !m.lastVisual {
+		m.Msg = "没有上次选择"
+		return
+	}
+	m.Mode = Visual
+	m.anchor = m.lastAnchor
+	m.visualKind = 0
+	b.SetCaret(m.lastAnchor, m.lastHead)
+}
+
+// lineRange expands a visual selection to the full lines holding a and z,
+// swallowing the trailing newline like Vim's line-wise motion.
+func lineRange(t string, a, z int) (int, int) {
+	r := []rune(t)
+	a = lineStart(t, a)
+	z = lineEnd(t, z)
+	if z < len(r) {
+		z++
+	}
+	return a, z
+}
+
+// searchWord searches the word under the caret, as Vim's * and # do.
+func (m *Machine) searchWord(b Buffer, backward bool) {
+	t := text(b)
+	r := []rune(t)
+	head := caret(b)
+	ws, we := wordBounds(r, head)
+	if ws >= we {
+		return
+	}
+	m.lastSearch = string(r[ws:we])
+	m.backward = backward
+	from := head
+	if backward {
+		from--
+	} else {
+		from = we
+	}
+	m.searchFrom(b, from, backward)
 }
 
 // --- CmdLine ----------------------------------------------------------------
@@ -514,7 +654,15 @@ func (m *Machine) repeatSearch(b Buffer, opposite bool) {
 		backward = !backward
 	}
 	head := caret(b)
-	if backward {
+	if m.match >= 0 {
+		// Advance past the current match so n/N repeat to the next or
+		// previous occurrence instead of matching the same one again.
+		if backward {
+			head = m.match - 1
+		} else {
+			head = m.match + len([]rune(m.lastSearch))
+		}
+	} else if backward {
 		head--
 	} else {
 		head++
@@ -544,6 +692,8 @@ func (m *Machine) searchFrom(b Buffer, from int, backward bool) {
 	if idx >= 0 {
 		m.match = idx
 		b.SetCaret(idx, idx)
+	} else {
+		m.match = -1
 	}
 }
 

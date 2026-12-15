@@ -218,21 +218,23 @@ func (a *app) appearancePanel(c *ui.Context) {
 			a.prefs.TabWidth = tabWidthChoices[a.tabWidthChoice]
 			a.commitAppearance()
 		}
-		editorSwitch := func(label string, value *bool) {
+		editorSwitch := func(label, key string, value *bool) {
 			ui.Row(c).Gap(12).Children(func() {
 				ui.Text(c, label).Grow(1)
+				ui.Text(c, rangeLabel(key)).FontSize(10).TextColor(c.Theme().TextMuted).Width(72)
 				sw := ui.Switch(c, value).Label(label)
 				if sw.Changed() {
 					a.commitAppearance()
 				}
 			})
 		}
-		editorSwitch(i18n.T("ed.smartPunct"), &a.prefs.SmartPunctuation)
-		editorSwitch(i18n.T("ed.softWrap"), &a.prefs.SoftWrap)
-		editorSwitch(i18n.T("ed.autoPair"), &a.prefs.AutoPair)
-		editorSwitch(i18n.T("ed.codeWrapIndent"), &a.prefs.CodeWrapIndent)
-		editorSwitch(i18n.T("ed.pastePlain"), &a.prefs.PastePlainText)
-		ui.Text(c, i18n.T("ed.sourceOnly")).FontSize(10.5).TextColor(c.Theme().TextMuted)
+		editorSwitch(i18n.T("ed.smartPunct"), "smartPunctuation", &a.prefs.SmartPunctuation)
+		editorSwitch(i18n.T("ed.softWrap"), "softWrap", &a.prefs.SoftWrap)
+		editorSwitch(i18n.T("ed.autoPair"), "autoPair", &a.prefs.AutoPair)
+		editorSwitch(i18n.T("ed.codeWrapIndent"), "codeWrapIndent", &a.prefs.CodeWrapIndent)
+		editorSwitch(i18n.T("ed.pastePlain"), "pastePlainText", &a.prefs.PastePlainText)
+		editorSwitch(i18n.T("ed.cjkSpacing"), "cjkSpacing", &a.prefs.CJKSpacing)
+		editorSwitch(i18n.T("ed.autoCalculate"), "autoCalculate", &a.prefs.AutoCalculate)
 
 		ui.Text(c, i18n.T("ap.zoom")).FontSize(12).Bold()
 		ui.Row(c).Gap(12).Children(func() {
@@ -242,31 +244,12 @@ func (a *app) appearancePanel(c *ui.Context) {
 			}
 		})
 
-		a.customThemePanel(c)
+		a.themePanelV2(c)
 		a.autostartPanel(c)
 		a.snapshotPolicyPanel(c)
 		a.quickNoteSettingsPanel(c)
 
-		ui.Text(c, i18n.T("ap.uiFont")).FontSize(12).Bold()
-		uiFont := fontDisplay(a.prefs.UIFont)
-		if ui.Combobox(c, &uiFont, fontOptions(prefs.CommonFontsProportional)).Label(i18n.T("ap.uiFont")).Changed() {
-			a.prefs.UIFont = fontFromDisplay(uiFont)
-			a.commitAppearance()
-		}
-
-		ui.Text(c, i18n.T("ap.bodyFont")).FontSize(12).Bold()
-		bodyFont := fontDisplay(a.prefs.BodyFont)
-		if ui.Combobox(c, &bodyFont, fontOptions(prefs.CommonFontsProportional)).Label(i18n.T("ap.bodyFont")).Changed() {
-			a.prefs.BodyFont = fontFromDisplay(bodyFont)
-			a.commitAppearance()
-		}
-
-		ui.Text(c, i18n.T("ap.monoFont")).FontSize(12).Bold()
-		monoFont := fontDisplay(a.prefs.MonoFont)
-		if ui.Combobox(c, &monoFont, fontOptions(prefs.CommonFontsMono)).Label(i18n.T("ap.monoFont")).Changed() {
-			a.prefs.MonoFont = fontFromDisplay(monoFont)
-			a.commitAppearance()
-		}
+		a.fontPanel(c)
 		if i18n.Active() == "zh-Hans" && nonCJKSelected(a.prefs.UIFont, a.prefs.BodyFont) {
 			ui.Text(c, i18n.T("ap.fontCjkMissing")).FontSize(10.5).TextColor(c.Theme().TextMuted)
 		}
@@ -280,6 +263,20 @@ func (a *app) appearancePanel(c *ui.Context) {
 		ui.Text(c, i18n.T("ap.codeHighlight")).FontSize(12).Bold()
 		if highlight := ui.Switch(c, &a.prefs.HighlightFollowTheme).Label(i18n.T("ap.highlightFollowTheme")); highlight.Changed() {
 			a.commitAppearance()
+		}
+
+		ui.Text(c, i18n.T("em.title")).FontSize(12).Bold()
+		emojiStyle := ui.Segmented(c, &a.emojiStyleChoice, i18n.T("em.styleNative"), i18n.T("em.styleText")).FillEqually()
+		if emojiStyle.Changed() {
+			if a.emojiStyleChoice == 1 {
+				a.prefs.EmojiStyle = prefs.EmojiStyleText
+			} else {
+				a.prefs.EmojiStyle = prefs.EmojiStyleNative
+			}
+			a.commitAppearance()
+		}
+		if ui.Button(c, i18n.T("em.openPicker")).Clicked() {
+			a.emojiPickerOpen = true
 		}
 
 		ui.Text(c, i18n.T("ap.fontSize")).FontSize(12).Bold()
@@ -302,6 +299,8 @@ func (a *app) appearancePanel(c *ui.Context) {
 			a.prefs.PageWidth = pageWidthChoices[a.pageChoice]
 			a.commitAppearance()
 		}
+
+		a.typographyPanel(c)
 
 		ui.Row(c).Gap(12).Children(func() {
 			ui.Text(c, i18n.T("ap.typewriter")).Grow(1)
@@ -335,6 +334,13 @@ func (a *app) appearancePanel(c *ui.Context) {
 			}
 			a.commitAppearance()
 		}
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, i18n.T("ed.spellFrontMatter")).Grow(1)
+			fm := ui.Switch(c, &a.prefs.SpellLangFrontMatter).Label(i18n.T("ed.spellFrontMatter"))
+			if fm.Changed() {
+				a.commitAppearance()
+			}
+		})
 
 		ui.Text(c, i18n.T("ap.vimKeys")).FontSize(12).Bold()
 		ui.Row(c).Gap(12).Children(func() {
@@ -397,7 +403,7 @@ func buildMarkdownTheme(t *ui.Theme, s prefs.Settings) *markdown.Theme {
 	th.FontSize = float32(s.FontSize * s.BodyZoom)
 	th.LineHeight = float32(s.LineHeight)
 	th.CodeSize = 0.9
-	th.BlockSpacing = 0.9
+	th.BlockSpacing = float32(s.ParagraphGap)
 	th.Font = resolveFamily(s.BodyFont)
 	th.CodeFont = resolveFamily(s.MonoFont)
 	th.CodeColors = codeTheme(t, key, s.HighlightFollowTheme)
@@ -436,6 +442,11 @@ func buildMarkdownTheme(t *ui.Theme, s prefs.Settings) *markdown.Theme {
 		{Size: 1.0, Weight: 600, Top: 0.9, Bottom: 0.2},
 		{Size: 0.92, Weight: 600, Top: 0.8, Bottom: 0.2},
 	}
+	// Heading scale multiplies the built-in heading ratios; the body zoom
+	// multiplies the base font size downstream, so the two stay orthogonal.
+	for i := range th.Headings {
+		th.Headings[i].Size *= float32(s.HeadingScale)
+	}
 	return th
 }
 
@@ -444,7 +455,7 @@ func buildRichtextTheme(t *ui.Theme, s prefs.Settings) *richtext.Theme {
 	th.Padding = [2]float32{0, 0}
 	th.CodeBlockRadius = 0.35
 	th.CodeBlockPadding = [2]float32{0.85, 0.55}
-	th.ParagraphSpacing = 0.55
+	th.ParagraphSpacing = float32(s.ParagraphGap)
 	th.Indent = 1.55
 	th.CodeFont = resolveFamily(s.MonoFont)
 	switch themeKey(s.Theme) {
