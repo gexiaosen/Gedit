@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -14,6 +16,9 @@ import (
 // SourceSiyuan identifies a SiYuan Note workspace: a conf/ configuration
 // directory next to a data/ directory whose .sy files hold JSON block trees.
 const SourceSiyuan Source = 100
+
+// siyuanIDPattern matches a SiYuan block id used as a file name.
+var siyuanIDPattern = regexp.MustCompile(`^\d{14}-[0-9a-z]{7}$`)
 
 // SiyuanFailure records one document or attachment the import could not
 // process. A bad .sy file never aborts the whole import; it lands here with
@@ -68,6 +73,7 @@ func ImportSiyuan(srcRoot, dstRoot string, apply bool) (SiyuanReport, error) {
 	}
 
 	dataRoot := filepath.Join(srcRoot, "data")
+	notebookNames := loadSiyuanNotebooks(srcRoot)
 	docs, assets, others, failed := collectSiyuanEntries(dataRoot)
 
 	// Resize attachments first so document Markdown can point at their final
@@ -100,7 +106,7 @@ func ImportSiyuan(srcRoot, dstRoot string, apply bool) (SiyuanReport, error) {
 		}
 		md = rewriteSiyuanAssets(md, assetPlans)
 		md = withSiyuanTitle(md, doc.Title)
-		destRel := strings.TrimSuffix(rel, filepath.Ext(rel)) + ".md"
+		destRel := siyuanDestRel(rel, doc.Title, notebookNames)
 		destRel = sanitizeRel(destRel)
 		final, err := uniquePath(filepath.Join(dstRoot, filepath.FromSlash(destRel)))
 		if err != nil {
@@ -287,6 +293,15 @@ func renderSiyuanDoc(path string) (*syDoc, string, []string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, "", nil, err
+	}
+	// A real workspace only ever writes the NodeDocument array shape, which
+	// needs its own converter; the legacy lowercase reader stays as a fallback
+	// for hand-written or exported JSON.
+	if title, md, unsupported, ok, _ := convertSiyuanReal(data); ok {
+		if md != "" {
+			md += "\n"
+		}
+		return &syDoc{Title: title}, md, unsupported, nil
 	}
 	doc, err := parseSiyuan(data)
 	if err != nil {
@@ -648,4 +663,29 @@ func writeSiyuanReport(dstRoot string, rep SiyuanReport) (string, error) {
 	}
 	rel, _ := filepath.Rel(dstRoot, path)
 	return filepath.ToSlash(rel), nil
+}
+
+// siyuanDestRel decides the destination path for one imported document. Real
+// workspaces name files by block id and keep the title in Properties, so the
+// title is a far better file name; the notebook id in the first path segment
+// becomes the notebook name when conf/conf.json knows it.
+func siyuanDestRel(rel, title string, notebooks map[string]string) string {
+	rel = filepath.ToSlash(rel)
+	dir, base := path.Split(rel)
+	stem := strings.TrimSuffix(base, path.Ext(base))
+	if t := strings.TrimSpace(title); t != "" {
+		// A SiYuan id is 14 digits, a dash and a 7 character suffix; only then
+		// does the title replace it, so exported/legacy files keep their name.
+		if siyuanIDPattern.MatchString(stem) {
+			stem = t
+		}
+	}
+	if dir != "" && len(notebooks) > 0 {
+		parts := strings.SplitN(strings.TrimSuffix(dir, "/"), "/", 2)
+		if name, ok := notebooks[parts[0]]; ok && name != "" {
+			parts[0] = name
+			dir = strings.Join(parts, "/") + "/"
+		}
+	}
+	return dir + stem + ".md"
 }

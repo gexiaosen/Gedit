@@ -17,7 +17,37 @@ gedit import siyuan <工作空间> --dest <库> [--dry-run|--apply] [--json]
 默认 dry-run，只统计预览不写盘；`--apply` 才复制文档、附件并生成报告。GUI
 「导入」菜单新增「思源笔记…」，直接按 apply 执行。
 
-### 块树 → Markdown 规则
+### 真实工作空间格式（v0.2.2 起）
+
+真实思源工作空间写出的 `.sy` 是**块数组**，首个元素是 `NodeDocument`，字段为 PascalCase
+（`Type` / `Children` / `Data` / `Properties` / `HeadingLevel` / `ListData`）。这条路径由
+`internal/importer/siyuan_real.go` 单独处理，与上面小写字段的兼容读取并存：
+
+| 真实块类型 | Markdown 输出 |
+| --- | --- |
+| `NodeDocument` | 展开 `Children`，`Properties.title` 作为标题 |
+| `NodeHeading` | 按 `HeadingLevel` 输出 `#`…`######` |
+| `NodeParagraph` | 段落文本 |
+| `NodeList` + `NodeListItem` | `ListData.Typ == "o"` 出有序列表，否则无序；嵌套按层级缩进 |
+| `NodeCodeBlock` | 围栏代码块，语言取 `Properties.language` |
+| `NodeBlockquote` | 每行 `> ` |
+| `NodeTable` / `NodeTableRow` / `NodeTableCell` | GFM 表格，首行作表头，单元格内多块拼一行 |
+| `NodeMathBlock` | `$$ … $$` |
+| `NodeImage` / `NodeAttachment` | `![title](src)` / `[title](src)` |
+| `NodeThematicBreak` | `---` |
+| `NodeHTMLBlock` | 原样保留 |
+| `NodeSuperBlock` / `NodeVideoBlock` 等 | 展开子块 / 降级为链接 |
+| `NodeAttributeView`（数据库） | 不导入正文，仅记入报告的「未识别块类型」 |
+
+导入时的命名规则：文档文件名由 14 位块 ID 改用 `Properties.title`（非 ID 形态的文件名保持
+原样）；`data/<笔记本ID>/…` 的第一段在 `conf/conf.json` 能查到笔记本名时换成笔记
+本名。内联块引用 `((id "锚文本"))` 保留锚文本、丢掉 ID。
+
+已验证：用真实形态的工作空间（`conf/conf.json` + `data/<笔记本ID>/<文档ID>.sy`）跑
+`--apply`，产出 `<库>/工作笔记/<标题>.md`，标题层级、有序/嵌套列表、代码块、GFM 表格、
+引用、公式、图片链接均按上表还原。
+
+### 块树 → Markdown 规则（兼容读取）
 
 | .sy 块类型 | Markdown 输出 |
 | --- | --- |
