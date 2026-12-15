@@ -72,6 +72,10 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdTable(args)
 	case "migrate":
 		return c.cmdMigrate(args)
+	case "mcp":
+		return c.cmdMcp(args)
+	case "agent":
+		return c.cmdAgent(args)
 	default:
 		fmt.Fprintf(stderr, "未知命令: %s\n\n", cmd)
 		printHelp(stderr)
@@ -157,6 +161,11 @@ func printHelp(w io.Writer) {
   table views <相对路径>       列出已保存的视图；--json 输出视图定义
   table view <相对路径> <名称> 按视图输出记录（分组、排序、公式值）；--json 结构化输出
   migrate [--dry-run|--apply] 检查旧版库结构并输出迁移计划；--apply 先备份再原子改写
+  mcp list                      列出 MCP 服务器、连接状态与工具数量
+  mcp call <服务器> <工具> --args '<json>'
+                                调用 MCP 服务器工具，返回结果文本
+  agent run <动作> [--dry-run|--apply] [--args '<json>']
+                                运行内置 Agent 动作；默认 dry-run 预览，--apply 落盘并写历史
 
 全局参数:
   --library <目录>, -L <目录>  文档库目录（或环境变量 GEDIT_LIBRARY）；
