@@ -184,6 +184,81 @@ func SanitizeFreeText(s string) string {
 // BoolPtr returns a tri-state pointer for an explicit boolean.
 func BoolPtr(v bool) *bool { return &v }
 
+// CodeEmpty reports whether the code metadata carries nothing worth saving.
+func CodeEmpty(m Code) bool {
+	return m.Caption == "" && m.Label == "" && !m.Wrap && !m.LineNumbers
+}
+
+// TableEmpty reports whether the table metadata carries nothing worth saving.
+func TableEmpty(m Table) bool {
+	return m.Caption == "" && m.Header == nil && len(m.Cols) == 0 && len(m.Cells) == 0
+}
+
+// ImageEmpty reports whether the image metadata carries nothing worth saving.
+func ImageEmpty(m Image) bool {
+	return m.Width == "" && m.Align == "" && m.Caption == "" && len(m.Crop) == 0 && m.Remote == nil
+}
+
+// EncodeIf renders the metadata comment only when the payload is non-empty;
+// an empty block keeps plain GFM without a gedit comment.
+func EncodeIf(kind string, v any, empty bool) (string, bool) {
+	if empty {
+		return "", false
+	}
+	line, err := Encode(kind, v)
+	if err != nil {
+		return "", false
+	}
+	return line, true
+}
+
+// backgroundTokens maps Quiet's light color names to the CSS hex used when
+// the standalone HTML renderer paints a cell background. It mirrors
+// internal/docxml/colors.go without importing the UI package.
+var backgroundTokens = map[string]string{
+	"red":          "#dc2626",
+	"orange":       "#ea580c",
+	"yellow":       "#ca8a04",
+	"green":        "#16a34a",
+	"blue":         "#2563eb",
+	"purple":       "#7c3aed",
+	"gray":         "#6b7280",
+	"light-red":    "#fecaca",
+	"light-orange": "#fed7aa",
+	"light-yellow": "#fef08a",
+	"light-green":  "#bbf7d0",
+	"light-blue":   "#bfdbfe",
+	"light-purple": "#ddd6fe",
+	"light-gray":   "#e5e7eb",
+}
+
+// BackgroundCSS resolves a stored cell background to a CSS color. A theme
+// token maps to its hex; a sanitized #rrggbb passes through; anything else
+// returns "", leaving the theme default.
+func BackgroundCSS(bg string) string {
+	bg = strings.TrimSpace(bg)
+	if bg == "" {
+		return ""
+	}
+	if strings.HasPrefix(bg, "#") {
+		if len(bg) == 7 || len(bg) == 4 {
+			return bg
+		}
+		return ""
+	}
+	return backgroundTokens[bg]
+}
+
+// IsRemoteURL reports whether url points at an http/https/data remote image,
+// as opposed to a library-relative or absolute local file.
+func IsRemoteURL(url string) bool {
+	u := strings.TrimSpace(url)
+	if strings.HasPrefix(u, "data:") {
+		return true
+	}
+	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
+}
+
 // --- comment codec ----------------------------------------------------------
 
 func validKind(kind string) bool {
@@ -217,10 +292,13 @@ func Parse(line string) (kind, payload string, ok bool) {
 	}
 	body := strings.TrimSuffix(strings.TrimPrefix(s, "<!-- gedit:"), "-->")
 	body = strings.TrimSpace(body)
-	k, p, found := strings.Cut(body, " ")
-	k = strings.TrimSpace(k)
-	p = strings.TrimSpace(p)
-	if !found || !validKind(k) || p == "" {
+	space := strings.Index(body, " ")
+	if space < 0 {
+		return "", "", false
+	}
+	k := strings.TrimSpace(body[:space])
+	p := strings.TrimSpace(body[space+1:])
+	if !validKind(k) || p == "" {
 		return "", "", false
 	}
 	return k, p, true

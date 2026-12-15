@@ -44,6 +44,7 @@ var calloutPresets = []calloutPreset{
 var imgProps = struct {
 	open                       bool
 	caption                    string
+	at                         *richtext.Attachment
 	meta                       *docxml.BlockMeta
 	cropL, cropT, cropR, cropB string
 	remoteSet                  bool
@@ -157,6 +158,7 @@ func (a *app) imagePropsButton(c *ui.Context) {
 	if btn.Clicked() {
 		if !disabled {
 			imgProps.meta = meta
+			imgProps.at = at
 			imgProps.caption = meta.Attrs["caption"]
 			imgProps.cropL, imgProps.cropT, imgProps.cropR, imgProps.cropB = cropPercentFields(meta.Attrs["crop"])
 			switch meta.Attrs["remote"] {
@@ -214,9 +216,22 @@ func (a *app) imagePropsButton(c *ui.Context) {
 					imgProps.remoteSet, imgProps.remoteOff = true, true
 				}
 			})
+			if imgProps.at != nil && richmeta.IsRemoteURL(imgProps.at.URL) {
+				if ui.Button(c, i18n.T("rb.remoteLoadOnce")).FontSize(11).Clicked() {
+					if a.remoteOnce == nil {
+						a.remoteOnce = map[string]bool{}
+					}
+					a.remoteOnce[imgProps.at.URL] = true
+					if a.loadRemoteImage(imgProps.at, imgProps.at.URL) {
+						a.reloadRichImages()
+					} else {
+						a.status = i18n.T("rb.remoteLoadFailed")
+					}
+				}
+			}
 		})
 	})
-	if imgProps.meta != nil {
+	if imgProps.open && imgProps.meta != nil {
 		imgProps.meta.SetAttr("caption", strings.TrimSpace(imgProps.caption))
 		imgProps.meta.SetAttr("crop", cropAttrFromFields(imgProps.cropL, imgProps.cropT, imgProps.cropR, imgProps.cropB))
 		if !imgProps.remoteSet {
@@ -226,7 +241,7 @@ func (a *app) imagePropsButton(c *ui.Context) {
 		} else {
 			imgProps.meta.SetAttr("remote", "true")
 		}
-		a.markXMLDirty()
+		a.markDirty()
 	}
 }
 
@@ -773,7 +788,7 @@ func (a *app) codePropsButton(c *ui.Context) {
 
 // caretAttachment returns the attachment at or before the caret, if any.
 func (a *app) caretAttachment() *richtext.Attachment {
-	doc := a.xmlRich
+	doc := a.activeRichDoc()
 	if doc == nil {
 		return nil
 	}

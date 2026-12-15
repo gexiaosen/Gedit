@@ -631,5 +631,13 @@
   "rb.stateDefault": "Default",
   "rb.stateOn": "On",
   "rb.stateOff": "Off",
-  "rb.remoteLoad": "Load image"
+  "rb.remoteLoad": "Always load",
+  "rb.bgNone": "No background",
+  "rb.valignTop": "Top",
+  "rb.valignMiddle": "Middle",
+  "rb.valignBottom": "Bottom",
+  "rb.remoteClosed": "Remote image disabled",
+  "rb.remoteLoadOnce": "Load once",
+  "rb.remoteLoadFailed": "Failed to load remote image",
+  "rb.tableColWidths": "Column widths (comma separated)"
 }

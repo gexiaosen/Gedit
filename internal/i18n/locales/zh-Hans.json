@@ -631,5 +631,13 @@
   "rb.stateDefault": "默认",
   "rb.stateOn": "开",
   "rb.stateOff": "关",
-  "rb.remoteLoad": "加载图片"
+  "rb.remoteLoad": "始终加载",
+  "rb.bgNone": "无底色",
+  "rb.valignTop": "顶部",
+  "rb.valignMiddle": "居中",
+  "rb.valignBottom": "底部",
+  "rb.remoteClosed": "远程图片已关闭",
+  "rb.remoteLoadOnce": "本次加载",
+  "rb.remoteLoadFailed": "远程图片加载失败",
+  "rb.tableColWidths": "列宽（逗号分隔）"
 }

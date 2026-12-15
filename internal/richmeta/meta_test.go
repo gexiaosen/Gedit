@@ -1,6 +1,7 @@
 package richmeta
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -209,5 +210,64 @@ func TestNormalizeValidation(t *testing.T) {
 func TestSanitizeFreeText(t *testing.T) {
 	if got := SanitizeFreeText(" 标题--第二行\n  内容 "); got != "标题-第二行 内容" {
 		t.Fatalf("sanitize = %q", got)
+	}
+}
+
+func TestEmptyPredicates(t *testing.T) {
+	if !CodeEmpty(Code{}) || !TableEmpty(Table{}) || !ImageEmpty(Image{}) {
+		t.Fatal("zero metadata must count as empty")
+	}
+	if CodeEmpty(Code{Caption: "x"}) || TableEmpty(Table{Caption: "x"}) || ImageEmpty(Image{Width: "120"}) {
+		t.Fatal("any field must make metadata non-empty")
+	}
+	header := BoolPtr(false)
+	if TableEmpty(Table{Header: header}) {
+		t.Fatal("explicit header=false is non-empty tri-state metadata")
+	}
+}
+
+func TestBackgroundCSS(t *testing.T) {
+	cases := map[string]string{
+		"light-red": "#fecaca",
+		"#abc":      "#abc",
+		"#aabbcc":   "#aabbcc",
+		"unknown":   "",
+		"":          "",
+		"#12":       "",
+	}
+	for in, want := range cases {
+		if got := BackgroundCSS(in); got != want {
+			t.Errorf("BackgroundCSS(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestParsePreservesSpacesInJSON(t *testing.T) {
+	line := `<!-- gedit:table {"caption":"x", "cols":["120", "160"]} -->`
+	k, p, ok := Parse(line)
+	if !ok || k != "table" || p != `{"caption":"x", "cols":["120", "160"]}` {
+		t.Fatalf("Parse = %q, %q, %v", k, p, ok)
+	}
+	var m Table
+	if err := json.Unmarshal([]byte(p), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Caption != "x" || len(m.Cols) != 2 {
+		t.Fatalf("decoded table = %+v", m)
+	}
+}
+
+func TestIsRemoteURL(t *testing.T) {
+	remote := []string{"https://example.com/a.png", "http://127.0.0.1/x", "data:image/png;base64,xx"}
+	local := []string{".assets/a.png", "/tmp/a.png", "file:///tmp/a.png", "a.png"}
+	for _, u := range remote {
+		if !IsRemoteURL(u) {
+			t.Errorf("%q should be remote", u)
+		}
+	}
+	for _, u := range local {
+		if IsRemoteURL(u) {
+			t.Errorf("%q should be local", u)
+		}
 	}
 }

@@ -631,5 +631,13 @@
   "rb.stateDefault": "既定",
   "rb.stateOn": "オン",
   "rb.stateOff": "オフ",
-  "rb.remoteLoad": "画像を読み込む"
+  "rb.remoteLoad": "常に読み込む",
+  "rb.bgNone": "底色なし",
+  "rb.valignTop": "上",
+  "rb.valignMiddle": "中央",
+  "rb.valignBottom": "下",
+  "rb.remoteClosed": "リモート画像は無効",
+  "rb.remoteLoadOnce": "今回のみ読み込み",
+  "rb.remoteLoadFailed": "リモート画像の読み込みに失敗",
+  "rb.tableColWidths": "列幅（カンマ区切り）"
 }

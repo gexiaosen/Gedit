@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/i18n"
 )
 
 // TestRichP1Screenshots captures one window per P1 block capability:
@@ -44,17 +46,24 @@ func TestRichP1Screenshots(t *testing.T) {
 <pre lang="go" caption="启动脚本" label="startup" wrap="true" line-numbers="true"><code>func main() {
 \tfmt.Println("ready")
 }</code></pre>`,
-		"p1-table.xml": `<title>P1 Table</title>
-<table caption="项目清单"><colgroup><col width="120"/><col width="160"/></colgroup><thead><tr><th><p>名称</p></th><th><p>状态</p></th></tr></thead><tbody><tr><td background-color="light-red" valign="middle"><p>预算</p></td><td valign="middle"><p>进行中</p></td></tr></tbody></table>`,
-		"p1-image.xml": `<title>P1 Image</title>
-<img path=".assets/demo.png" width="50%" align="center" crop="0.1,0,0.05,0" remote="false" caption="架构示意"/>`,
+		"p1-table.md": `<!-- gedit:table {"caption":"项目清单","header":true,"cols":["120","160"],"cells":{"0,0":{"bg":"light-red","valign":"middle"}}} -->
+| 名称 | 状态 |
+| --- | --- |
+| 预算 | 进行中 |
+`,
+		"p1-image.md": `<!-- gedit:image {"remote":false} -->
+![架构示意](https://example.com/a.png)
+`,
 	}
 	for rel, body := range docs {
 		writeShotDoc(t, root, rel, body)
 	}
 
-	for _, rel := range []string{"p1-callout.xml", "p1-code.xml", "p1-table.xml", "p1-image.xml"} {
+	for _, rel := range []string{"p1-callout.xml", "p1-code.xml", "p1-table.md", "p1-image.md"} {
 		a := newApp(root)
+		if rel == "p1-image.md" {
+			a.prefs.RemoteImages = false
+		}
 		f, ok := fileNamed(a, rel)
 		if !ok {
 			t.Fatalf("document not scanned: %s", rel)
@@ -63,9 +72,40 @@ func TestRichP1Screenshots(t *testing.T) {
 		a.editing = true
 		tt := ui.NewTester(a.view, 1120, 760)
 		tt.Advance(20 * time.Millisecond)
-		base := strings.TrimSuffix(rel, ".xml")
-		base = strings.TrimPrefix(base, "p1-")
+
+		if rel == "p1-table.md" {
+			for start, p := range a.rt.Text().Paragraphs() {
+				if p.Style.Row == richtext.HeaderRow {
+					a.rt.SetSelection(start, start)
+					break
+				}
+			}
+		}
+		switch rel {
+		case "p1-table.md":
+			if err := tt.Click(i18n.T("rb.tableProps")); err != nil {
+				t.Logf("table properties popover click (non-fatal): %v", err)
+			}
+			tt.Advance(20 * time.Millisecond)
+		case "p1-image.md":
+			selectFirstAttachment(a)
+			if err := tt.Click(i18n.T("rb.imageProps")); err != nil {
+				t.Logf("image properties popover click (non-fatal): %v", err)
+			}
+			tt.Advance(20 * time.Millisecond)
+		}
+
+		base := strings.TrimSuffix(strings.TrimPrefix(rel, "p1-"), filepath.Ext(rel))
 		saveScreenshot(t, tt, "rich-p1-"+base+".png")
+	}
+}
+
+func selectFirstAttachment(a *app) {
+	if a.rt == nil {
+		return
+	}
+	if text := a.rt.Text(); text.Len() > 0 {
+		a.rt.SetSelection(text.Len(), text.Len())
 	}
 }
 
