@@ -412,5 +412,13 @@
   "win.quickNote": "Quick note",
   "win.record": "Record",
   "win.titleSuffix": "Window {{.ID}}",
-  "win.unsupportedInMain": "View this type in the main window"
+  "win.unsupportedInMain": "View this type in the main window",
+  "table.convertToDataTable": "Merge cells (to data table)",
+  "table.colWidth": "Column width…",
+  "table.colWidthUnsupported": "Markdown tables do not support column width: convert to a data table or use a DocxXML table",
+  "table.convertedComment": "<!-- Converted to data table {{.Name}}; merge cells and set column widths there -->",
+  "table.noTable": "Caret is not inside a table",
+  "table.csvFailed": "Failed to export the data table",
+  "dt.autoWidth": "Auto-fit widths",
+  "md.alignHint": "Align: :-- left  :--: center  --: right"
 }

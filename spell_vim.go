@@ -432,8 +432,15 @@ func vimKey(key ui.Key, mods ui.Modifiers) (vim.Key, bool) {
 	case ui.KeyEnter:
 		return vim.Key{Name: "Enter"}, true
 	}
-	if mods&ui.Ctrl != 0 && key == ui.KeyR {
-		return vim.Key{Name: "CtrlR"}, true
+	if mods&ui.Ctrl != 0 {
+		switch key {
+		case ui.KeyR:
+			return vim.Key{Name: "CtrlR"}, true
+		case ui.KeyD:
+			return vim.Key{Name: "CtrlD"}, true
+		case ui.KeyU:
+			return vim.Key{Name: "CtrlU"}, true
+		}
 	}
 	shift := mods&ui.Shift != 0
 	letters := map[ui.Key]rune{
@@ -458,6 +465,33 @@ func vimKey(key ui.Key, mods ui.Modifiers) (vim.Key, bool) {
 	case ui.KeySemicolon:
 		if shift {
 			return vim.Key{Rune: ':'}, true
+		}
+	case ui.KeyQuote:
+		if shift {
+			return vim.Key{Rune: '"'}, true
+		}
+		return vim.Key{Rune: '\''}, true
+	case ui.KeyBracketLeft:
+		if shift {
+			return vim.Key{Rune: '{'}, true
+		}
+		return vim.Key{Rune: '['}, true
+	case ui.KeyBracketRight:
+		if shift {
+			return vim.Key{Rune: '}'}, true
+		}
+		return vim.Key{Rune: ']'}, true
+	case ui.KeyComma:
+		if shift {
+			return vim.Key{Rune: '<'}, true
+		}
+	case ui.KeyPeriod:
+		if shift {
+			return vim.Key{Rune: '>'}, true
+		}
+	case ui.KeyBackquote:
+		if shift {
+			return vim.Key{Rune: '~'}, true
 		}
 	}
 	return vim.Key{}, false

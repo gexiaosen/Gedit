@@ -412,5 +412,13 @@
   "win.quickNote": "ملاحظة سريعة",
   "win.record": "تسجيل",
   "win.titleSuffix": "نافذة {{.ID}}",
-  "win.unsupportedInMain": "اعرض هذا النوع في النافذة الرئيسية"
+  "win.unsupportedInMain": "اعرض هذا النوع في النافذة الرئيسية",
+  "table.convertToDataTable": "دمج الخلايا (إلى جدول بيانات)",
+  "table.colWidth": "عرض العمود…",
+  "table.colWidthUnsupported": "لا تدعم جداول Markdown عرض الأعمدة؛ حوّل إلى جدول بيانات أو استخدم جدول DocxXML",
+  "table.convertedComment": "<!-- تم التحويل إلى جدول البيانات {{.Name}}؛ ادمج الخلايا واضبط عرض الأعمدة هناك -->",
+  "table.noTable": "المؤشر ليس داخل جدول",
+  "table.csvFailed": "فشل تصدير جدول البيانات",
+  "dt.autoWidth": "ضبط العرض تلقائيًا",
+  "md.alignHint": "المحاذاة: :-- يمين  :--: وسط  --: يسار"
 }

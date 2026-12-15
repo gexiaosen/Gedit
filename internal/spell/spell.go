@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 // words.txt.gz is the embedded headword list, one lower-case word per line,
@@ -45,6 +46,7 @@ type Checker struct {
 var (
 	baseOnce sync.Once
 	baseMap  map[string]struct{}
+	baseList []string
 	baseErr  error
 )
 
@@ -66,6 +68,25 @@ var builtinWords = []string{
 	"xlsx", "pdf", "png", "jpg", "gif", "svg", "ico", "font", "glyph",
 	"theme", "popover", "tooltip", "shortcut", "keybinding", "keymap",
 }
+
+// commonWords is a small tier of high-frequency function and content words.
+// The embedded list has no frequency weights, so Suggest breaks a distance
+// tie by lifting these common words above rarer same-distance candidates:
+// "the" stays the first correction for "teh" instead of an alphabetical
+// near-miss such as "tech".
+var commonWords = sliceSet([]string{
+	"the", "be", "to", "of", "and", "a", "in", "that", "have", "i", "it",
+	"for", "not", "on", "with", "he", "as", "you", "do", "at", "this",
+	"but", "his", "by", "from", "they", "we", "say", "her", "she", "or",
+	"an", "will", "my", "one", "all", "would", "there", "their", "what",
+	"so", "up", "out", "if", "about", "who", "get", "which", "go", "me",
+	"when", "make", "can", "like", "no", "just", "him", "know", "take",
+	"into", "your", "good", "some", "could", "them", "see", "other",
+	"than", "then", "now", "only", "come", "its", "over", "think",
+	"also", "after", "use", "two", "how", "our", "work", "first", "well",
+	"way", "even", "new", "want", "because", "any", "these", "give",
+	"most", "us", "are", "was", "were", "had", "did", "has", "been",
+})
 
 // New returns a checker for the language: "en" checks English words; "zh"
 // skips everything, because Chinese has no segmentation here.
@@ -129,16 +150,16 @@ func (c *Checker) Check(text string) []Issue {
 	skip := c.skipMask(runes)
 	var issues []Issue
 	for i := 0; i < len(runes); {
-		if !isLetter(runes[i]) {
+		if !isWordRune(runes[i]) {
 			i++
 			continue
 		}
 		j := i
-		for j < len(runes) && (isLetter(runes[j]) || runes[j] == '\'') {
+		for j < len(runes) && (isWordRune(runes[j]) || runes[j] == '\'') {
 			j++
 		}
 		word := strings.Trim(string(runes[i:j]), "'")
-		if c.checkable(runes, skip, i, j, word) && !c.known(word) {
+		if c.checkable(runes, skip, i, j, word) && !c.accepted(word) {
 			lw := strings.ToLower(strings.ReplaceAll(word, "'", ""))
 			if _, bad := c.ignored[lw]; !bad {
 				issues = append(issues, Issue{Start: i, End: j, Word: word})
@@ -147,6 +168,139 @@ func (c *Checker) Check(text string) []Issue {
 		i = j
 	}
 	return issues
+}
+
+// accepted reports whether the token should pass the spell check: it is
+// known in any inflected shape, or a capitalized word without a plausible
+// dictionary correction, which we treat as a proper noun. A capitalized
+// word whose lower-case shape is unknown still passes only when no
+// near-miss candidate exists; "Teh" has the candidate "the" and stays
+// flagged, while an invented name like "Qwxyz" does not.
+func (c *Checker) accepted(word string) bool {
+	if c.known(word) {
+		return true
+	}
+	lw := strings.ToLower(strings.ReplaceAll(word, "'", ""))
+	if isTitleCase(word) && !c.plausible(lw) {
+		return true
+	}
+	return false
+}
+
+// plausible reports whether the lower-case word has an obvious dictionary
+// correction: a collapsed-doubling stem that is known, or an edit-distance-1
+// candidate in the base, built-in or user dictionary. It does not count a
+// correction against inflection stems, so a real inflected form is never
+// pushed here by its own suffix handling.
+func (c *Checker) plausible(lw string) bool {
+	if len(lw) < 2 || len(lw) > 16 || !asciiWord(lw) {
+		return false
+	}
+	if folded := collapseDoubles(lw); folded != lw && c.inDictionary(folded) {
+		return true
+	}
+	return c.edit1Known(lw)
+}
+
+// inDictionary reports whether w is in the base list, the built-in glossary
+// or the user dictionary, without consulting inflection stems.
+func (c *Checker) inDictionary(w string) bool {
+	if w == "" {
+		return true
+	}
+	if _, ok := c.base[w]; ok {
+		return true
+	}
+	if _, ok := c.builtin[w]; ok {
+		return true
+	}
+	_, ok := c.user[w]
+	return ok
+}
+
+// edit1Known generates every deletion, transposition, substitution and
+// insertion candidate and looks each up in the flat dictionary set.
+func (c *Checker) edit1Known(w string) bool {
+	r := []rune(w)
+	// Deletion.
+	for i := range r {
+		cand := string(append(append([]rune{}, r[:i]...), r[i+1:]...))
+		if c.inDictionary(cand) {
+			return true
+		}
+	}
+	// Adjacent transposition.
+	for i := 0; i+1 < len(r); i++ {
+		s := append([]rune{}, r...)
+		s[i], s[i+1] = s[i+1], s[i]
+		if c.inDictionary(string(s)) {
+			return true
+		}
+	}
+	// Substitution.
+	for i := range r {
+		for _, a := range alphabet {
+			if a == r[i] {
+				continue
+			}
+			s := append([]rune{}, r...)
+			s[i] = a
+			if c.inDictionary(string(s)) {
+				return true
+			}
+		}
+	}
+	// Insertion.
+	for i := 0; i <= len(r); i++ {
+		for _, a := range alphabet {
+			s := make([]rune, 0, len(r)+1)
+			s = append(s, r[:i]...)
+			s = append(s, a)
+			s = append(s, r[i:]...)
+			if c.inDictionary(string(s)) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// collapseDoubles turns every run of adjacent repeated letters into one, so
+// "dogg" compares against "dog" and "bussiness" against "busines"-style stems.
+func collapseDoubles(w string) string {
+	r := []rune(w)
+	var b []rune
+	for i, x := range r {
+		if i > 0 && x == r[i-1] {
+			continue
+		}
+		b = append(b, x)
+	}
+	return string(b)
+}
+
+const alphabet = "abcdefghijklmnopqrstuvwxyz"
+
+func isTitleCase(word string) bool {
+	r := []rune(word)
+	if len(r) < 2 || !unicode.IsUpper(r[0]) {
+		return false
+	}
+	for _, x := range r[1:] {
+		if unicode.IsUpper(x) {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiWord(w string) bool {
+	for _, r := range w {
+		if r < 'a' || r > 'z' {
+			return false
+		}
+	}
+	return true
 }
 
 // checkable reports whether the run [i, j) may be checked at all: it skips
@@ -173,9 +327,15 @@ func (c *Checker) checkable(runes []rune, skip []bool, i, j int, word string) bo
 			return false
 		}
 	}
-	// Digits and hyphenated compounds belong to code, not prose.
+	// Digits, hyphenated compounds and non-ASCII (accented) words belong to
+	// code, names or prose this checker does not segment.
 	if strings.ContainsAny(lower, "0123456789-_") {
 		return false
+	}
+	for _, r := range word {
+		if r != '\'' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') {
+			return false
+		}
 	}
 	return true
 }
@@ -339,6 +499,7 @@ func (c *Checker) Suggest(word string, limit int) []string {
 	}
 	type cand struct {
 		word   string
+		common bool
 		dist   int
 		prefix int
 		shared int
@@ -360,12 +521,16 @@ func (c *Checker) Suggest(word string, limit int) []string {
 		if d < 0 || d > 2 {
 			continue
 		}
-		out = append(out, cand{w, d, commonPrefix(lw, w), sharedChars(lw, w), abs(len(w) - len(lw))})
+		_, common := commonWords[w]
+		out = append(out, cand{w, common, d, commonPrefix(lw, w), sharedChars(lw, w), abs(len(w) - len(lw))})
 	}
 	sort.Slice(out, func(a, b int) bool {
 		x, y := out[a], out[b]
 		if x.dist != y.dist {
 			return x.dist < y.dist
+		}
+		if x.common != y.common {
+			return x.common
 		}
 		if x.prefix != y.prefix {
 			return x.prefix > y.prefix
@@ -473,6 +638,7 @@ func SaveUserDictionary(path string, words []string) error {
 func loadBase() map[string]struct{} {
 	baseOnce.Do(func() {
 		baseMap = map[string]struct{}{}
+		baseList = nil
 		zr, err := gzip.NewReader(bytes.NewReader(wordsGZ))
 		if err != nil {
 			baseErr = err
@@ -487,6 +653,9 @@ func loadBase() map[string]struct{} {
 				if one[0] == '\n' {
 					w := strings.TrimSpace(string(buf))
 					if w != "" {
+						if _, dup := baseMap[w]; !dup {
+							baseList = append(baseList, w)
+						}
 						baseMap[w] = struct{}{}
 					}
 					buf = buf[:0]
@@ -680,6 +849,11 @@ func sliceSet(words []string) map[string]struct{} {
 func isLetter(r rune) bool {
 	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
 }
+
+// isWordRune collects Unicode letters into one token; checkable then rejects
+// the token if it holds a non-ASCII letter, so accented words are never
+// split into a misleading ASCII fragment.
+func isWordRune(r rune) bool { return unicode.IsLetter(r) }
 
 func matchAt(runes []rune, i int, pat []rune) bool {
 	if i+len(pat) > len(runes) {
