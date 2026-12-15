@@ -34,6 +34,17 @@ func (a *app) bootLibrary() {
 	a.recent = nil
 	a.pinned = map[string]bool{}
 	a.docPins = map[string]time.Time{}
+	// Spellcheck and Vim transient state does not survive a library switch.
+	a.spellEngine = nil
+	a.spellCacheText = ""
+	a.spellCacheIssues = nil
+	a.spellMenuOpen = false
+	a.spellSel = 0
+	a.spellSuggest = nil
+	a.vimMachine.Reset()
+	a.vimCmdOpen = false
+	a.vimCmd = ""
+	a.spellLangChoice = spellLangIndex(a.prefs.SpellLang)
 	a.opErr = ""
 	a.err = ""
 	a.status = ""

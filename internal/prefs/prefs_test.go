@@ -55,6 +55,7 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		VersionRetention:      DefaultVersionRetention,
 		VersionMinIntervalSec: 0,
 		TrashRetentionDays:    DefaultTrashDays,
+		SpellLang:             DefaultSpellLang,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)

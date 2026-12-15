@@ -156,6 +156,8 @@ func (a *app) commandItems() []command.Item {
 		{ID: "cmd:newwindow", Title: "新建窗口", Detail: "同一库的独立窗口", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyN}},
 		{ID: "cmd:split", Title: "切换分屏", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeyBackslash}},
 		{ID: "cmd:note", Title: "快速笔记", Detail: "追加一行到 收件箱.md", Shortcut: command.Shortcut{Mods: ui.Cmd | ui.Shift, Key: ui.KeyN}},
+		{ID: "cmd:spell", Title: "拼写建议", Detail: "查看疑似拼写错误与修正建议"},
+		{ID: "cmd:vim", Title: "切换 Vim 键位", Detail: "Normal / Insert / Visual 模式"},
 		{ID: "cmd:back", Title: "后退", Disabled: !a.hist.CanBack()},
 		{ID: "cmd:forward", Title: "前进", Disabled: !a.hist.CanForward()},
 		{ID: "cmd:shortcuts", Title: "快捷键一览", Shortcut: command.Shortcut{Mods: ui.Cmd, Key: ui.KeySlash}},
@@ -236,6 +238,11 @@ func (a *app) runCommand(id string) {
 		a.toggleSplit()
 	case "note":
 		a.openQuickNote()
+	case "spell":
+		a.openSpellMenu()
+	case "vim":
+		a.prefs.VimKeys = !a.prefs.VimKeys
+		a.commitAppearance()
 	case "back":
 		a.navigateBack()
 	case "forward":
@@ -262,6 +269,8 @@ func shortcutRows() []shortcutRow {
 		{"⌘1 / ⌘2", "聚焦主栏 / 第二栏"},
 		{"⌘N", "新建窗口"},
 		{"⌘⇧N", "快速笔记"},
+		{"F2", "拼写建议 / 修正菜单"},
+		{"Vim", "Normal / Insert / Visual 模式（外观设置中开启）"},
 	}
 }
 

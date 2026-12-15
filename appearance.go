@@ -143,6 +143,40 @@ func (a *app) appearancePanel(c *ui.Context) {
 				a.commitAppearance()
 			}
 		})
+
+		ui.Text(c, "拼写检查").FontSize(12).Bold()
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, "检查英文拼写").Grow(1)
+			spell := ui.Switch(c, &a.prefs.SpellCheck).Label("检查英文拼写")
+			if spell.Changed() {
+				a.commitAppearance()
+			}
+		})
+		lang := ui.Segmented(c, &a.spellLangChoice, "英语", "中文（不纠错）").FillEqually()
+		if lang.Changed() {
+			if a.spellLangChoice == 1 {
+				a.prefs.SpellLang = "zh"
+			} else {
+				a.prefs.SpellLang = "en"
+			}
+			a.commitAppearance()
+		}
+
+		ui.Text(c, "Vim 键位").FontSize(12).Bold()
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, "启用 Vim 模式").Grow(1)
+			vimKeys := ui.Switch(c, &a.prefs.VimKeys).Label("启用 Vim 模式")
+			if vimKeys.Changed() {
+				a.commitAppearance()
+			}
+		})
+		ui.Row(c).Gap(12).Children(func() {
+			ui.Text(c, "共用系统剪贴板").Grow(1)
+			shared := ui.Switch(c, &a.prefs.VimClipboard).Label("共用系统剪贴板")
+			if shared.Changed() {
+				a.commitAppearance()
+			}
+		})
 	})
 }
 
