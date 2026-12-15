@@ -88,6 +88,11 @@ type Meta struct {
 	SortDesc   bool        `json:"sortDesc,omitempty"`
 	Views      []ViewMeta  `json:"views,omitempty"`
 	LastView   string      `json:"lastView,omitempty"`
+	// Backend records the row persistence backend: "" or "csv" keeps the
+	// CSV file as source of truth; "sqlite" stores rows in the per-table
+	// SQLite database. It is metadata only and the CSV stays on disk as a
+	// retained read-only fallback copy after a SQLite migration.
+	Backend string `json:"backend,omitempty"`
 }
 
 // Table is one CSV document: its columns, its rows and the metadata the
@@ -98,7 +103,6 @@ type Table struct {
 	Rows         [][]string
 	meta         *Meta
 	formulaCache map[int]*compiledFormula
-
 	// readOnly marks sources that are virtual or external: folder listings
 	// and imported snapshots cannot be edited back through the table model.
 	readOnly bool
@@ -107,6 +111,10 @@ type Table struct {
 	cacheValid bool
 	colKeys    map[int][]colKey
 	rankCache  map[string][]int
+	// rowIDs aligns one-to-one with Rows and carries the sqlite backend's
+	// implicit __id. It is empty for CSV-backed tables; row identity there
+	// is the positional index.
+	rowIDs []string
 }
 
 // ViewRow is one row shown in a filtered, sorted view; Idx is its index
@@ -443,6 +451,44 @@ func Load(root, rel string) (*Table, error) {
 // Virtual sources such as a folder listing are read-only by construction.
 func (t *Table) ReadOnly() bool { return t.readOnly }
 
+// newTable assembles a Table from already-resolved parts. It is the shared
+// constructor behind Load and the SQLite store, so field resolution and
+// formula caching behave identically across backends.
+func newTable(rel string, fields []Field, rows [][]string, meta *Meta) *Table {
+	if meta == nil {
+		meta = &Meta{Version: 1}
+	}
+	return &Table{Rel: rel, Fields: fields, Rows: rows, meta: meta}
+}
+
+// RowID returns the sqlite implicit row id for row i, or "" for CSV-backed
+// tables where identity is the positional index.
+func (t *Table) RowID(i int) string {
+	if i < 0 || i >= len(t.rowIDs) {
+		return ""
+	}
+	return t.rowIDs[i]
+}
+
+// setRowID records the sqlite implicit row id for row i.
+func (t *Table) setRowID(i int, id string) {
+	if i < 0 || i >= len(t.Rows) {
+		return
+	}
+	if len(t.rowIDs) != len(t.Rows) {
+		t.rowIDs = make([]string, len(t.Rows))
+	}
+	t.rowIDs[i] = id
+}
+
+// Backend reports the row persistence backend configured for this table.
+func (t *Table) Backend() Backend {
+	if t.meta != nil && t.meta.Backend == string(BackendSQLite) {
+		return BackendSQLite
+	}
+	return BackendCSV
+}
+
 // DefaultSortColumn returns the persisted default sort column index, or -1
 // when the stored name does not match a current column.
 func (t *Table) DefaultSortColumn() int {
@@ -517,6 +563,7 @@ func (t *Table) SaveMeta(root string, sortCol int, desc bool) error {
 	if t.meta != nil {
 		meta.Views = append([]ViewMeta(nil), t.meta.Views...)
 		meta.LastView = t.meta.LastView
+		meta.Backend = t.meta.Backend
 	}
 	if sortCol >= 0 && sortCol < len(t.Fields) {
 		meta.SortColumn = t.Fields[sortCol].Name

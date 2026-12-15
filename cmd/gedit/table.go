@@ -17,15 +17,20 @@ import (
 const tableHelp = `用法: gedit table <子命令> <相对路径>
 
 子命令:
-  list <相对路径>      打印数据表表头与前 10 行；--json 输出结构化结果
-  add-row <相对路径>   追加一行空记录（原子写回 CSV，写前保留一份版本快照）
-  views <相对路径>     列出已保存的视图（--json 输出视图定义）
-  view <相对路径> <名称> 按视图输出记录，含分组、排序与公式计算值；--json 结构化输出
+  list <相对路径>          打印数据表表头与前 10 行；--json 输出结构化结果
+  add-row <相对路径>       追加一行空记录（原子写回 CSV，写前保留一份版本快照）
+  views <相对路径>         列出已保存的视图（--json 输出视图定义）
+  view <相对路径> <名称>    按视图输出记录，含分组、排序与公式计算值；--json 结构化输出
   page <相对路径> [--view 名称] [--offset N] [--limit M]
-                       分页输出当前视图的一个窗口，配合虚拟化按需取行；--json 结构化
-  export-csv <相对路径> <输出.csv>  把数据表导出为 CSV（输出路径可在库外）
+                           分页输出当前视图的一个窗口，配合虚拟化按需取行；--json 结构化
+  export-csv <相对路径> <输出.csv>   把数据表导出为 CSV（输出路径可在库外）
   export-xlsx <相对路径> <输出.xlsx> 用 inlineStr 导出单表 xlsx（无第三方依赖）
   import-xlsx <文件.xlsx> <目标.csv> 读取第一个工作表（共享字符串/数值/日期/布尔），写入库内 CSV
+  migrate-sqlite <路径>    把 CSV 数据表迁移到 SQLite 后端；--dry-run 只出计划，--revert 回退到 CSV
+  sql <路径> "<SELECT>"    在 SQLite 后端上执行只读 SELECT（白名单校验，禁止写操作与多语句）
+  export-sqlite <路径> --out <文件>
+                           把数据表导出为独立的 SQLite 数据库文件（需 -tags sqlite 构建）
+  query <文档路径>         执行 Markdown 文档中的 query 查询块并输出只读结果表
 `
 
 type tableColumnOut struct {
@@ -47,7 +52,7 @@ func (c *cli) cmdTable(argv []string) int {
 		return exitOK
 	}
 	if len(argv) == 0 {
-		return c.failUsage("table 需要子命令: list / add-row / views / view / page / export-csv / export-xlsx / import-xlsx")
+		return c.failUsage("table 需要子命令: list / add-row / views / view / page / export-csv / export-xlsx / import-xlsx / migrate-sqlite / sql / export-sqlite / query")
 	}
 	sub, rest := argv[0], argv[1:]
 	switch sub {
@@ -67,6 +72,14 @@ func (c *cli) cmdTable(argv []string) int {
 		return c.tableExportXLSX(rest)
 	case "import-xlsx":
 		return c.tableImportXLSX(rest)
+	case "migrate-sqlite":
+		return c.tableMigrateSQLite(rest)
+	case "sql":
+		return c.tableSQL(rest)
+	case "export-sqlite":
+		return c.tableExportSQLite(rest)
+	case "query":
+		return c.tableQuery(rest)
 	default:
 		return c.failUsage("未知 table 子命令: %s", sub)
 	}
@@ -155,6 +168,9 @@ func (c *cli) tableAddRow(argv []string) int {
 	if err := safety.WriteFileAtomic(abs, []byte(text)); err != nil {
 		return c.failBusiness("写入 %q 失败: %v", rel, err)
 	}
+	// Keep a SQLite-configured backend's database in step with the CSV
+	// write; CSV-backed tables take the no-op path.
+	_ = datatable.PersistBackend(c.root, rel, tbl)
 	if !c.json {
 		fmt.Fprintf(c.stdout, "%s · 已追加空行，共 %d 行\n", rel, len(tbl.Rows))
 	}
@@ -573,4 +589,173 @@ func joinTabs(cells []string) string {
 		out += cell
 	}
 	return out
+}
+
+// ---- SQLite backend: migration, raw SQL, export, embedded query blocks ----
+
+type tableMigrateOut struct {
+	Rel           string   `json:"rel"`
+	Action        string   `json:"action"`
+	DryRun        bool     `json:"dryRun"`
+	Rows          int      `json:"rows"`
+	SourceBackend string   `json:"sourceBackend"`
+	TargetBackend string   `json:"targetBackend"`
+	BackupDir     string   `json:"backupDir,omitempty"`
+	Plan          []string `json:"plan,omitempty"`
+}
+
+func (c *cli) tableMigrateSQLite(argv []string) int {
+	fs := newFlagSet("table migrate-sqlite", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	dryRun := fs.Bool("dry-run", false, "只输出迁移计划，不写盘")
+	revert := fs.Bool("revert", false, "从 SQLite 后端回退到 CSV 后端")
+	if err := fs.Parse(argv); err != nil {
+		return c.failUsage("解析 table migrate-sqlite 参数: %v", err)
+	}
+	args := fs.Args()
+	if len(args) != 1 {
+		return c.failUsage("table migrate-sqlite 需要一个相对路径")
+	}
+	rel, code := c.docRel(args[0])
+	if code != 0 {
+		return code
+	}
+	var rep *datatable.MigrationReport
+	var err error
+	if *revert {
+		rep, err = datatable.RevertToCSV(c.root, rel)
+	} else {
+		rep, err = datatable.MigrateToSQLite(c.root, rel, *dryRun)
+	}
+	if err != nil {
+		return c.failBusiness("迁移失败: %v", err)
+	}
+	out := tableMigrateOut{
+		Rel: rep.Rel, Action: rep.Action, DryRun: rep.DryRun, Rows: rep.Rows,
+		SourceBackend: string(rep.SourceBackend), TargetBackend: string(rep.TargetBackend),
+		BackupDir: rep.BackupDir, Plan: rep.Plan,
+	}
+	if !c.json {
+		verb := "迁移"
+		if *revert {
+			verb = "回退"
+		}
+		fmt.Fprintf(c.stdout, "%s · %s（%d 行，%s → %s）\n", rep.Rel, verb, rep.Rows, rep.SourceBackend, rep.TargetBackend)
+		if rep.BackupDir != "" {
+			fmt.Fprintf(c.stdout, "备份: %s\n", rep.BackupDir)
+		}
+		for _, step := range rep.Plan {
+			fmt.Fprintln(c.stdout, " - "+step)
+		}
+	}
+	c.emit(out)
+	return exitOK
+}
+
+type tableSQLOut struct {
+	Rel      string     `json:"rel"`
+	Backend  string     `json:"backend"`
+	Columns  []string   `json:"columns"`
+	Rows     [][]string `json:"rows"`
+	RowCount int        `json:"rowCount"`
+}
+
+func (c *cli) tableSQL(argv []string) int {
+	fs := newFlagSet("table sql", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	if err := fs.Parse(argv); err != nil {
+		return c.failUsage("解析 table sql 参数: %v", err)
+	}
+	args := fs.Args()
+	if len(args) != 2 {
+		return c.failUsage("table sql 需要数据表路径和一条 SELECT 语句")
+	}
+	rel, code := c.docRel(args[0])
+	if code != 0 {
+		return code
+	}
+	store := datatable.NewStore(c.root, rel)
+	runner, ok := store.(datatable.RawSQLRunner)
+	if !ok {
+		return c.failBusiness("当前数据表后端不支持 SQL 查询（仅 SQLite 后端可用）")
+	}
+	cols, rows, err := runner.QuerySQL(args[1])
+	if err != nil {
+		return c.failBusiness("SQL 执行失败: %v", err)
+	}
+	out := tableSQLOut{Rel: rel, Backend: string(store.Kind()), Columns: cols, Rows: rows, RowCount: len(rows)}
+	if !c.json {
+		fmt.Fprintln(c.stdout, joinTabs(cols))
+		for _, row := range rows {
+			fmt.Fprintln(c.stdout, joinTabs(row))
+		}
+		fmt.Fprintf(c.stdout, "共 %d 行\n", len(rows))
+	}
+	c.emit(out)
+	return exitOK
+}
+
+func (c *cli) tableExportSQLite(argv []string) int {
+	fs := newFlagSet("table export-sqlite", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	outPath := fs.String("out", "", "导出的 SQLite 数据库文件路径")
+	if err := fs.Parse(argv); err != nil {
+		return c.failUsage("解析 table export-sqlite 参数: %v", err)
+	}
+	args := fs.Args()
+	if len(args) != 1 || *outPath == "" {
+		return c.failUsage("table export-sqlite 需要数据表路径和 --out <文件>")
+	}
+	rel, code := c.docRel(args[0])
+	if code != 0 {
+		return code
+	}
+	if err := datatable.ExportToSQLite(c.root, rel, *outPath); err != nil {
+		return c.failBusiness("导出 SQLite 失败: %v", err)
+	}
+	if !c.json {
+		fmt.Fprintf(c.stdout, "%s · 已导出到 %s\n", rel, *outPath)
+	}
+	c.emit(map[string]any{"rel": rel, "out": *outPath})
+	return exitOK
+}
+
+func (c *cli) tableQuery(argv []string) int {
+	fs := newFlagSet("table query", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, tableHelp) })
+	if err := fs.Parse(argv); err != nil {
+		return c.failUsage("解析 table query 参数: %v", err)
+	}
+	args := fs.Args()
+	if len(args) != 1 {
+		return c.failUsage("table query 需要一个 Markdown 文档路径")
+	}
+	rel, code := c.docRel(args[0])
+	if code != 0 {
+		return code
+	}
+	src, err := os.ReadFile(c.joinRel(rel))
+	if err != nil {
+		return c.failBusiness("读取文档 %q 失败: %v", rel, err)
+	}
+	var results []*datatable.QueryResult
+	for _, body := range datatable.ExtractQueryBodies(string(src)) {
+		spec, err := datatable.ParseQueryBlock(body)
+		if err != nil {
+			return c.failBusiness("解析查询块失败: %v", err)
+		}
+		res, err := datatable.RunQuery(c.root, spec)
+		if err != nil {
+			return c.failBusiness("执行查询失败: %v", err)
+		}
+		results = append(results, res)
+	}
+	if !c.json {
+		for _, res := range results {
+			fmt.Fprintf(c.stdout, "%d 行 · 来源 %s（后端 %s）\n", res.Total, res.Source, res.Backend)
+			fmt.Fprintln(c.stdout, joinTabs(res.Columns))
+			for _, row := range res.Rows {
+				fmt.Fprintln(c.stdout, joinTabs(row))
+			}
+			fmt.Fprintln(c.stdout)
+		}
+	}
+	c.emit(map[string]any{"rel": rel, "results": results})
+	return exitOK
 }

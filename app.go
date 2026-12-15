@@ -719,9 +719,10 @@ func (a *app) open(f library.File) {
 			WrapCode:  false,
 			LoadImage: markdown.FileImages(a.root),
 			OnLink:    a.openDocLinkURL,
+			Code:      a.queryCodeHook(),
 		}
 	case library.DataTable:
-		t, err := datatable.Load(a.root, f.Rel)
+		t, err := datatable.Open(a.root, f.Rel)
 		if err != nil {
 			a.err = "数据表读取失败：" + err.Error()
 			a.shown = a.content
@@ -801,6 +802,7 @@ func (a *app) buildMarkdown(path string) {
 		WrapCode:   false,
 		LoadImage:  markdown.FileImages(filepath.Dir(path)),
 		Extensions: 0,
+		Code:       a.queryCodeHook(),
 	}
 	a.md.EnableFrontmatter()
 }
@@ -1007,6 +1009,9 @@ func (a *app) write(version int, path, text string) {
 	a.snapshotBeforeWrite(path, text)
 	err = writeFileAtomic(path, text)
 	a.saveMu.Unlock()
+	if err == nil {
+		a.persistTableBackend()
+	}
 	if a.metrics {
 		log.Printf("metrics: write %d chars in %v", len(text), time.Since(start))
 	}
@@ -1067,7 +1072,7 @@ func (a *app) checkExternalChange() bool {
 	if info.ModTime().Equal(a.dtModTime) && info.Size() == a.dtSize {
 		return false
 	}
-	if t, err := datatable.Load(a.root, a.rel); err == nil {
+	if t, err := datatable.Open(a.root, a.rel); err == nil {
 		a.dt = t
 		a.dirty = false
 		if a.saveTimer != nil {
@@ -1223,8 +1228,18 @@ func (a *app) saveNow() bool {
 		a.saveErr = err.Error()
 		return false
 	}
+	a.persistTableBackend()
 	a.applySaved(text)
 	return true
+}
+
+// persistTableBackend hands a just-saved data table to its configured row
+// backend. The CSV backend is a no-op here: the CSV was written by the
+// generic saver and the metadata by SaveMeta.
+func (a *app) persistTableBackend() {
+	if a.kind == library.DataTable && a.dt != nil && a.rel != "" {
+		_ = datatable.PersistBackend(a.root, a.rel, a.dt)
+	}
 }
 
 // openVersions lists the snapshots of the current document in an app modal.

@@ -246,3 +246,51 @@ func TestTableFolderSource(t *testing.T) {
 		t.Fatalf("folder list: %s", out)
 	}
 }
+
+func TestTableMigrateDryRunQueryAndSQLGuard(t *testing.T) {
+	root := t.TempDir()
+	writeDoc(t, root, "tasks.csv", "标题,状态,到期\n任务A,open,2026-03-01\n任务B,closed,2026-01-01\n任务C,open,2026-02-01\n")
+	md := "概览\n\n```query\ntable: tasks.csv\nfilter: 状态 = open\ncolumns: 标题, 到期\nsort: 到期 asc\nlimit: 2\n```\n"
+	writeDoc(t, root, "report.md", md)
+
+	code, out, err := runCLI(t, root, "table", "migrate-sqlite", "--dry-run", "tasks.csv")
+	if code != 0 {
+		t.Fatalf("migrate dry-run: %s / %s", out, err)
+	}
+	if !strings.Contains(out, "备份") {
+		t.Fatalf("dry-run output = %q", out)
+	}
+
+	code, out, err = runCLI(t, root, "table", "query", "report.md")
+	if code != 0 {
+		t.Fatalf("query: %s / %s", out, err)
+	}
+	if !strings.Contains(out, "2 行 · 来源 tasks.csv") {
+		t.Fatalf("query output = %q", out)
+	}
+	if !strings.Contains(out, "2026-02-01") {
+		t.Fatalf("query rows = %q", out)
+	}
+
+	code, jout, err := runCLI(t, root, "--json", "table", "query", "report.md")
+	if code != 0 {
+		t.Fatalf("query json: %s / %s", jout, err)
+	}
+	if !strings.Contains(jout, `"total":2`) {
+		t.Fatalf("query json = %s", jout)
+	}
+
+	// SQL is only offered by the SQLite backend; the CSV backend reports a
+	// capability failure rather than scanning rows itself.
+	code, _, _ = runCLI(t, root, "table", "sql", "tasks.csv", "SELECT * FROM rows")
+	if code == 0 {
+		t.Fatal("CSV 后端不应支持 SQL 查询")
+	}
+
+	// Without the sqlite driver compiled, export fails clearly instead of
+	// silently writing a CSV renamed to .db.
+	code, _, _ = runCLI(t, root, "table", "export-sqlite", "tasks.csv", "--out", filepath.Join(root, "x.db"))
+	if code == 0 {
+		t.Fatal("未编译 SQLite 时导出应失败")
+	}
+}
