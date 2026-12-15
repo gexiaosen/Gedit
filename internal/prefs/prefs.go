@@ -113,6 +113,20 @@ type Settings struct {
 	TrashRetentionDays int `json:"trashRetentionDays"`
 	// Author is the display name attached to new comments.
 	Author string `json:"author"`
+	// SpellCheck turns the English spelling checker on. It is off by
+	// default: the built-in list is small and prefers missing a rare word
+	// over flagging a common one.
+	SpellCheck bool `json:"spellCheck"`
+	// SpellLang picks the checker's language. "en" checks English words;
+	// "zh" disables correction: Chinese has no segmentation here and every
+	// word is skipped.
+	SpellLang string `json:"spellLang"`
+	// VimKeys turns the Vim key-binding state machine on for the rich text
+	// and Markdown source editors.
+	VimKeys bool `json:"vimKeys"`
+	// VimClipboard shares the Vim yank/put register with the system
+	// clipboard; off keeps Vim's register inside the app only.
+	VimClipboard bool `json:"vimClipboard"`
 }
 
 // Default returns the factory settings.
@@ -128,8 +142,16 @@ func Default() Settings {
 		VersionRetention:      DefaultVersionRetention,
 		VersionMinIntervalSec: 0,
 		TrashRetentionDays:    DefaultTrashDays,
+		SpellLang:             DefaultSpellLang,
 	}
 }
+
+// Spellcheck and Vim defaults and supported language values.
+const (
+	DefaultSpellLang = "en"
+	SpellLangEn      = "en"
+	SpellLangZh      = "zh"
+)
 
 // Dir returns the per-library preferences directory.
 func Dir(root string) string { return filepath.Join(root, ".gedit") }
@@ -154,6 +176,10 @@ type rawSettings struct {
 	VersionMinIntervalSec *int     `json:"versionMinIntervalSec"`
 	TrashRetentionDays    *int     `json:"trashRetentionDays"`
 	Author                *string  `json:"author"`
+	SpellCheck            *bool    `json:"spellCheck"`
+	SpellLang             *string  `json:"spellLang"`
+	VimKeys               *bool    `json:"vimKeys"`
+	VimClipboard          *bool    `json:"vimClipboard"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -211,6 +237,18 @@ func Load(root string) Settings {
 	if raw.Author != nil {
 		out.Author = strings.TrimSpace(*raw.Author)
 	}
+	if raw.SpellCheck != nil {
+		out.SpellCheck = *raw.SpellCheck
+	}
+	if raw.SpellLang != nil {
+		out.SpellLang = normalizeSpellLang(*raw.SpellLang)
+	}
+	if raw.VimKeys != nil {
+		out.VimKeys = *raw.VimKeys
+	}
+	if raw.VimClipboard != nil {
+		out.VimClipboard = *raw.VimClipboard
+	}
 	return out
 }
 
@@ -247,7 +285,19 @@ func (s Settings) Normalize() Settings {
 		VersionMinIntervalSec: normalizeInterval(s.VersionMinIntervalSec),
 		TrashRetentionDays:    normalizeTrashDays(s.TrashRetentionDays),
 		Author:                strings.TrimSpace(s.Author),
+		SpellCheck:            s.SpellCheck,
+		SpellLang:             normalizeSpellLang(s.SpellLang),
+		VimKeys:               s.VimKeys,
+		VimClipboard:          s.VimClipboard,
 	}
+}
+
+func normalizeSpellLang(v string) string {
+	switch v {
+	case SpellLangEn, SpellLangZh:
+		return v
+	}
+	return DefaultSpellLang
 }
 
 // AuthorName resolves the comment author: the configured author, then the

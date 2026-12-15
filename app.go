@@ -11,6 +11,17 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/eason/gedit/internal/comment"
+	"github.com/eason/gedit/internal/datatable"
+	"github.com/eason/gedit/internal/docxml"
+	"github.com/eason/gedit/internal/export"
+	"github.com/eason/gedit/internal/library"
+	"github.com/eason/gedit/internal/libraryroots"
+	"github.com/eason/gedit/internal/prefs"
+	"github.com/eason/gedit/internal/safety"
+	"github.com/eason/gedit/internal/session"
+	"github.com/eason/gedit/internal/spell"
+	"github.com/eason/gedit/internal/vim"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -278,6 +289,21 @@ type app struct {
 	docPins   map[string]time.Time
 	lock      *safety.Lock
 	dropRel   string
+
+	// Spellcheck and Vim transient state is wired in spell_vim.go: the spell
+	// checker cache and suggestion menu, and the Vim mode machine.
+	spellRoot        string
+	spellEngine      *spell.Checker
+	spellCacheText   string
+	spellCacheIssues []spell.Issue
+	spellVersion     int
+	spellMenuOpen    bool
+	spellSel         int
+	spellSuggest     []string
+	vimMachine       vim.Machine
+	vimCmdOpen       bool
+	vimCmd           string
+	spellLangChoice  int
 
 	// Split pane, secondary top-level windows and the quick-note overlay are
 	// wired in windows.go. The split pane and every secondary window keep
@@ -1386,10 +1412,14 @@ func (a *app) view(c *ui.Context) {
 		log.Printf("metrics: first frame %s", time.Since(a.bootAt))
 	}
 	a.syncAppearance()
+	a.syncVim()
 	c.SetTheme(a.theme)
 	t := c.Theme()
 	if c.Shortcut(ui.Cmd, ui.KeyF) {
 		a.toggleFind()
+	}
+	if c.Shortcut(0, ui.KeyF2) {
+		a.openSpellMenu()
 	}
 	if c.Shortcut(ui.Cmd, ui.KeyZ) {
 		a.requestUndo()
@@ -1441,6 +1471,7 @@ func (a *app) view(c *ui.Context) {
 	}
 	a.dialogs(c)
 	a.paletteOverlay(c)
+	a.spellOverlay(c)
 	if a.quickNoteOpen {
 		a.quickNoteOverlay(c)
 	}
@@ -1796,6 +1827,8 @@ func (a *app) readingPanePrimary(c *ui.Context) {
 		}
 		if !a.focus {
 			a.documentHeader(c)
+			a.spellBar(c)
+			a.vimCmdRow(c)
 			if a.openPath != "" && len(a.tabs) > 1 {
 				a.tabBar(c)
 			}
@@ -1909,9 +1942,12 @@ func (a *app) docxRichEditor(c *ui.Context) {
 					Font:         a.editorFont(),
 					Placeholder:  "开始写作…",
 					Label:        "DocxXML 正文",
-					Spans:        a.dimFocusParagraphs,
-					SpansVersion: a.focusPara,
+					Spans:        a.spanHook,
+					SpansVersion: a.focusPara + a.spellVersion,
 					OnLink:       a.openDocLinkURL,
+					OnKey: func(key ui.Key, mods ui.Modifiers) bool {
+						return a.vimTakeKey(key, mods)
+					},
 				}).Fill()
 				if a.focusRich {
 					ed.AutoFocus()
@@ -1953,6 +1989,8 @@ func (a *app) docxEditorView(c *ui.Context) {
 			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(1040)).Fill().Children(func() {
 				editor.View(c, a.xmlEditor).Fill()
 			})
+			a.xmlEditor.OnInput = a.vimSrcInput
+			a.applySpellDiagnostics(a.xmlEditor)
 		})
 	})
 	if v := a.xmlEditor.Buffer.Version(); v != a.xmlSeen {
@@ -2269,6 +2307,8 @@ func (a *app) markdownSourceView(c *ui.Context, editing bool) {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
 			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(920)).Fill().Padding(20, 40).Children(func() {
 				ed := editor.View(c, a.mdEditor).Grow(1).FillWidth()
+				a.mdEditor.OnInput = a.vimSrcInput
+				a.applySpellDiagnostics(a.mdEditor)
 				if editing {
 					if a.mdFocus {
 						ed.AutoFocus()
@@ -2348,8 +2388,8 @@ func (a *app) markdownEditor(c *ui.Context) {
 					Font:         a.editorFont(),
 					Placeholder:  "开始写作…",
 					Label:        "Markdown 正文",
-					Spans:        a.dimFocusParagraphs,
-					SpansVersion: a.focusPara,
+					Spans:        a.spanHook,
+					SpansVersion: a.focusPara + a.spellVersion,
 					OnCommand: func(name string) bool {
 						if name == "paste" && a.pasteClipboardImage() {
 							return true
@@ -2357,6 +2397,9 @@ func (a *app) markdownEditor(c *ui.Context) {
 						return false
 					},
 					OnKey: func(key ui.Key, mods ui.Modifiers) bool {
+						if a.vimTakeKey(key, mods) {
+							return true
+						}
 						if key == ui.KeyV && mods&ui.Cmd != 0 && a.pasteClipboardImage() {
 							return true
 						}
@@ -2636,6 +2679,9 @@ func (a *app) documentHeader(c *ui.Context) {
 			color = t.Danger
 		}
 		ui.Text(c, a.stateLabel()).FontSize(10.5).TextColor(color).Padding(3, 8).Radius(5).Background(chipColor(t))
+		if vimLabel := a.vimLabel(); vimLabel != "" {
+			ui.Text(c, vimLabel).Font("monospace").FontSize(10.5).TextColor(t.TextMuted).Padding(3, 8).Radius(5).Background(chipColor(t))
+		}
 	})
 }
 
