@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui/richtext"
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/i18n"
+	"github.com/gexiaosen/gedit/internal/library"
 	"github.com/gexiaosen/gedit/internal/richmeta"
 )
 
@@ -72,18 +73,30 @@ var codeProps = struct {
 	label    string
 	wrap     int // -1 off, 0 unset, 1 on
 	lines    int
+	showCode int
+	raw      int
 }{}
 
 // specialProps keeps the countdown / button / reminder block popover's draft.
 var specialProps = struct {
-	open   bool
-	meta   *docxml.BlockMeta
-	at     *richtext.Attachment
-	label  string
-	src    string
-	date   string
-	clock  string
-	expire string
+	open     bool
+	meta     *docxml.BlockMeta
+	at       *richtext.Attachment
+	label    string
+	src      string
+	date     string
+	clock    string
+	expire   string
+	wholeDay bool
+	notify   bool
+	action   string
+	color    string
+}{}
+
+// colorProps keeps the custom-hex color popover draft (B13).
+var colorProps = struct {
+	open bool
+	hex  string
 }{}
 
 var bgColorNames = []string{
@@ -100,6 +113,7 @@ func (a *app) richBlockBar(c *ui.Context) {
 		a.calloutButton(c)
 		a.calloutPropsButton(c)
 		a.codePropsButton(c)
+		a.listPropsButton(c)
 		a.imagePropsButton(c)
 		a.specialPropsButton(c)
 		a.attachButton(c)
@@ -305,6 +319,10 @@ func (a *app) specialPropsButton(c *ui.Context) {
 		specialProps.date = meta.Attrs["date"]
 		specialProps.clock = meta.Attrs["time"]
 		specialProps.expire = meta.Attrs["expire-time"]
+		specialProps.wholeDay = docxml.ReminderWholeDay(meta.Attrs)
+		specialProps.notify = docxml.ReminderShouldNotify(meta.Attrs)
+		specialProps.action = meta.Attrs["action"]
+		specialProps.color = meta.Attrs["background-color"]
 		specialProps.open = !specialProps.open
 	}
 	ui.Popover(c, btn, &specialProps.open, func() {
@@ -316,8 +334,26 @@ func (a *app) specialPropsButton(c *ui.Context) {
 			}
 			switch specialProps.meta.Kind {
 			case "button":
+				ui.Text(c, i18n.T("rb.buttonAction")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.TextInput(c, &specialProps.action)
 				ui.Text(c, i18n.T("rb.linkAddress")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.src)
+				ui.Text(c, i18n.T("rb.buttonColor")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+				ui.Row(c).Gap(6).Children(func() {
+					for _, n := range bgColorNames {
+						if ui.Button(c, n).FontSize(11).Clicked() {
+							specialProps.color = n
+						}
+					}
+				})
+				kind, _, _ := docxml.ButtonAction(strings.TrimSpace(specialProps.action), strings.TrimSpace(specialProps.src))
+				if kind == docxml.ActionInvalid {
+					ui.Text(c, i18n.T("rb.buttonInvalid")).FontSize(11).TextColor(c.Theme().Danger)
+				}
+				runBtn := ui.Button(c, i18n.T("rb.buttonRun")).FontSize(12).Disabled(kind == docxml.ActionInvalid)
+				if runBtn.Clicked() {
+					a.runButtonAction(specialProps.meta)
+				}
 			case "countdown":
 				ui.Text(c, i18n.T("rb.targetDate")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.date)
@@ -326,6 +362,12 @@ func (a *app) specialPropsButton(c *ui.Context) {
 			case "time":
 				ui.Text(c, i18n.T("rb.deadlineStamp")).FontSize(11.5).TextColor(c.Theme().TextMuted)
 				ui.TextInput(c, &specialProps.expire)
+				if ui.Button(c, i18n.T("rb.reminderWholeDay")+": "+onOffLabel(specialProps.wholeDay)).FontSize(11).Clicked() {
+					specialProps.wholeDay = !specialProps.wholeDay
+				}
+				if ui.Button(c, i18n.T("rb.reminderNotify")+": "+onOffLabel(specialProps.notify)).FontSize(11).Clicked() {
+					specialProps.notify = !specialProps.notify
+				}
 			}
 		})
 	})
@@ -338,8 +380,63 @@ func (a *app) specialPropsButton(c *ui.Context) {
 		specialProps.meta.SetAttr("date", strings.TrimSpace(specialProps.date))
 		specialProps.meta.SetAttr("time", strings.TrimSpace(specialProps.clock))
 		specialProps.meta.SetAttr("expire-time", strings.TrimSpace(specialProps.expire))
+		specialProps.meta.SetAttr("action", strings.TrimSpace(specialProps.action))
+		specialProps.meta.SetAttr("background-color", strings.TrimSpace(specialProps.color))
+		if specialProps.meta.Kind == "time" {
+			specialProps.meta.SetAttr("is-whole-day", onOffLabel(specialProps.wholeDay))
+			specialProps.meta.SetAttr("should-notify", onOffLabel(specialProps.notify))
+		}
 		a.markXMLDirty()
 	}
+}
+
+// onOffLabel renders a tri-state attribute as "true" / "false" for the popover
+// toggle buttons.
+func onOffLabel(v bool) string {
+	if v {
+		return "true"
+	}
+	return "false"
+}
+
+// runButtonAction dispatches a B11 button's action: open a library document,
+// open an external URL, or run a registered palette command. An unsupported
+// action reports a status message instead of failing silently.
+func (a *app) runButtonAction(meta *docxml.BlockMeta) {
+	if meta == nil {
+		return
+	}
+	kind, target, _ := docxml.ButtonAction(meta.Attrs["action"], meta.Attrs["src"])
+	switch kind {
+	case docxml.ActionInternalDoc:
+		if f, ok := a.fileByRel(target); ok {
+			a.open(f)
+			return
+		}
+		a.status = i18n.T("rb.actionMissingDoc", map[string]any{"Target": target})
+	case docxml.ActionExternalURL:
+		a.openDocLinkURL(target)
+	case docxml.ActionCommand:
+		if !a.hasCommand(target) {
+			a.status = i18n.T("rb.actionUnknownCommand", map[string]any{"Target": target})
+			return
+		}
+		a.runCommand(target)
+	default:
+		a.status = i18n.T("rb.actionInvalid")
+	}
+}
+
+// hasCommand reports whether id is one of the palette's registered cmd:
+// actions, so a button command: target that does not match anything fails
+// visibly instead of being dropped by runCommand.
+func (a *app) hasCommand(id string) bool {
+	for _, it := range a.commandItems() {
+		if it.ID == "cmd:"+id {
+			return true
+		}
+	}
+	return false
 }
 
 // applyAttachmentLayouts sizes image attachments from their width attribute.
@@ -515,23 +612,41 @@ func isImageName(name string) bool {
 // --- text color ------------------------------------------------------------
 
 func (a *app) colorButton(c *ui.Context) {
-	b := ui.Button(c, i18n.T("rb.textColor")).Label(i18n.T("rb.textColor")).Tooltip("文字与背景颜色").FontSize(12)
-	b.PopoverMenuButton(func(m *ui.Menu) {
-		for _, n := range docxml.ColorNames() {
-			if m.Item("文字 · " + n).Chosen() {
-				a.applyRichColor(n, false, false)
-			}
-		}
-		m.Separator()
-		for _, n := range bgColorNames {
-			if m.Item("背景 · " + n).Chosen() {
-				a.applyRichColor(n, true, false)
-			}
-		}
-		m.Separator()
-		if m.Item(i18n.T("rb.clearColor")).Chosen() {
-			a.applyRichColor("", false, true)
-		}
+	disabled := a.xmlRich == nil
+	btn := ui.Button(c, i18n.T("rb.textColor")).Label(i18n.T("rb.textColor")).Tooltip("文字与背景颜色").FontSize(12).Disabled(disabled)
+	if btn.Clicked() && !disabled {
+		colorProps.open = !colorProps.open
+	}
+	ui.Popover(c, btn, &colorProps.open, func() {
+		ui.Column(c).Padding(12).Gap(8).Children(func() {
+			ui.Text(c, i18n.T("rb.customColor")).FontSize(11.5).TextColor(c.Theme().TextMuted)
+			ui.TextInput(c, &colorProps.hex)
+			ui.Row(c).Gap(6).Children(func() {
+				if ui.Button(c, i18n.T("rb.colorText")).FontSize(11).Clicked() {
+					a.applyRichColor(colorProps.hex, false, false)
+				}
+				if ui.Button(c, i18n.T("rb.colorBackground")).FontSize(11).Clicked() {
+					a.applyRichColor(colorProps.hex, true, false)
+				}
+				if ui.Button(c, i18n.T("rb.clearColor")).FontSize(11).Clicked() {
+					a.applyRichColor("", false, true)
+				}
+			})
+			ui.Row(c).Gap(6).Children(func() {
+				for _, n := range docxml.ColorNames() {
+					if ui.Button(c, n).FontSize(10).Clicked() {
+						a.applyRichColor(n, false, false)
+					}
+				}
+			})
+			ui.Row(c).Gap(6).Children(func() {
+				for _, n := range bgColorNames {
+					if ui.Button(c, n).FontSize(10).Clicked() {
+						a.applyRichColor(n, true, false)
+					}
+				}
+			})
+		})
 	})
 }
 
@@ -539,6 +654,14 @@ func (a *app) applyRichColor(name string, background, clear bool) {
 	doc := a.xmlRich
 	if doc == nil {
 		return
+	}
+	if !clear && name != "" {
+		norm, ok := docxml.NormalizeColor(name)
+		if !ok {
+			a.status = i18n.T("rb.badColor", map[string]any{"Color": name})
+			return
+		}
+		name = norm
 	}
 	anchor, caret := doc.Selection()
 	apply := func(a *richtext.Attributes) {
@@ -754,6 +877,8 @@ func (a *app) codePropsButton(c *ui.Context) {
 		codeProps.label = m.Label
 		codeProps.wrap = triStateFromPtr(m.Wrap)
 		codeProps.lines = triStateFromPtr(m.LineNumbers)
+		codeProps.showCode = triStateFromPtr(m.ShowCode)
+		codeProps.raw = triStateFromPtr(m.Raw)
 		codeProps.open = !codeProps.open
 	}
 	ui.Popover(c, btn, &codeProps.open, func() {
@@ -770,6 +895,14 @@ func (a *app) codePropsButton(c *ui.Context) {
 					codeProps.lines = triStateNext(codeProps.lines)
 				}
 			})
+			ui.Row(c).Gap(6).Children(func() {
+				if ui.Button(c, i18n.T("rb.codeShowCode")+": "+triStateLabel(codeProps.showCode)).FontSize(11).Clicked() {
+					codeProps.showCode = triStateNext(codeProps.showCode)
+				}
+				if ui.Button(c, i18n.T("rb.codeRaw")+": "+triStateLabel(codeProps.raw)).FontSize(11).Clicked() {
+					codeProps.raw = triStateNext(codeProps.raw)
+				}
+			})
 		})
 	})
 	if codeProps.blockIdx >= 0 {
@@ -781,9 +914,106 @@ func (a *app) codePropsButton(c *ui.Context) {
 		m.Label = strings.TrimSpace(codeProps.label)
 		m.Wrap = triStatePtr(codeProps.wrap)
 		m.LineNumbers = triStatePtr(codeProps.lines)
+		m.ShowCode = triStatePtr(codeProps.showCode)
+		m.Raw = triStatePtr(codeProps.raw)
 		a.xmlPreMetas[codeProps.blockIdx] = m
 		a.markXMLDirty()
 	}
+}
+
+// listProps keeps the ordered-list numbering popover draft (B17).
+var listProps = struct {
+	open  bool
+	start string
+}{}
+
+// caretIsNumberedList reports whether the caret paragraph is a numbered list
+// item, so the numbering popover stays disabled on plain body text.
+func (a *app) caretIsNumberedList() bool {
+	if a.xmlRich == nil {
+		return false
+	}
+	idx := a.caretParaIndex()
+	if idx < 0 {
+		return false
+	}
+	var paras []richtext.Paragraph
+	for _, p := range a.xmlRich.Text().Paragraphs() {
+		paras = append(paras, p)
+	}
+	if idx >= len(paras) {
+		return false
+	}
+	return paras[idx].Style.List == richtext.Numbers
+}
+
+// listPropsButton exposes the B17 numbering operations: continue the previous
+// list (seq_auto), reset to a plain list, or fix a starting value (seq start).
+// The numbering rides the gedit:ol Markdown comment (or the ol attributes in
+// DocxXML); the rich text itself keeps the plain list marker.
+func (a *app) listPropsButton(c *ui.Context) {
+	disabled := true
+	if a.xmlRich != nil {
+		disabled = !a.caretIsNumberedList()
+	}
+	btn := ui.Button(c, i18n.T("rb.listProps")).Label(i18n.T("rb.listProps")).Tooltip(i18n.T("rb.listPropsTooltip")).FontSize(12).Disabled(disabled)
+	if btn.Clicked() && !disabled {
+		listProps.open = !listProps.open
+	}
+	ui.Popover(c, btn, &listProps.open, func() {
+		ui.Column(c).Padding(12).Gap(8).Children(func() {
+			if ui.Button(c, i18n.T("rb.listContinue")).FontSize(11).Clicked() {
+				a.applyListNumbering(docxml.ListNumbering{Mode: "seq_auto"})
+			}
+			if ui.Button(c, i18n.T("rb.listReset")).FontSize(11).Clicked() {
+				a.applyListNumbering(docxml.ListNumbering{})
+			}
+			ui.Row(c).Gap(6).Children(func() {
+				ui.TextInput(c, &listProps.start)
+				if ui.Button(c, i18n.T("rb.listStart")).FontSize(11).Clicked() {
+					start, err := strconv.Atoi(strings.TrimSpace(listProps.start))
+					if err != nil || start <= 0 {
+						a.status = i18n.T("rb.listBadStart", map[string]any{"Value": listProps.start})
+						return
+					}
+					a.applyListNumbering(docxml.ListNumbering{Mode: "seq", Start: start})
+				}
+			})
+		})
+	})
+}
+
+// applyListNumbering patches the current document's source with the numbering
+// expression and reloads the in-memory model. A plain Mode strips the numbering
+// comment / attributes entirely.
+func (a *app) applyListNumbering(num docxml.ListNumbering) {
+	if a.content == "" {
+		return
+	}
+	patched := a.content
+	switch a.kind {
+	case library.DocxXML:
+		patched = docxml.PatchOLXML(patched, num)
+	default:
+		patched = docxml.PatchOLMarkdown(patched, num)
+	}
+	if patched == a.content {
+		a.status = i18n.T("rb.listNotFound")
+		return
+	}
+	a.content = patched
+	switch a.kind {
+	case library.DocxXML:
+		a.refreshXML(patched)
+		a.buildRichXML(patched)
+	default:
+		if a.mdEditor != nil {
+			a.mdEditor.Buffer.Reset(patched)
+		}
+		a.shown = patched
+	}
+	a.markXMLDirty()
+	a.status = i18n.T("rb.listApplied")
 }
 
 // caretAttachment returns the attachment at or before the caret, if any.

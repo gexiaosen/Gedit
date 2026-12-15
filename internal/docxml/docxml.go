@@ -654,7 +654,13 @@ func preComment(n *node) string {
 	if p := preBoolAttr(n.Attrs["line-numbers"]); p != nil {
 		m.LineNumbers = *p
 	}
-	if m.Caption == "" && m.Label == "" && n.Attrs["wrap"] == "" && n.Attrs["line-numbers"] == "" {
+	if p := preBoolAttr(n.Attrs["show-code"]); p != nil {
+		m.ShowCode = p
+	}
+	if p := preBoolAttr(n.Attrs["raw"]); p != nil && *p {
+		m.Raw = true
+	}
+	if richmeta.CodeEmpty(m) {
 		return ""
 	}
 	line, err := richmeta.Encode(richmeta.KindCode, m)

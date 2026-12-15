@@ -27,7 +27,7 @@ import (
 	"github.com/gexiaosen/gedit/internal/update"
 )
 
-func closeShotRoot(t *testing.T) string {
+func dtCloseShotRoot(t *testing.T) string {
 	t.Helper()
 	if os.Getenv("GEDIT_WRITE_SHOTS") == "" {
 		t.Skip("set GEDIT_WRITE_SHOTS=1 to render the second-round closure screenshots")
@@ -39,7 +39,7 @@ func closeShotRoot(t *testing.T) string {
 }
 
 func TestWriteT05SchemaCRUDShot(t *testing.T) {
-	root := closeShotRoot(t)
+	root := dtCloseShotRoot(t)
 	rel := "schema-demo.csv"
 	writeSeedFile(t, root, rel, strings.Join([]string{
 		"任务,预估工时,状态,优先级,关联笔记",
@@ -73,7 +73,7 @@ func TestWriteT05SchemaCRUDShot(t *testing.T) {
 }
 
 func TestWriteT02FenceLiveShot(t *testing.T) {
-	root := closeShotRoot(t)
+	root := dtCloseShotRoot(t)
 	csv := "内嵌表.csv"
 	writeSeedFile(t, root, csv, strings.Join([]string{
 		"任务,状态",

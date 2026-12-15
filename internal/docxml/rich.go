@@ -466,7 +466,7 @@ func supportedBlock(n *node) bool {
 		}
 		return true
 	case "pre":
-		if !onlyAttrs(n, "lang", "caption", "label", "wrap", "line-numbers") {
+		if !onlyAttrs(n, "lang", "caption", "label", "wrap", "line-numbers", "show-code", "raw") {
 			return false
 		}
 		for _, c := range n.Children {

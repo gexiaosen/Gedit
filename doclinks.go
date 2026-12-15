@@ -84,6 +84,12 @@ func (a *app) openDocLinkURL(raw string) {
 	case strings.HasPrefix(raw, "http://"), strings.HasPrefix(raw, "https://"), strings.HasPrefix(raw, "mailto:"):
 		_ = mygo.Shell.OpenExternal(raw)
 		return
+	case strings.HasPrefix(raw, "#fn-"):
+		// B14: footnote definition fragment; jump to the matching definition
+		// paragraph inside the current document instead of opening a URL.
+		if a.jumpToFootnote(strings.TrimPrefix(raw, "#fn-")) {
+			return
+		}
 	default:
 		return
 	}
@@ -95,6 +101,29 @@ func (a *app) openDocLinkURL(raw string) {
 		return
 	}
 	a.status = i18n.T("dl.missingChild", map[string]any{"Target": target})
+}
+
+// jumpToFootnote moves the caret to the paragraph carrying the [^id]:
+// definition inside the current document. It returns false when the document
+// is not in the structured editor or the definition is absent; a missing
+// definition degrades to the plain superscript already produced by the
+// renderer instead of a broken jump.
+func (a *app) jumpToFootnote(id string) bool {
+	if a.xmlRich == nil || !docxml.FootnoteID(id) {
+		return false
+	}
+	text := a.xmlRich.Text()
+	var offset int
+	for _, p := range text.Paragraphs() {
+		body := runsText(p.Runs)
+		if strings.HasPrefix(strings.TrimSpace(body), "[^"+id+"]:") {
+			a.xmlRich.SetSelection(offset, offset)
+			a.status = i18n.T("dl.footnoteJump", map[string]any{"ID": id})
+			return true
+		}
+		offset += len([]rune(body)) + 1
+	}
+	return false
 }
 
 // insertDocLinkMenu is the header "插入" entry: it lists the library's other

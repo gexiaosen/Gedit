@@ -30,6 +30,8 @@ var prefOrder = []string{
 	"remoteImages",
 	"outlineVisible", "outlineSide",
 	"panelWidth", "panelReading", "panelBacklinks", "panelOutline", "panelInfoRow",
+	"spellLangFrontMatter", "cjkSpacing", "autoCalculate", "paragraphGap", "headingScale",
+	"emojiStyle",
 }
 
 var prefRegistry = map[string]prefAccessor{
@@ -78,6 +80,12 @@ var prefRegistry = map[string]prefAccessor{
 	"panelBacklinks":        {kind: "bool", get: func(p prefs.Settings) any { return p.PanelBacklinks }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelBacklinks, v) }},
 	"panelOutline":          {kind: "bool", get: func(p prefs.Settings) any { return p.PanelOutline }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelOutline, v) }},
 	"panelInfoRow":          {kind: "bool", get: func(p prefs.Settings) any { return p.PanelInfoRow }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PanelInfoRow, v) }},
+	"spellLangFrontMatter":  {kind: "bool", get: func(p prefs.Settings) any { return p.SpellLangFrontMatter }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.SpellLangFrontMatter, v) }},
+	"cjkSpacing":            {kind: "bool", get: func(p prefs.Settings) any { return p.CJKSpacing }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.CJKSpacing, v) }},
+	"autoCalculate":         {kind: "bool", get: func(p prefs.Settings) any { return p.AutoCalculate }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.AutoCalculate, v) }},
+	"paragraphGap":          {kind: "float", get: func(p prefs.Settings) any { return p.ParagraphGap }, set: func(p *prefs.Settings, v string) error { return parseFloatPref(&p.ParagraphGap, v) }},
+	"headingScale":          {kind: "float", get: func(p prefs.Settings) any { return p.HeadingScale }, set: func(p *prefs.Settings, v string) error { return parseFloatPref(&p.HeadingScale, v) }},
+	"emojiStyle":            {kind: "string", get: func(p prefs.Settings) any { return p.EmojiStyle }, set: func(p *prefs.Settings, v string) error { p.EmojiStyle = v; return nil }},
 }
 
 func (c *cli) cmdPrefs(argv []string) int {

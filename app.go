@@ -175,6 +175,9 @@ type app struct {
 	xmlExtras     []docxml.Extra
 	xmlRaw        []docxml.RawBlock
 	focusRich     bool
+	// lastReminderCheck throttles the B10 background reminder scan to roughly
+	// once a minute; the scan itself stays session-deduplicated.
+	lastReminderCheck time.Time
 
 	// DataTable (CSV) document: dt is the loaded model. The edit, selection,
 	// sort and filter state here is transient; the CSV and the metadata JSON

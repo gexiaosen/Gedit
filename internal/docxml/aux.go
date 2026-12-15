@@ -1,6 +1,7 @@
 package docxml
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -147,6 +148,94 @@ func ButtonTarget(src string) (kind ButtonTargetKind, reason string) {
 	return ButtonInvalid, "scheme"
 }
 
+// --- button action dispatch (B11) -------------------------------------------
+
+// ButtonActionKind classifies a button's action target. The legacy src-only
+// button falls back to the external/internal doc-link classification; an empty
+// action with an invalid src still lands in ActionInvalid instead of failing
+// silently at click time.
+type ButtonActionKind string
+
+const (
+	// ActionExternalURL opens an http(s)/mailto/tel/ftp URL through the OS.
+	ActionExternalURL ButtonActionKind = "url"
+	// ActionInternalDoc opens a document inside the current library.
+	ActionInternalDoc ButtonActionKind = "doc"
+	// ActionCommand runs a registered palette command by its command name.
+	ActionCommand ButtonActionKind = "command"
+	// ActionInvalid is an empty, malformed or unsupported action; the UI
+	// greys the button and surfaces `reason` instead of failing silently.
+	ActionInvalid ButtonActionKind = "invalid"
+)
+
+// ButtonAction resolves the `action` attribute and the legacy `src` attribute
+// into one dispatch target. An explicit action wins over src; an empty action
+// keeps the old src classification. reason is a short non-localized diagnostic
+// for the invalid case.
+func ButtonAction(action, src string) (kind ButtonActionKind, target, reason string) {
+	action = strings.TrimSpace(action)
+	if action != "" {
+		if t, ok := strings.CutPrefix(action, "open-doc:"); ok {
+			t = strings.TrimSpace(t)
+			if t == "" {
+				return ActionInvalid, "", "empty-doc"
+			}
+			return ActionInternalDoc, t, ""
+		}
+		if t, ok := strings.CutPrefix(action, "open-url:"); ok {
+			t = strings.TrimSpace(t)
+			if k, reason := ButtonTarget(t); k == ButtonExternal {
+				return ActionExternalURL, t, ""
+			} else if k == ButtonInternal {
+				// open-url: with a bare relative path is a doc, not a URL.
+				return ActionInternalDoc, t, ""
+			} else {
+				return ActionInvalid, "", reason
+			}
+		}
+		if t, ok := strings.CutPrefix(action, "command:"); ok {
+			t = strings.TrimSpace(t)
+			if t == "" {
+				return ActionInvalid, "", "empty-command"
+			}
+			return ActionCommand, t, ""
+		}
+		return ActionInvalid, "", "action"
+	}
+	switch k, reason := ButtonTarget(src); k {
+	case ButtonExternal:
+		return ActionExternalURL, strings.TrimSpace(src), ""
+	case ButtonInternal:
+		return ActionInternalDoc, strings.TrimSpace(src), ""
+	default:
+		return ActionInvalid, "", reason
+	}
+}
+
+// --- inline color normalization (B13) ----------------------------------------
+
+// NormalizeColor validates a text-color / background-color value and returns
+// the canonical stored form: a supported named color keeps its name; a hex
+// color is normalized to "#rrggbb" lowercase with a leading #. An empty or
+// unknown value returns "", false so the caller can reject it instead of
+// writing garbage onto the run.
+func NormalizeColor(input string) (string, bool) {
+	s := strings.TrimSpace(input)
+	if s == "" {
+		return "", false
+	}
+	if ColorNameValid(s) {
+		return s, true
+	}
+	if !strings.HasPrefix(s, "#") {
+		s = "#" + s
+	}
+	if h, ok := ColorHexValue(s); ok {
+		return h, true
+	}
+	return "", false
+}
+
 // --- embedded data table -----------------------------------------------------
 
 // DataBlock is the parsed shape of an embedded data-table block. Either Src
@@ -260,6 +349,172 @@ func (n ListNumbering) Numbers(count, prevLast int, prevActive bool) []int {
 		out[i] = start + i
 	}
 	return out
+}
+
+// --- ordered-list numbering comment (B17) ------------------------------------
+
+// OLCommentFormat renders the gedit:ol metadata comment for a numbering
+// expression. An empty mode strips the comment (plain GFM list); seq_auto
+// ignores Start; a zero start is omitted. The shape matches the writer in
+// internal/docxml/docxml.go so a round trip keeps the same comment text.
+func OLCommentFormat(n ListNumbering) string {
+	if n.Mode != "seq" && n.Mode != "seq_auto" {
+		return ""
+	}
+	s := `<!-- gedit:ol numbering="` + n.Mode + `"`
+	if n.Mode == "seq" && n.Start > 0 {
+		s += ` start="` + strconv.Itoa(n.Start) + `"`
+	}
+	return s + " -->"
+}
+
+// OLCommentParse reads a `<!-- gedit:ol ... -->` comment line. ok is false
+// for anything else; an unparsable start falls back to no fixed number.
+func OLCommentParse(line string) (ListNumbering, bool) {
+	trim := strings.TrimSpace(line)
+	if !strings.HasPrefix(trim, "<!-- gedit:ol ") || !strings.HasSuffix(trim, "-->") {
+		return ListNumbering{}, false
+	}
+	body := strings.TrimSuffix(strings.TrimPrefix(trim, "<!-- gedit:ol "), "-->")
+	num := ParseListNumbering(map[string]string{
+		"numbering": regexpOLAttr(body, "numbering"),
+		"start":     regexpOLAttr(body, "start"),
+	})
+	return num, true
+}
+
+var olAttrRe = map[string]*regexp.Regexp{}
+
+func regexpOLAttr(body, key string) string {
+	re, ok := olAttrRe[key]
+	if !ok {
+		re = regexp.MustCompile(`(?:^|\s)` + regexp.QuoteMeta(key) + `\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]*))`)
+		olAttrRe[key] = re
+	}
+	m := re.FindStringSubmatch(body)
+	if m == nil {
+		return ""
+	}
+	for _, g := range m[1:] {
+		if g != "" {
+			return g
+		}
+	}
+	return ""
+}
+
+// PatchOLMarkdown replaces or inserts the gedit:ol comment before the first
+// ordered list in a Markdown source. A plain (Mode "") numbering removes the
+// existing comment instead of writing an empty one.
+func PatchOLMarkdown(src string, num ListNumbering) string {
+	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
+	comment := OLCommentFormat(num)
+	out := make([]string, 0, len(lines)+1)
+	inserted := false
+	for _, line := range lines {
+		if _, ok := OLCommentParse(line); ok {
+			// Drop the previous numbering comment; the new one goes before
+			// the first list (or stays out when the list itself is plain).
+			continue
+		}
+		if !inserted && isOrderedListLine(line) {
+			if comment != "" {
+				out = append(out, comment)
+			}
+			inserted = true
+		}
+		out = append(out, line)
+	}
+	return strings.Join(out, "\n")
+}
+
+var olXMLRe = regexp.MustCompile(`<ol\b[^>]*>`)
+
+// PatchOLXML rewrites the first <ol> element's numbering / start attributes
+// to match num. Mode "" strips both attributes, restoring a plain GFM list.
+func PatchOLXML(src string, num ListNumbering) string {
+	return olXMLRe.ReplaceAllStringFunc(src, func(tag string) string {
+		attrs := olAttrsFromTag(tag)
+		order := olAttrOrder(tag)
+		set := func(k, v string) {
+			if v == "" {
+				delete(attrs, k)
+			} else {
+				attrs[k] = v
+			}
+			if v != "" && !olHasAttr(order, k) {
+				order = append(order, k)
+			}
+		}
+		switch num.Mode {
+		case "seq":
+			set("numbering", "seq")
+			if num.Start > 0 {
+				set("start", strconv.Itoa(num.Start))
+			} else {
+				set("start", "")
+			}
+		case "seq_auto":
+			set("numbering", "seq_auto")
+			set("start", "")
+		default:
+			set("numbering", "")
+			set("start", "")
+		}
+		return "<ol" + olAttrString(attrs, order) + ">"
+	})
+}
+
+func olAttrsFromTag(tag string) map[string]string {
+	attrs := map[string]string{}
+	body := strings.TrimSuffix(strings.TrimPrefix(tag, "<ol"), ">")
+	for _, m := range regexp.MustCompile(`(\w[\w-]*)\s*=\s*"([^"]*)"`).FindAllStringSubmatch(body, -1) {
+		attrs[m[1]] = m[2]
+	}
+	return attrs
+}
+
+func olAttrOrder(tag string) []string {
+	body := strings.TrimSuffix(strings.TrimPrefix(tag, "<ol"), ">")
+	var order []string
+	for _, m := range regexp.MustCompile(`(\w[\w-]*)\s*=`).FindAllStringSubmatch(body, -1) {
+		order = append(order, m[1])
+	}
+	return order
+}
+
+func olHasAttr(order []string, k string) bool {
+	for _, o := range order {
+		if o == k {
+			return true
+		}
+	}
+	return false
+}
+
+func olAttrString(attrs map[string]string, order []string) string {
+	var b strings.Builder
+	for _, k := range order {
+		if v, ok := attrs[k]; ok {
+			fmt.Fprintf(&b, ` %s="%s"`, k, v)
+		}
+	}
+	return b.String()
+}
+
+// isOrderedListLine reports whether a Markdown line starts a numbered item.
+func isOrderedListLine(line string) bool {
+	t := strings.TrimSpace(line)
+	dot := strings.Index(t, ". ")
+	if dot <= 0 {
+		return false
+	}
+	for i := 0; i < dot; i++ {
+		if t[i] < '0' || t[i] > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // Color hex validation: named colors keep their existing meaning; a custom

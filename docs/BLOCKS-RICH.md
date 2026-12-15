@@ -3,7 +3,7 @@
 本文说明 P1 级四项块能力的数据模型、DocxXML 映射、Markdown 承载格式与已知限制。代码侧的唯一契约在 `internal/richmeta`：转换层（`internal/docxml`）、渲染层（`internal/export`）与 CLI（`cmd/gedit`）都通过该包编解码，不各自约定字段。
 
 - B02 Callout：类型 / 标题 / 折叠 / 颜色
-- B03 代码块：caption / 自动换行 / 行号开关 / 命名块（label）
+- B03 代码块：caption / 自动换行 / 行号开关 / 命名块（label）/ 是否显示代码文本 / 原样输出；label 渲染为可定位锚点
 - B04 表格：表标题（caption）/ 表头行开关 / 列宽 / 单元格底色 / 垂直对齐（合并单元格与列宽在 0.2.x 已落地，本次补齐其余四项）
 - B05 图片：宽度（像素或百分比）/ 对齐（左 / 中 / 右 / 通栏）/ 图注 / 裁剪（四边比例）/ 远程图片开关
 
@@ -39,9 +39,11 @@ GFM 本身承载不了这些属性。规则：
 | 字段 | JSON | 类型 | 说明 |
 | --- | --- | --- | --- |
 | 标题 | `caption` | string | 代码块上方标题 |
-| 引用名 | `label` | string | 便于文档内引用的命名块 |
+| 引用名 | `label` | string | 便于文档内引用的命名块；渲染时清洗成安全的 `code-<slug>` 锚点 id 与 `data-label` |
 | 自动换行 | `wrap` | bool | 长行是否换行 |
 | 行号 | `lines` | bool | 是否显示行号栏 |
+| 是否显示代码 | `showCode` | `*bool` | 三态：`nil` 跟随源；显式 `false` 不写代码正文（标题 / 锚点保留） |
+| 原样输出 | `raw` | bool | 渲染时逐字输出，不转义、不走行号栏 |
 
 ### Table（B04）
 
@@ -69,7 +71,7 @@ GFM 本身承载不了这些属性。规则：
 | 块 | 元素 | 属性 |
 | --- | --- | --- |
 | Callout | `<callout>` | `type`、`title`、`collapsed`（`true`/`false`）、`color`；其余既有属性（emoji 等）不变 |
-| 代码块 | `<pre>` | `caption`、`label`、`wrap`、`line-numbers`；既有 `lang` 不变 |
+| 代码块 | `<pre>` | `caption`、`label`、`wrap`、`line-numbers`、`show-code`、`raw`；既有 `lang` 不变；`label` 经 `LabelAnchor` 清洗为 HTML 锚点 |
 | 表格 | `<table>` | `caption`；`<thead>` 存在或 `<th>` 出现即视为有表头；`<col width>` 列宽；`<td>/<th>` 上的 `background-color`、`valign`；合并沿用既有 `rowspan` / `colspan` |
 | 图片 | `<img>` | `width`、`align`、`caption`、`crop`（逗号分隔四个比例）、`remote`（`true`/`false`）；既有 `path` 不变 |
 
@@ -91,14 +93,16 @@ GFM 本身承载不了这些属性。规则：
 
 ### Code
 
-注释紧贴围栏之前；围栏信息行保留语言，caption / label / wrap / lines 走注释：
+注释紧贴围栏之前；围栏信息行保留语言，caption / label / wrap / lines / showCode / raw 走注释：
 
 ````html
-<!-- gedit:code {"caption":"启动脚本","label":"startup","wrap":true,"lines":true} -->
+<!-- gedit:code {"caption":"启动脚本","label":"startup","wrap":true,"lines":true,"showCode":true,"raw":false} -->
 ```go
 func main() {}
 ```
 ````
+
+`showCode=false` 时导出只输出标题与锚点容器、不写代码正文；`raw=true` 时围栏正文逐字进入导出，不做 HTML 转义与行号栏处理。
 
 ### Table
 
@@ -128,15 +132,15 @@ func main() {}
 
 ## 5. 设置项与 CLI
 
-- `internal/prefs`：`remoteImages`（JSON `remoteImages`，默认 `true`，与 Quiet `remote_images` 对齐）。
-- CLI `gedit prefs` 已注册同一键：`gedit prefs get remoteImages`、`gedit prefs set remoteImages false`。
+- `internal/prefs` Settings 的全部 json tag 都已注册进 `cmd/gedit` 的 `prefRegistry`：`gedit prefs get <key>`、`gedit prefs set <key> <value>` 可读写，`gedit prefs --json` 全量导出；注册表与 Settings 字段经 `TestPrefsRegistryParity` 双向反射比对，防止以后再漏键。
+- `remoteImages`（JSON `remoteImages`，默认 `true`，与 Quiet `remote_images` 对齐）是其中之一。
 
 ## 6. GUI 入口
 
 | 块 | 入口 |
 | --- | --- |
 | Callout | 插入菜单六种类型；富块工具栏「Callout 属性」弹出层：标题、类型按钮、折叠开关、颜色 |
-| Code | 富块工具栏「代码属性」弹出层：caption、label、自动换行、行号（三态：默认 / 开 / 关） |
+| Code | 富块工具栏「代码属性」弹出层：caption、label、自动换行、行号、显示代码（三态：默认 / 开 / 关）、原样输出开关 |
 | Table | DocxXML `TableModel` 提供结构化 setter；Markdown 表格选中后打开同一「表格属性」弹出层，可改表标题、表头三态、列宽、当前单元格底色与垂直对齐，属性写回 `gedit:table` 注释，GFM 表格本体保持不变 |
 | Image | 图片属性弹出层：宽度、对齐（含通栏）、图注、上下左右裁剪比例、远程图片覆盖（默认跟随全局 / 始终加载 / 不加载）；远程图片被关闭时显示占位块，选中占位块后可在弹出层执行「本次加载」或改为「始终加载」 |
 
@@ -147,3 +151,5 @@ func main() {}
 - 「本次加载」只在当前会话生效，不落盘；持久化的加载策略仍需在块属性里选择「始终加载」或「不加载」。
 - 占位块是 richtext 附件绘制对象，本身没有独立点击命中；选中占位块后，通过图片属性弹出层的「本次加载」按钮触发会话内加载。
 - Markdown 表格弹出层按光标所在单元格记录底色与对齐；合并单元格的跨列 / 跨行元数据仍沿用既有 DocxXML 表格模型，不在 Markdown 表格工具栏里编辑。
+- `label` 锚点只在 HTML 导出 / 阅读视图可定位；结构化编辑器内不提供「跳到命名块」的导航命令。
+- `raw=true` 跳过 HTML 转义与行号栏，仅用于已经是 HTML / 预格式化文本的块；源码里的 `<` `>` 会按原样进入导出。

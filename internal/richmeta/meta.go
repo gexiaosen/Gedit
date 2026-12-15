@@ -55,12 +55,18 @@ type Callout struct {
 }
 
 // Code is the B03 code block metadata: a heading (Caption), an optional
-// reference name (Label), long-line wrap and the line-number gutter switch.
+// reference name (Label), long-line wrap, the line-number gutter switch, the
+// show-code switch (whether the code text is displayed) and the raw switch
+// (whether the block is emitted verbatim instead of formatted). ShowCode is a
+// tri-state pointer so an explicit false survives the round trip; a nil
+// pointer means "follow the default (display)".
 type Code struct {
 	Caption     string `json:"caption,omitempty"`
 	Label       string `json:"label,omitempty"`
 	Wrap        bool   `json:"wrap,omitempty"`
 	LineNumbers bool   `json:"lines,omitempty"`
+	ShowCode    *bool  `json:"showCode,omitempty"`
+	Raw         bool   `json:"raw,omitempty"`
 }
 
 // TableCellMeta is one cell's background color and vertical alignment, the
@@ -186,7 +192,31 @@ func BoolPtr(v bool) *bool { return &v }
 
 // CodeEmpty reports whether the code metadata carries nothing worth saving.
 func CodeEmpty(m Code) bool {
-	return m.Caption == "" && m.Label == "" && !m.Wrap && !m.LineNumbers
+	return m.Caption == "" && m.Label == "" && !m.Wrap && !m.LineNumbers &&
+		m.ShowCode == nil && !m.Raw
+}
+
+// LabelAnchor turns a code-block reference name into a safe HTML id segment:
+// alphanumerics, underscore and dash survive; everything else collapses to a
+// dash. An empty or fully-stripped label returns "". The caller prefixes the
+// segment if it needs a namespace.
+func LabelAnchor(label string) string {
+	label = SanitizeFreeText(label)
+	var b strings.Builder
+	lastDash := false
+	for _, r := range label {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-':
+			b.WriteRune(r)
+			lastDash = false
+		default:
+			if !lastDash {
+				b.WriteByte('-')
+				lastDash = true
+			}
+		}
+	}
+	return strings.Trim(b.String(), "-")
 }
 
 // TableEmpty reports whether the table metadata carries nothing worth saving.
