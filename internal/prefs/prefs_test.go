@@ -58,6 +58,14 @@ func TestLoadOutOfRangeFallsBackPerField(t *testing.T) {
 		TrashRetentionDays:    DefaultTrashDays,
 		SpellLang:             DefaultSpellLang,
 		ChildPages:            true,
+		AutoSaveMs:            DefaultAutoSaveMs,
+		SmartPunctuation:      false,
+		TabWidth:              DefaultTabWidth,
+		SoftWrap:              DefaultSoftWrap,
+		PastePlainText:        false,
+		AutoPair:              DefaultAutoPair,
+		CodeWrapIndent:        DefaultCodeIndent,
+		BodyZoom:              DefaultZoom,
 	}
 	if got != want {
 		t.Errorf("out of range: got %+v, want %+v", got, want)
@@ -78,7 +86,10 @@ func TestLoadPartialKeepsDefaults(t *testing.T) {
 
 func TestSaveNormalizesOutOfRange(t *testing.T) {
 	root := t.TempDir()
-	bad := Settings{Theme: "neon", FontSize: 99, LineHeight: 0.5, PageWidth: 300, Typewriter: true}
+	bad := Settings{
+		Theme: "neon", FontSize: 99, LineHeight: 0.5, PageWidth: 300, Typewriter: true,
+		SoftWrap: true, AutoPair: true, CodeWrapIndent: true, BodyZoom: DefaultZoom,
+	}
 	if err := bad.Save(root); err != nil {
 		t.Fatal(err)
 	}
@@ -158,6 +169,75 @@ func TestRetentionFieldsRoundTrip(t *testing.T) {
 	s.VersionRetention = 1
 	if n := s.Normalize().VersionRetention; n != DefaultVersionRetention {
 		t.Fatalf("clamp retention = %d", n)
+	}
+}
+
+func TestZoomNormalizeStepAndRoundTrip(t *testing.T) {
+	// Clamp the bounds and snap to the 0.1 step; an illegal value falls back
+	// to the unscaled 1.0 default.
+	for in, want := range map[float64]float64{
+		0.5:  MinZoom,
+		2.4:  MaxZoom,
+		1.27: 1.3,
+		1.04: 1.0,
+		-1:   MinZoom,
+	} {
+		if got := NormalizeZoom(in); got != want {
+			t.Errorf("NormalizeZoom(%v) = %v, want %v", in, got, want)
+		}
+	}
+	if ZoomIn(MaxZoom) != MaxZoom {
+		t.Errorf("ZoomIn should clamp at %v", MaxZoom)
+	}
+	if ZoomOut(MinZoom) != MinZoom {
+		t.Errorf("ZoomOut should clamp at %v", MinZoom)
+	}
+	if ZoomIn(1.0) != 1.1 || ZoomOut(1.0) != 0.9 {
+		t.Errorf("step = %v / %v", ZoomIn(1.0), ZoomOut(1.0))
+	}
+
+	root := t.TempDir()
+	s := Default()
+	s.BodyZoom = 1.3
+	if err := s.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	got := Load(root)
+	if got.BodyZoom != 1.3 {
+		t.Errorf("zoom round trip = %v, want 1.3", got.BodyZoom)
+	}
+}
+
+func TestEditorBehaviorPrefsClampAndRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	in := Settings{
+		AutoSaveMs:       1500,
+		SmartPunctuation: true,
+		TabWidth:         4,
+		SoftWrap:         false,
+		PastePlainText:   true,
+		AutoPair:         false,
+		CodeWrapIndent:   false,
+	}
+	if err := in.Save(root); err != nil {
+		t.Fatal(err)
+	}
+	got := Load(root)
+	if got.AutoSaveMs != 1500 || got.SmartPunctuation != true || got.TabWidth != 4 ||
+		got.SoftWrap != false || got.PastePlainText != true || got.AutoPair != false ||
+		got.CodeWrapIndent != false {
+		t.Fatalf("behavior round trip = %+v", got)
+	}
+
+	// Illegal values fall back to the factory defaults: an old settings.json
+	// without these keys keeps the old behavior.
+	writeSettings(t, root, `{"autoSaveMs": 999, "tabWidth": 3, "bodyZoom": 9, "autoPair": false}`)
+	got = Load(root)
+	if got.AutoSaveMs != DefaultAutoSaveMs || got.TabWidth != DefaultTabWidth || got.BodyZoom != MaxZoom {
+		t.Errorf("clamp = %+v", got)
+	}
+	if got.AutoPair != false {
+		t.Errorf("explicit autoPair=false should persist, got %+v", got)
 	}
 }
 

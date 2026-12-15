@@ -28,6 +28,25 @@ const (
 	MaxVersionRetention     = 30
 	DefaultTrashDays        = 0 // keep forever until the user chooses a window
 	MaxTrashDays            = 30
+
+	// Editor behavior defaults and bounds. Missing or illegal values fall
+	// back to the factory defaults, which preserve the old behavior:
+	// punctuation was left as typed, brackets auto-closed, source wrapped.
+	DefaultAutoSaveMs = 700
+	MinAutoSaveMs     = 300
+	MaxAutoSaveMs     = 3000
+	DefaultTabWidth   = 2
+	DefaultSoftWrap   = true
+	DefaultAutoPair   = true
+	DefaultCodeIndent = true
+
+	// Body zoom scales the prose and editor text only; the sidebar, top
+	// bar and popovers keep their own sizes. It multiplies the font size
+	// and stays orthogonal to the page-width and font-size preferences.
+	DefaultZoom = 1.0
+	MinZoom     = 0.8
+	MaxZoom     = 1.6
+	ZoomStep    = 0.1
 )
 
 // validPageWidths are the body widths in DIPs the page-width setting allows;
@@ -135,6 +154,25 @@ type Settings struct {
 	// The empty string follows the LANG / LC_ALL environment, then the
 	// default locale. Switching it takes effect after a restart.
 	Language string `json:"language"`
+
+	// Editor behavior (Z09): autoSaveMs is the quiet delay before the
+	// debounced save fires; smartPunctuation replaces -- and straight
+	// quotes as they are typed in the source editors; tabWidth is the
+	// source editor's indent columns; softWrap wraps long source lines;
+	// pastePlainText inserts plain text in the rich editor (⌘⇧V still
+	// pastes the rich clipboard); autoPair closes brackets and quotes;
+	// codeWrapIndent continues the previous line's indent on Enter.
+	AutoSaveMs       int  `json:"autoSaveMs"`
+	SmartPunctuation bool `json:"smartPunctuation"`
+	TabWidth         int  `json:"tabWidth"`
+	SoftWrap         bool `json:"softWrap"`
+	PastePlainText   bool `json:"pastePlainText"`
+	AutoPair         bool `json:"autoPair"`
+	CodeWrapIndent   bool `json:"codeWrapIndent"`
+
+	// BodyZoom scales prose and source text by this factor, independent of
+	// the font-size and page-width preferences. 1.0 is the unscaled body.
+	BodyZoom float64 `json:"bodyZoom"`
 }
 
 // Default returns the factory settings.
@@ -152,6 +190,12 @@ func Default() Settings {
 		TrashRetentionDays:    DefaultTrashDays,
 		SpellLang:             DefaultSpellLang,
 		ChildPages:            true,
+		AutoSaveMs:            DefaultAutoSaveMs,
+		TabWidth:              DefaultTabWidth,
+		SoftWrap:              DefaultSoftWrap,
+		AutoPair:              DefaultAutoPair,
+		CodeWrapIndent:        DefaultCodeIndent,
+		BodyZoom:              DefaultZoom,
 	}
 }
 
@@ -191,6 +235,14 @@ type rawSettings struct {
 	VimClipboard          *bool    `json:"vimClipboard"`
 	ChildPages            *bool    `json:"childPages"`
 	Language              *string  `json:"language"`
+	AutoSaveMs            *int     `json:"autoSaveMs"`
+	SmartPunctuation      *bool    `json:"smartPunctuation"`
+	TabWidth              *int     `json:"tabWidth"`
+	SoftWrap              *bool    `json:"softWrap"`
+	PastePlainText        *bool    `json:"pastePlainText"`
+	AutoPair              *bool    `json:"autoPair"`
+	CodeWrapIndent        *bool    `json:"codeWrapIndent"`
+	BodyZoom              *float64 `json:"bodyZoom"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -268,6 +320,30 @@ func Load(root string) Settings {
 	if raw.Language != nil {
 		out.Language = normalizeLanguage(*raw.Language)
 	}
+	if raw.AutoSaveMs != nil {
+		out.AutoSaveMs = normalizeAutoSaveMs(*raw.AutoSaveMs)
+	}
+	if raw.SmartPunctuation != nil {
+		out.SmartPunctuation = *raw.SmartPunctuation
+	}
+	if raw.TabWidth != nil {
+		out.TabWidth = normalizeTabWidth(*raw.TabWidth)
+	}
+	if raw.SoftWrap != nil {
+		out.SoftWrap = *raw.SoftWrap
+	}
+	if raw.PastePlainText != nil {
+		out.PastePlainText = *raw.PastePlainText
+	}
+	if raw.AutoPair != nil {
+		out.AutoPair = *raw.AutoPair
+	}
+	if raw.CodeWrapIndent != nil {
+		out.CodeWrapIndent = *raw.CodeWrapIndent
+	}
+	if raw.BodyZoom != nil {
+		out.BodyZoom = NormalizeZoom(*raw.BodyZoom)
+	}
 	return out
 }
 
@@ -321,8 +397,55 @@ func (s Settings) Normalize() Settings {
 		VimClipboard:          s.VimClipboard,
 		ChildPages:            s.ChildPages,
 		Language:              normalizeLanguage(s.Language),
+		AutoSaveMs:            normalizeAutoSaveMs(s.AutoSaveMs),
+		SmartPunctuation:      s.SmartPunctuation,
+		TabWidth:              normalizeTabWidth(s.TabWidth),
+		SoftWrap:              s.SoftWrap,
+		PastePlainText:        s.PastePlainText,
+		AutoPair:              s.AutoPair,
+		CodeWrapIndent:        s.CodeWrapIndent,
+		BodyZoom:              NormalizeZoom(s.BodyZoom),
 	}
 }
+
+// normalizeAutoSaveMs keeps one of the four supported delays; anything else
+// falls back to the 700 ms factory default.
+func normalizeAutoSaveMs(v int) int {
+	switch v {
+	case 300, 700, 1500, 3000:
+		return v
+	}
+	return DefaultAutoSaveMs
+}
+
+// normalizeTabWidth keeps 2, 4 or 8 columns; anything else falls back to 2.
+func normalizeTabWidth(v int) int {
+	switch v {
+	case 2, 4, 8:
+		return v
+	}
+	return DefaultTabWidth
+}
+
+// NormalizeZoom clamps a stored zoom to [MinZoom, MaxZoom] and rounds it to
+// the 0.1 step, so an out of range or non-numeric value never escapes.
+func NormalizeZoom(v float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return DefaultZoom
+	}
+	v = math.Round(v*10) / 10
+	if v < MinZoom {
+		return MinZoom
+	}
+	if v > MaxZoom {
+		return MaxZoom
+	}
+	return v
+}
+
+// ZoomIn / ZoomOut move the zoom one 0.1 step, clamped by NormalizeZoom.
+func ZoomIn(v float64) float64  { return NormalizeZoom(v + ZoomStep) }
+func ZoomOut(v float64) float64 { return NormalizeZoom(v - ZoomStep) }
 
 func normalizeSpellLang(v string) string {
 	switch v {

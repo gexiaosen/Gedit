@@ -95,6 +95,10 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdPlugin(args)
 	case "backup":
 		return c.cmdBackup(args)
+	case "template":
+		return c.cmdTemplate(args)
+	case "prefs":
+		return c.cmdPrefs(args)
 	default:
 		fmt.Fprintln(stderr, i18n.In(c.locale, "cli.errUnknownCommand", map[string]any{"Command": cmd}))
 		c.help(stderr)

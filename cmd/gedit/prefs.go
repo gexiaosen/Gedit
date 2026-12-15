@@ -1,0 +1,171 @@
+package main
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/gexiaosen/gedit/internal/prefs"
+)
+
+const prefsHelp = `用法: gedit prefs [子命令] [参数]
+
+ prefs                          列出全部偏好（--json 输出对象）
+ prefs get <key>                读取一个偏好的当前值
+ prefs set <key> <value>        写入一个偏好；非法值回退到默认值
+
+键名与 settings.json 字段一一对应：
+ theme fontSize lineHeight pageWidth typewriter paragraphFocus
+ uiFont bodyFont monoFont highlightFollowTheme versionRetention
+ versionMinIntervalSec trashRetentionDays author spellCheck spellLang
+ vimKeys vimClipboard childPages language
+ autoSaveMs smartPunctuation tabWidth softWrap pastePlainText
+ autoPair codeWrapIndent bodyZoom
+`
+
+// prefAccessor reads or writes one Settings field. The setters only parse the
+// raw string; normalization and range clamping happen through Settings.Save.
+type prefAccessor struct {
+	kind string
+	get  func(p prefs.Settings) any
+	set  func(p *prefs.Settings, raw string) error
+}
+
+var prefOrder = []string{
+	"theme", "fontSize", "lineHeight", "pageWidth", "typewriter", "paragraphFocus",
+	"uiFont", "bodyFont", "monoFont", "highlightFollowTheme", "versionRetention",
+	"versionMinIntervalSec", "trashRetentionDays", "author", "spellCheck", "spellLang",
+	"vimKeys", "vimClipboard", "childPages", "language",
+	"autoSaveMs", "smartPunctuation", "tabWidth", "softWrap", "pastePlainText",
+	"autoPair", "codeWrapIndent", "bodyZoom",
+}
+
+var prefRegistry = map[string]prefAccessor{
+	"theme":                 {kind: "string", get: func(p prefs.Settings) any { return p.Theme }, set: func(p *prefs.Settings, v string) error { p.Theme = v; return nil }},
+	"fontSize":              {kind: "float", get: func(p prefs.Settings) any { return p.FontSize }, set: func(p *prefs.Settings, v string) error { return parseFloatPref(&p.FontSize, v) }},
+	"lineHeight":            {kind: "float", get: func(p prefs.Settings) any { return p.LineHeight }, set: func(p *prefs.Settings, v string) error { return parseFloatPref(&p.LineHeight, v) }},
+	"pageWidth":             {kind: "int", get: func(p prefs.Settings) any { return p.PageWidth }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.PageWidth, v) }},
+	"typewriter":            {kind: "bool", get: func(p prefs.Settings) any { return p.Typewriter }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.Typewriter, v) }},
+	"paragraphFocus":        {kind: "bool", get: func(p prefs.Settings) any { return p.ParagraphFocus }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.ParagraphFocus, v) }},
+	"uiFont":                {kind: "string", get: func(p prefs.Settings) any { return p.UIFont }, set: func(p *prefs.Settings, v string) error { p.UIFont = v; return nil }},
+	"bodyFont":              {kind: "string", get: func(p prefs.Settings) any { return p.BodyFont }, set: func(p *prefs.Settings, v string) error { p.BodyFont = v; return nil }},
+	"monoFont":              {kind: "string", get: func(p prefs.Settings) any { return p.MonoFont }, set: func(p *prefs.Settings, v string) error { p.MonoFont = v; return nil }},
+	"highlightFollowTheme":  {kind: "bool", get: func(p prefs.Settings) any { return p.HighlightFollowTheme }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.HighlightFollowTheme, v) }},
+	"versionRetention":      {kind: "int", get: func(p prefs.Settings) any { return p.VersionRetention }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.VersionRetention, v) }},
+	"versionMinIntervalSec": {kind: "int", get: func(p prefs.Settings) any { return p.VersionMinIntervalSec }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.VersionMinIntervalSec, v) }},
+	"trashRetentionDays":    {kind: "int", get: func(p prefs.Settings) any { return p.TrashRetentionDays }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.TrashRetentionDays, v) }},
+	"author":                {kind: "string", get: func(p prefs.Settings) any { return p.Author }, set: func(p *prefs.Settings, v string) error { p.Author = v; return nil }},
+	"spellCheck":            {kind: "bool", get: func(p prefs.Settings) any { return p.SpellCheck }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.SpellCheck, v) }},
+	"spellLang":             {kind: "string", get: func(p prefs.Settings) any { return p.SpellLang }, set: func(p *prefs.Settings, v string) error { p.SpellLang = v; return nil }},
+	"vimKeys":               {kind: "bool", get: func(p prefs.Settings) any { return p.VimKeys }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.VimKeys, v) }},
+	"vimClipboard":          {kind: "bool", get: func(p prefs.Settings) any { return p.VimClipboard }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.VimClipboard, v) }},
+	"childPages":            {kind: "bool", get: func(p prefs.Settings) any { return p.ChildPages }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.ChildPages, v) }},
+	"language":              {kind: "string", get: func(p prefs.Settings) any { return p.Language }, set: func(p *prefs.Settings, v string) error { p.Language = v; return nil }},
+	"autoSaveMs":            {kind: "int", get: func(p prefs.Settings) any { return p.AutoSaveMs }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.AutoSaveMs, v) }},
+	"smartPunctuation":      {kind: "bool", get: func(p prefs.Settings) any { return p.SmartPunctuation }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.SmartPunctuation, v) }},
+	"tabWidth":              {kind: "int", get: func(p prefs.Settings) any { return p.TabWidth }, set: func(p *prefs.Settings, v string) error { return parseIntPref(&p.TabWidth, v) }},
+	"softWrap":              {kind: "bool", get: func(p prefs.Settings) any { return p.SoftWrap }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.SoftWrap, v) }},
+	"pastePlainText":        {kind: "bool", get: func(p prefs.Settings) any { return p.PastePlainText }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.PastePlainText, v) }},
+	"autoPair":              {kind: "bool", get: func(p prefs.Settings) any { return p.AutoPair }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.AutoPair, v) }},
+	"codeWrapIndent":        {kind: "bool", get: func(p prefs.Settings) any { return p.CodeWrapIndent }, set: func(p *prefs.Settings, v string) error { return parseBoolPref(&p.CodeWrapIndent, v) }},
+	"bodyZoom":              {kind: "float", get: func(p prefs.Settings) any { return p.BodyZoom }, set: func(p *prefs.Settings, v string) error { return parseFloatPref(&p.BodyZoom, v) }},
+}
+
+func (c *cli) cmdPrefs(argv []string) int {
+	if helpWanted(argv) {
+		fmt.Fprint(c.stdout, prefsHelp)
+		return exitOK
+	}
+	if len(argv) == 0 {
+		return c.prefsDump()
+	}
+	sub, rest := argv[0], argv[1:]
+	switch sub {
+	case "get":
+		if len(rest) != 1 {
+			return c.failUsage("prefs get 需要一个键名")
+		}
+		acc, ok := prefRegistry[rest[0]]
+		if !ok {
+			return c.failUsage("未知偏好键: %s", rest[0])
+		}
+		p := prefs.Load(c.root)
+		value := acc.get(p)
+		if c.json {
+			c.emit(map[string]any{rest[0]: value})
+		} else {
+			fmt.Fprintf(c.stdout, "%s\t%v\n", rest[0], value)
+		}
+		return exitOK
+	case "set":
+		if len(rest) != 2 {
+			return c.failUsage("prefs set 需要 <键名> 和 <值>")
+		}
+		acc, ok := prefRegistry[rest[0]]
+		if !ok {
+			return c.failUsage("未知偏好键: %s", rest[0])
+		}
+		p := prefs.Load(c.root)
+		if err := acc.set(&p, rest[1]); err != nil {
+			return c.failUsage("解析 %s 失败: %v", rest[0], err)
+		}
+		p = p.Normalize()
+		if err := p.Save(c.root); err != nil {
+			return c.failBusiness("保存偏好失败: %v", err)
+		}
+		if c.json {
+			c.emit(map[string]any{rest[0]: acc.get(p)})
+		} else {
+			fmt.Fprintf(c.stdout, "%s\t%v\n", rest[0], acc.get(p))
+		}
+		return exitOK
+	default:
+		return c.failUsage("未知 prefs 子命令: %q（get / set 或无参数列出全部）", sub)
+	}
+}
+
+func (c *cli) prefsDump() int {
+	p := prefs.Load(c.root)
+	out := map[string]any{}
+	for _, k := range prefOrder {
+		out[k] = prefRegistry[k].get(p)
+	}
+	if c.json {
+		c.emit(out)
+		return exitOK
+	}
+	keys := append([]string(nil), prefOrder...)
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Fprintf(c.stdout, "%s\t%v\n", k, out[k])
+	}
+	return exitOK
+}
+
+func parseIntPref(dst *int, raw string) error {
+	v, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil {
+		return err
+	}
+	*dst = v
+	return nil
+}
+
+func parseFloatPref(dst *float64, raw string) error {
+	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+	if err != nil {
+		return err
+	}
+	*dst = v
+	return nil
+}
+
+func parseBoolPref(dst *bool, raw string) error {
+	v, err := strconv.ParseBool(strings.ToLower(strings.TrimSpace(raw)))
+	if err != nil {
+		return err
+	}
+	*dst = v
+	return nil
+}

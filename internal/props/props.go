@@ -4,6 +4,7 @@ package props
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -196,6 +197,49 @@ func Templates(root string) ([]string, error) {
 	}
 	sort.Strings(names)
 	return names, nil
+}
+
+// TemplatePath returns the on-disk Markdown file for the named template.
+func TemplatePath(root, name string) string {
+	return filepath.Join(root, ".gedit", "templates", name+".md")
+}
+
+// SaveTemplate writes body to .gedit/templates/<name>.md. When overwrite is
+// false and the file already exists, a " 2", " 3" … suffix picks a fresh
+// name instead of touching the old template. It returns the final path and
+// whether an existing template was overwritten.
+func SaveTemplate(root, name, body string, overwrite bool) (string, bool, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", false, errors.New("模板名不能为空")
+	}
+	dir := filepath.Join(root, ".gedit", "templates")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", false, err
+	}
+	path := TemplatePath(root, name)
+	existed := false
+	if _, err := os.Stat(path); err == nil {
+		existed = true
+		if !overwrite {
+			for n := 2; ; n++ {
+				candidate := filepath.Join(dir, fmt.Sprintf("%s %d.md", name, n))
+				if _, err := os.Stat(candidate); errors.Is(err, os.ErrNotExist) {
+					path = candidate
+					existed = false
+					break
+				} else if err != nil {
+					return "", false, err
+				}
+			}
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", false, err
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		return "", false, err
+	}
+	return path, existed, nil
 }
 
 // NewFromTemplate returns the body of a new document built from the named

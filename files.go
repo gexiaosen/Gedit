@@ -567,4 +567,5 @@ func (a *app) dialogs(c *ui.Context) {
 	}
 	a.versionsModal(c)
 	a.propsModal(c)
+	a.templateModal(c)
 }

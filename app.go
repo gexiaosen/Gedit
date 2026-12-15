@@ -3,15 +3,18 @@ package main
 import (
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
@@ -278,6 +281,16 @@ type app struct {
 	srcTypeLine      int
 	srcTypeVersion   uint64
 	appearanceOpen   bool
+	// Editor-behavior and zoom mirrors for the appearance panel; the saved
+	// values live in a.prefs. zoomHintUntil fades the transient zoom pill.
+	autoSaveChoice int
+	tabWidthChoice int
+	zoomHintUntil  time.Time
+	// Save-as-template dialog state (P08).
+	templateOpen    bool
+	templateName    string
+	templateErr     string
+	templateExisted bool
 	// Document properties, the information popover and the active outline
 	// pane tab. The property panel edits the Markdown front matter line by
 	// line through the props setters; other front matter keys keep their order.
@@ -705,6 +718,7 @@ func (a *app) open(f library.File) {
 		}
 		a.mdEditor.Buffer.SetLanguage(editor.LanguageFor("note.md"))
 		a.styleSourceEditor(a.mdEditor)
+		a.applyEditorBehavior(a.mdEditor)
 		a.mdSeen = a.mdEditor.Buffer.Version()
 	case library.DocxXML:
 		a.xmlEditor = &editor.State{
@@ -718,6 +732,7 @@ func (a *app) open(f library.File) {
 		}
 		a.xmlEditor.Buffer.SetLanguage(editor.LanguageFor("page.xml"))
 		a.styleSourceEditor(a.xmlEditor)
+		a.applyEditorBehavior(a.xmlEditor)
 		a.xmlSeen = a.xmlEditor.Buffer.Version()
 		a.buildRichXML(a.content)
 		doc, err := docxml.ToMarkdown(a.content)
@@ -1006,8 +1021,138 @@ func (a *app) scheduleSave() {
 	if a.saveTimer != nil {
 		a.saveTimer.Stop()
 	}
-	a.saveTimer = time.AfterFunc(700*time.Millisecond, func() {
+	delay := time.Duration(a.prefs.AutoSaveMs) * time.Millisecond
+	if delay <= 0 {
+		delay = prefs.DefaultAutoSaveMs * time.Millisecond
+	}
+	a.saveTimer = time.AfterFunc(delay, func() {
 		a.flushSave(version, path)
+	})
+}
+
+// zoomBy steps the body-only zoom one 0.1 step up or down, clamped by the
+// prefs normalizer; resetZoom returns it to 1.0. Both persist and raise the
+// transient zoom hint, which fades after two seconds.
+func (a *app) zoomBy(dir int) {
+	if dir > 0 {
+		a.prefs.BodyZoom = prefs.ZoomIn(a.prefs.BodyZoom)
+	} else {
+		a.prefs.BodyZoom = prefs.ZoomOut(a.prefs.BodyZoom)
+	}
+	a.commitAppearance()
+	a.zoomHintUntil = time.Now().Add(2 * time.Second)
+}
+
+func (a *app) resetZoom() {
+	a.prefs.BodyZoom = prefs.DefaultZoom
+	a.commitAppearance()
+	a.zoomHintUntil = time.Now().Add(2 * time.Second)
+}
+
+// srcInput chains the Vim source-editor hook with the editor-behavior
+// hooks: smart punctuation replacement and the optional plain newline. The
+// rich text editor has no per-key hook, so those switches apply to the
+// source editors only (see docs/EDITING-OPTIONS.md).
+func (a *app) srcInput(st *editor.State) func(ui.InputEvent) bool {
+	return func(ev ui.InputEvent) bool {
+		if a.vimSrcInput(ev) {
+			return true
+		}
+		if a.prefs.SmartPunctuation && ev.Kind == ui.InputText && a.replaceSmartPunct(st, ev.Text) {
+			return true
+		}
+		if ev.Kind == ui.InputKeyDown && ev.Key == ui.KeyEnter && !a.prefs.CodeWrapIndent {
+			st.Insert("\n")
+			return true
+		}
+		return false
+	}
+}
+
+// replaceSmartPunct turns a second hyphen into an em dash and straight
+// quotes into curly quotes at the caret. It reports whether it consumed the
+// typed text; an unrecognized rune falls through to the editor untouched.
+func (a *app) replaceSmartPunct(st *editor.State, text string) bool {
+	if text == "" || utf8.RuneCountInString(text) != 1 {
+		return false
+	}
+	caret := st.Cursor()
+	prev := ""
+	if caret > 0 {
+		prev = st.Buffer.Slice(caret-1, caret)
+	}
+	switch text {
+	case "-":
+		if prev == "-" {
+			st.Select(caret-1, caret)
+			st.Insert("—")
+			return true
+		}
+	case `"`:
+		st.Insert(curlyQuote(prev, "“", "”"))
+		return true
+	case "'":
+		if r, _ := utf8.DecodeLastRuneInString(prev); unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return false
+		}
+		st.Insert(curlyQuote(prev, "‘", "’"))
+		return true
+	}
+	return false
+}
+
+// curlyQuote picks the opening quote when the caret follows whitespace or an
+// opening bracket, and the closing quote otherwise.
+func curlyQuote(prev, open, close string) string {
+	if prev == "" || strings.ContainsAny(prev, " \t\n([{「【") {
+		return open
+	}
+	return close
+}
+
+// pastePlainInto replaces the rich selection with the clipboard's plain text
+// when the paste-as-plain preference is on. It reports whether it consumed
+// the paste; ⌘⇧V (pasteAndMatchStyle) keeps its rich clipboard handling.
+func (a *app) pastePlainInto(doc *richtext.Document) bool {
+	if doc == nil || !a.prefs.PastePlainText {
+		return false
+	}
+	data, err := mygo.Clipboard.Read(transfer.Text)
+	if err != nil {
+		return false
+	}
+	b, err := data.Read(transfer.Text)
+	if err != nil || len(b) == 0 {
+		return false
+	}
+	plain := strings.ReplaceAll(string(b), "\r\n", "\n")
+	plain = strings.TrimSuffix(plain, "\n")
+	if plain == "" {
+		return false
+	}
+	doc.Edit(func(e *richtext.Edit) {
+		anchor, caret := e.Selection()
+		e.Replace(anchor, caret, richtext.NewText(plain))
+	})
+	a.markDirty()
+	return true
+}
+
+// zoomHintOverlay draws the transient body-zoom pill: it stays out of the
+// layout, has no backdrop, and disappears two seconds after the last zoom
+// shortcut or panel reset.
+func (a *app) zoomHintOverlay(c *ui.Context) {
+	if time.Now().After(a.zoomHintUntil) {
+		return
+	}
+	ui.Overlay(c, func() {
+		ui.Row(c).Absolute().Left(0).Top(0).WidthPercent(100).HeightPercent(100).
+			Justify(ui.Center).AlignItems(ui.End).Children(func() {
+			ui.Row(c).Padding(10, 14, 34, 10).Radius(8).Background(c.Theme().Surface).Children(func() {
+				ui.Text(c, i18n.T("zoom.hint", map[string]any{"Zoom": int(math.Round(a.prefs.BodyZoom * 100))})).
+					FontSize(12).TextColor(c.Theme().Text)
+			})
+		})
 	})
 }
 
@@ -1515,6 +1660,15 @@ func (a *app) view(c *ui.Context) {
 	if c.Shortcut(ui.Cmd, ui.KeyZ) {
 		a.requestUndo()
 	}
+	if c.Shortcut(ui.Cmd, ui.KeyEqual) {
+		a.zoomBy(1)
+	}
+	if c.Shortcut(ui.Cmd, ui.KeyMinus) {
+		a.zoomBy(-1)
+	}
+	if c.Shortcut(ui.Cmd, ui.Key0) {
+		a.resetZoom()
+	}
 	if !c.FocusTakesText() {
 		switch {
 		case c.Shortcut(ui.Cmd, ui.KeyBackslash):
@@ -1577,6 +1731,7 @@ func (a *app) view(c *ui.Context) {
 	a.dialogs(c)
 	a.paletteOverlay(c)
 	a.spellOverlay(c)
+	a.zoomHintOverlay(c)
 	if a.quickNoteOpen {
 		a.quickNoteOverlay(c)
 	}
@@ -2104,6 +2259,9 @@ func (a *app) docxRichEditor(c *ui.Context) {
 					Spans:        a.spanHook,
 					SpansVersion: a.focusPara + a.spellVersion,
 					OnLink:       a.openDocLinkURL,
+					OnCommand: func(name string) bool {
+						return name == "paste" && a.pastePlainInto(a.xmlRich)
+					},
 					OnKey: func(key ui.Key, mods ui.Modifiers) bool {
 						return a.vimTakeKey(key, mods)
 					},
@@ -2148,7 +2306,7 @@ func (a *app) docxEditorView(c *ui.Context) {
 			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(1040)).Fill().Children(func() {
 				editor.View(c, a.xmlEditor).Fill()
 			})
-			a.xmlEditor.OnInput = a.vimSrcInput
+			a.xmlEditor.OnInput = a.srcInput(a.xmlEditor)
 			a.applySpellDiagnostics(a.xmlEditor)
 		})
 	})
@@ -2469,7 +2627,7 @@ func (a *app) markdownSourceView(c *ui.Context, editing bool) {
 		ui.Row(c).Grow(1).WidthPercent(100).Justify(ui.Center).Children(func() {
 			ui.Column(c).WidthPercent(100).MaxWidth(a.contentMax(920)).Fill().Padding(20, 40).Children(func() {
 				ed := editor.View(c, a.mdEditor).Grow(1).FillWidth()
-				a.mdEditor.OnInput = a.vimSrcInput
+				a.mdEditor.OnInput = a.srcInput(a.mdEditor)
 				a.applySpellDiagnostics(a.mdEditor)
 				if editing {
 					if a.mdFocus {
@@ -2562,6 +2720,9 @@ func (a *app) markdownEditor(c *ui.Context) {
 					Spans:        a.spanHook,
 					SpansVersion: a.focusPara + a.spellVersion,
 					OnCommand: func(name string) bool {
+						if name == "paste" && a.pastePlainInto(a.rt) {
+							return true
+						}
 						if name == "paste" && a.pasteClipboardImage() {
 							return true
 						}
