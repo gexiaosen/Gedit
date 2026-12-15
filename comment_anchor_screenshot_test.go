@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eason/gedit/internal/comment"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
+	"github.com/gexiaosen/gedit/internal/comment"
 )
 
 // TestCommentAnchorScreenshots drives the selection → comment → paragraph
