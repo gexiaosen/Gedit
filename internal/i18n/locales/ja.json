@@ -183,7 +183,7 @@
   "cli.help.font": "使い方: gedit font <サブコマンド>\n\nサブコマンド:\n  font list                      厳選フォントを一覧し、CJK 字形の有無を表示\n  font download <noto-sans-sc|noto-serif-sc>\n                                 中国語フォントをユーザーフォント目录へダウンロード。\n                                 既存ならスキップ。GEDIT_FONT_DIR で対象目录を上書き可能。\n",
   "cli.help.format": "Usage: gedit format <doc> --to markdown|xml [--out copy]\n\n別コピーとして変換。元文書は上書きしない。CLI では Markdown → DocxXML 非対応。\n",
   "cli.help.guide": "Usage: gedit guide import [--rel path] [--overwrite]\n\n内蔵スタートガイドをライブラリ文書として取り込み。既定は上書きしない。\n",
-  "cli.help.import": "使い方: gedit import <来源> [引数]\n\nサブコマンド:\n  import siyuan <思源ワークスペース> --dest <ライブラリ> [--dry-run|--apply] [--json]\n                                .sy ブロックツリーを Markdown へ変換し対象ライブラリへインポート。\n                                既定 dry-run は統計プレビューのみ、--apply で書込みとレポート生成。\n",
+  "cli.help.import": "使い方: gedit import <来源> [引数]\n\nサブコマンド:\n  import siyuan <思源ワークスペース> --dest <ライブラリ> [--dry-run|--apply] [--json]\n                                .sy ブロックツリーを Markdown へ変換し対象ライブラリへインポート。\n                                既定 dry-run は統計プレビューのみ、--apply で書込みとレポート生成。\n  import logseq <フォルダ> --dest <ライブラリ>\n                                Logseq のページと日誌を取り込み：アウトラインと [[リンク]] を保持、\n                                TODO/DOING などのマーカーを Markdown チェックボックスへ、((ブロック参照)) はテキストへ縮小。\n  import iawriter <フォルダ> --dest <ライブラリ>\n                                iA Writer ノートを取り込み：.txt を .md へ変換し、フォルダ構成と #タグ を保持。\n",
   "cli.help.info": "Usage: gedit info <doc>\n\n文字数 / 段落 / ブロック数 / タグ / スナップショット数 / 最終更新時刻。\n\nFlags:\n  --json  JSON 出力\n",
   "cli.help.insert": "Usage: gedit insert <doc> --at <index|end> (--text | --file)\n\n指定ブロックの前に挿入。既定は dry-run、--apply で原子書き込み・スナップショット。\n",
   "cli.help.links": "Usage: gedit links <doc>\n\n出リンク・被リンク・壊れたリンク（未解決 wiki リンク）を一覧します。\n\nFlags:\n  --json  JSON 出力\n",
@@ -679,5 +679,7 @@
   "rb.remoteClosed": "リモート画像は無効",
   "rb.remoteLoadOnce": "今回のみ読み込み",
   "rb.remoteLoadFailed": "リモート画像の読み込みに失敗",
-  "rb.tableColWidths": "列幅（カンマ区切り）"
+  "rb.tableColWidths": "列幅（カンマ区切り）",
+  "dp.importLogseq": "Logseq フォルダ",
+  "dp.importIAWriter": "iA Writer フォルダ"
 }

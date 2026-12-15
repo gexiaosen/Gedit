@@ -183,7 +183,7 @@
   "cli.help.font": "Usage: gedit font <subcommand>\n\nSubcommands:\n  font list                      List curated fonts and whether CJK glyphs are included\n  font download <noto-sans-sc|noto-serif-sc>\n                                 Download a Chinese font into the user font dir;\n                                 skip when already present; GEDIT_FONT_DIR overrides the target dir.\n",
   "cli.help.format": "Usage: gedit format <doc> --to markdown|xml [--out copy]\n\nCross-format conversion saved as another copy; the source is never overwritten. Markdown → DocxXML is not supported in the CLI.\n",
   "cli.help.guide": "Usage: gedit guide import [--rel path] [--overwrite]\n\nImport the built-in start guide as a library document; existing docs are not overwritten by default.\n",
-  "cli.help.import": "Usage: gedit import <source> [args]\n\nSubcommands:\n  import siyuan <siyuan-workspace> --dest <library> [--dry-run|--apply] [--json]\n                                Convert .sy block trees to Markdown and import into the\n                                target library; dry-run stats preview by default; --apply writes and generates a report.\n",
+  "cli.help.import": "Usage: gedit import <source> [args]\n\nSubcommands:\n  import siyuan <workspace> --dest <library> [--dry-run|--apply] [--json]\n                                Convert .sy block trees to Markdown and import into the\n                                target library; dry-run stats preview by default; --apply writes and generates a report.\n  import logseq <folder> --dest <library>\n                                Import Logseq pages and journals: keep outlines and [[links]],\n                                turn TODO/DOING markers into Markdown checkboxes, degrade ((block-ref)) to text.\n  import iawriter <folder> --dest <library>\n                                Import iA Writer notes: convert .txt to .md, keep folders and #tags.\n",
   "cli.help.info": "Usage: gedit info <doc>\n\nWords, paragraphs, block count, tags, snapshot count and last modified time.\n\nFlags:\n  --json  Emit JSON\n",
   "cli.help.insert": "Usage: gedit insert <doc> --at <index|end> (--text text | --file file)\n\nInsert a new block before the given block. Default dry-run; --apply writes atomically and snapshots.\n\nFlags:\n  --at  Block index from 0, or end\n  --text / --file  Inserted content\n  --apply  Write (dry-run by default)\n  --json   Emit JSON\n",
   "cli.help.links": "Usage: gedit links <doc>\n\nList outgoing, incoming and broken (unresolved wiki) links.\n\nFlags:\n  --json  Emit JSON\n",
@@ -679,5 +679,7 @@
   "rb.remoteClosed": "Remote image disabled",
   "rb.remoteLoadOnce": "Load once",
   "rb.remoteLoadFailed": "Failed to load remote image",
-  "rb.tableColWidths": "Column widths (comma separated)"
+  "rb.tableColWidths": "Column widths (comma separated)",
+  "dp.importLogseq": "Logseq folder",
+  "dp.importIAWriter": "iA Writer folder"
 }

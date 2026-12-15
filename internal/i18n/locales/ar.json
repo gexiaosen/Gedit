@@ -183,7 +183,7 @@
   "cli.help.font": "Usage: gedit font <subcommand>\n\nالأوامر الفرعية:\n  font list                      عرض الخطوط المنتقاة وما إذا كانت تتضمن حروف CJK\n  font download <noto-sans-sc|noto-serif-sc>\n                                 تنزيل خط صيني إلى دليل خطوط المستخدم؛\n                                 يتخطى إذا كان موجودًا؛ GEDIT_FONT_DIR يتجاوز دليل الهدف.\n",
   "cli.help.format": "Usage: gedit format <doc> --to markdown|xml [--out copy]\n\nConvert to another format as a copy; source is never overwritten.\n",
   "cli.help.guide": "Usage: gedit guide import [--rel path] [--overwrite]\n\nImport the built-in start guide as a library document.\n",
-  "cli.help.import": "Usage: gedit import <source> [args]\n\nالأوامر الفرعية:\n  import siyuan <siyuan-workspace> --dest <library> [--dry-run|--apply] [--json]\n                                تحويل أشجار كتل .sy إلى Markdown واستيرادها إلى المكتبة الهدف؛\n                                dry-run إحصائيات معاينة افتراضيًا؛ --apply يكتب ويولّد تقريرًا.\n",
+  "cli.help.import": "Usage: gedit import <source> [args]\n\nSubcommands:\n  import siyuan <workspace> --dest <library> [--dry-run|--apply] [--json]\n                                Convert .sy block trees to Markdown and import into the\n                                target library; dry-run stats preview by default; --apply writes and generates a report.\n  import logseq <folder> --dest <library>\n                                Import Logseq pages and journals: keep outlines and [[links]],\n                                turn TODO/DOING markers into Markdown checkboxes, degrade ((block-ref)) to text.\n  import iawriter <folder> --dest <library>\n                                Import iA Writer notes: convert .txt to .md, keep folders and #tags.\n",
   "cli.help.info": "Usage: gedit info <doc>\n\nWords, paragraphs, blocks, tags, snapshots and last modified time.\n\nFlags:\n  --json  Emit JSON\n",
   "cli.help.insert": "Usage: gedit insert <doc> --at <index|end> (--text | --file)\n\nInsert a block before the given block. Dry-run by default; --apply writes atomically.\n",
   "cli.help.links": "Usage: gedit links <doc>\n\nList outgoing, incoming and broken links.\n\nFlags:\n  --json  Emit JSON\n",
@@ -679,5 +679,7 @@
   "rb.remoteClosed": "الصورة البعيدة معطلة",
   "rb.remoteLoadOnce": "تحميل مرة واحدة",
   "rb.remoteLoadFailed": "فشل تحميل الصورة البعيدة",
-  "rb.tableColWidths": "عرض الأعمدة (مفصولة بفواصل)"
+  "rb.tableColWidths": "عرض الأعمدة (مفصولة بفواصل)",
+  "dp.importLogseq": "مجلد Logseq",
+  "dp.importIAWriter": "مجلد iA Writer"
 }

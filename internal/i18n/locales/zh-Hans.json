@@ -183,7 +183,7 @@
   "cli.help.font": "用法: gedit font <子命令>\n\n子命令:\n  font list                      列出 curated 字体并标注是否含中日韩字形（CJK）\n  font download <noto-sans-sc|noto-serif-sc>\n                                 下载中文字体到用户字体目录；已存在则跳过；\n                                 可用 GEDIT_FONT_DIR 覆盖目标目录。\n",
   "cli.help.format": "用法: gedit format <文档> --to markdown|xml [--out 副本]\n\n跨格式转换，另存副本，不覆盖源文档。CLI 暂不支持 Markdown → DocxXML。\n",
   "cli.help.guide": "用法: gedit guide import [--rel 路径] [--overwrite]\n\n把内置开始指南导入为库内文档；默认不覆盖已存在文档。\n",
-  "cli.help.import": "用法: gedit import <来源> [参数]\n\n子命令:\n  import siyuan <思源工作空间> --dest <库> [--dry-run|--apply] [--json]\n                                把 .sy 块树转换为 Markdown 导入目标库；\n                                默认 dry-run 只统计预览，--apply 才写盘并生成报告。\n",
+  "cli.help.import": "用法: gedit import <来源> [参数]\n\n子命令:\n  import siyuan <思源工作空间> --dest <库> [--dry-run|--apply] [--json]\n                                把 .sy 块树转换为 Markdown 导入目标库；\n                                默认 dry-run 只统计预览，--apply 才写盘并生成报告。\n  import logseq <目录> --dest <库>\n                                导入 Logseq 页面与日记：层级列表、[[双链]] 保留，\n                                TODO/DOING 等任务标记转为 Markdown 复选框，((块引用)) 降级为文本。\n  import iawriter <目录> --dest <库>\n                                导入 iA Writer 文档：.txt 转为 .md，保留目录结构与 #标签。\n",
   "cli.help.info": "用法: gedit info <文档>\n\n字数 / 段落 / 块数 / 标签 / 版本数 / 最后修改时间。\n\n选项:\n  --json  以 JSON 输出\n",
   "cli.help.insert": "用法: gedit insert <文档> --at <序号|end> (--text 文本 | --file 文件)\n\n在块前插入新块。默认 dry-run 只打印计划，--apply 才原子写入并留快照。\n\n选项:\n  --at  0 起块序号，或 end\n  --text / --file  插入内容\n  --apply  执行写入（默认 dry-run）\n  --json  以 JSON 输出\n",
   "cli.help.links": "用法: gedit links <文档>\n\n列出出链、入链与坏链（未解析的 wiki 链接）。\n\n选项:\n  --json  以 JSON 输出\n",
@@ -679,5 +679,7 @@
   "rb.remoteClosed": "远程图片已关闭",
   "rb.remoteLoadOnce": "本次加载",
   "rb.remoteLoadFailed": "远程图片加载失败",
-  "rb.tableColWidths": "列宽（逗号分隔）"
+  "rb.tableColWidths": "列宽（逗号分隔）",
+  "dp.importLogseq": "Logseq 目录",
+  "dp.importIAWriter": "iA Writer 目录"
 }
