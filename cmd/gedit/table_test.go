@@ -134,3 +134,115 @@ func TestTableViewsAndView(t *testing.T) {
 		t.Fatalf("formula column leaked into CSV: %s", raw)
 	}
 }
+
+func TestTablePagePagination(t *testing.T) {
+	root := t.TempDir()
+	writeDoc(t, root, "任务.csv", "任务,负责人,工时\n首页,张三,8\n接口,李四,5\n评审,张三,3\n备份,王五,2\n联调,赵六,9\n")
+
+	code, jout, err := runCLI(t, root, "--json", "table", "page", "任务.csv", "--offset", "1", "--limit", "2")
+	if code != 0 {
+		t.Fatalf("table page: %s / %s", jout, err)
+	}
+	var page tablePageOut
+	if err := json.Unmarshal([]byte(jout), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 5 || page.Offset != 1 || page.Limit != 2 || len(page.Rows) != 2 {
+		t.Fatalf("page = %+v", page)
+	}
+	if page.Rows[0][0] != "接口" {
+		t.Fatalf("first window row = %q", page.Rows[0][0])
+	}
+
+	code, jout, _ = runCLI(t, root, "--json", "table", "page", "任务.csv", "--offset", "100", "--limit", "5")
+	if code != 0 {
+		t.Fatalf("page past end: %s", jout)
+	}
+	var past tablePageOut
+	_ = json.Unmarshal([]byte(jout), &past)
+	if past.Total != 5 || len(past.Rows) != 0 || past.Truncated {
+		t.Fatalf("past-end page = %+v", past)
+	}
+}
+
+func TestTableExportImportXLSXRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	writeDoc(t, root, "任务.csv", "任务,工时,完成\n\"首页, 改版\",8,true\n\"接口联调\",5,false\n")
+
+	xlsxPath := filepath.Join(t.TempDir(), "out.xlsx")
+	code, out, stderr := runCLI(t, root, "table", "export-xlsx", "任务.csv", xlsxPath)
+	if code != 0 {
+		t.Fatalf("export-xlsx: %s / %s", out, stderr)
+	}
+	if _, err := os.Stat(xlsxPath); err != nil {
+		t.Fatalf("xlsx not written: %v", err)
+	}
+
+	code, jout, stderr := runCLI(t, root, "--json", "table", "import-xlsx", xlsxPath, "往返.csv")
+	if code != 0 {
+		t.Fatalf("import-xlsx: %s / %s", jout, stderr)
+	}
+	var imported map[string]any
+	_ = json.Unmarshal([]byte(jout), &imported)
+	if imported["rows"].(float64) != 2 {
+		t.Fatalf("imported rows = %v", imported["rows"])
+	}
+
+	code, jout, stderr = runCLI(t, root, "--json", "table", "page", "往返.csv")
+	if code != 0 {
+		t.Fatalf("page imported: %s / %s", jout, stderr)
+	}
+	var page tablePageOut
+	if err := json.Unmarshal([]byte(jout), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 2 || page.Columns[0].Name != "任务" {
+		t.Fatalf("imported page = %+v", page)
+	}
+	if page.Rows[0][0] != "首页, 改版" || page.Rows[0][1] != "8" {
+		t.Fatalf("imported row = %q", page.Rows[0])
+	}
+
+	csvPath := filepath.Join(t.TempDir(), "export.csv")
+	if code, out, stderr := runCLI(t, root, "table", "export-csv", "任务.csv", csvPath); code != 0 {
+		t.Fatalf("export-csv: %s / %s", out, stderr)
+	}
+	data, err := os.ReadFile(csvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "任务") || !strings.Contains(string(data), "工时") {
+		t.Fatalf("exported csv = %q", data)
+	}
+}
+
+func TestTableFolderSource(t *testing.T) {
+	root := t.TempDir()
+	writeDoc(t, root, "files/a.md", "笔记首行\n正文")
+	writeDoc(t, root, "files/b.txt", "文本首行")
+	writeDoc(t, root, "files/.hidden", "隐藏")
+
+	code, jout, stderr := runCLI(t, root, "--json", "table", "page", "files")
+	if code != 0 {
+		t.Fatalf("table page folder: %s / %s", jout, stderr)
+	}
+	var page tablePageOut
+	if err := json.Unmarshal([]byte(jout), &page); err != nil {
+		t.Fatal(err)
+	}
+	if !page.ReadOnly || page.Total != 2 {
+		t.Fatalf("folder page = %+v", page)
+	}
+	names := []string{page.Rows[0][0], page.Rows[1][0]}
+	if names[0] != "a.md" || names[1] != "b.txt" {
+		t.Fatalf("folder rows = %v", names)
+	}
+	if page.Rows[0][3] != "笔记首行" {
+		t.Fatalf("first line = %q", page.Rows[0][3])
+	}
+
+	code, out, _ := runCLI(t, root, "table", "list", "files")
+	if code != 0 || !strings.Contains(out, "文件名") {
+		t.Fatalf("folder list: %s", out)
+	}
+}

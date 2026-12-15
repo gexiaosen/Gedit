@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -47,6 +48,25 @@ func tableTypeFromLabel(label string) datatable.FieldType {
 
 func (a *app) tableDirty() {
 	a.markDirty()
+	a.invalidatePrepared()
+}
+
+// dtBaseBadge marks the active external `.base` view as read-only and shows
+// how many non-fatal parse warnings its definition carried.
+func (a *app) dtBaseBadge(c *ui.Context) {
+	t := c.Theme()
+	problems := 0
+	for _, b := range a.dtBases {
+		if b.Name == a.dtBasePick {
+			problems = len(b.Problems)
+		}
+	}
+	ui.Row(c).Padding(6, 14).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, "外部视图（只读）："+a.dtBasePick).FontSize(11).TextColor(t.TextMuted)
+		if problems > 0 {
+			ui.Text(c, fmt.Sprintf("· %d 处格式提示", problems)).FontSize(11).TextColor(t.Danger)
+		}
+	})
 }
 
 // persistTableMeta writes the current columns and default sort to the
@@ -111,6 +131,9 @@ func (a *app) datatableView(c *ui.Context) {
 			return
 		}
 		a.dtToolbar(c)
+		if a.dtBasePick != "" {
+			a.dtBaseBadge(c)
+		}
 		if a.dtReloadNote != "" {
 			ui.Row(c).Padding(8, 14).Children(func() {
 				ui.Text(c, a.dtReloadNote).FontSize(11).TextColor(t.TextMuted)
@@ -138,6 +161,9 @@ func (a *app) dtToolbar(c *ui.Context) {
 		for _, v := range a.dt.MetaViews() {
 			viewOpts = append(viewOpts, v.Name)
 		}
+		for _, b := range a.dtBases {
+			viewOpts = append(viewOpts, "外部 · "+b.Name)
+		}
 		pick := a.dtViewPick
 		if pick == "" {
 			pick = a.dtWorking.Name
@@ -145,13 +171,31 @@ func (a *app) dtToolbar(c *ui.Context) {
 		ui.Select(c, &pick, viewOpts)
 		if pick != a.dtViewPick {
 			a.dtViewPick = pick
-			if pick == "默认" {
-				a.dtWorking = a.dt.LegacyView()
-			} else if v, ok := a.dt.ViewByName(pick); ok {
-				a.dtWorking = v
-			}
 			a.dtFormIdx = 0
-			a.commitWorking()
+			switch {
+			case pick == "默认":
+				a.dtWorking = a.dt.LegacyView()
+				a.dtBasePick = ""
+				a.commitWorking()
+			case strings.HasPrefix(pick, "外部 · "):
+				// External `.base` views are read-only: apply their filters
+				// and columns, but never persist them back to metadata.
+				name := strings.TrimPrefix(pick, "外部 · ")
+				for _, b := range a.dtBases {
+					if b.Name == name {
+						a.dtWorking = b.ExternalView()
+						a.dtBasePick = name
+						break
+					}
+				}
+			default:
+				if v, ok := a.dt.ViewByName(pick); ok {
+					a.dtWorking = v
+					a.dtBasePick = ""
+					a.commitWorking()
+				}
+			}
+			a.invalidatePrepared()
 		}
 
 		if a.dtWorking.Type == "" || a.dtWorking.Type == datatable.ViewTable {
@@ -198,7 +242,6 @@ func (a *app) dtToolbar(c *ui.Context) {
 
 func (a *app) dtTable(c *ui.Context) {
 	t := c.Theme()
-	out := a.dt.RenderView(a.dtWorking)
 	vis := a.dt.VisibleIndexes(a.dtWorking)
 	query := strings.ToLower(strings.TrimSpace(a.dtFilter))
 
@@ -206,9 +249,17 @@ func (a *app) dtTable(c *ui.Context) {
 		a.dtTableHeader(c, vis)
 		a.dtFilterBar(c)
 
-		if len(out.Flat) == 0 {
+		// Grouped tables and the ad-hoc quick search still materialise the
+		// full rendered view; the flat, unfiltered path uses the prepared
+		// view with an on-demand row window (virtualised by the List).
+		if a.dtWorking.GroupBy != "" || query != "" {
+			a.dtTableLegacy(c, vis, query)
+			return
+		}
+		pv := a.preparedView()
+		if pv.Len() == 0 {
 			empty := "这张表还是空的"
-			if query != "" || len(a.dtWorking.Filter.Columns) > 0 {
+			if len(a.dtWorking.Filter.Columns) > 0 {
 				empty = "没有匹配的记录"
 			}
 			ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
@@ -216,24 +267,60 @@ func (a *app) dtTable(c *ui.Context) {
 			})
 			return
 		}
-
-		for _, g := range out.Groups {
-			rows := g.Rows
-			if query != "" {
-				var kept []datatable.ViewRow
-				for _, r := range rows {
-					if quickMatch(r, query) {
-						kept = append(kept, r)
-					}
-				}
-				rows = kept
+		ui.List(c, &a.dtList, pv.Len(), func(i int) {
+			row, ok := pv.RowAt(i)
+			if !ok {
+				return
 			}
-			if len(rows) == 0 {
-				continue
-			}
-			a.dtGroup(c, g.Key, rows, vis)
-		}
+			a.dtViewRow(c, row, vis, !a.dt.ReadOnly())
+		}).Grow(1)
 	})
+}
+
+// preparedView returns the cached prepared view, rebuilding it after a sort,
+// filter or row mutation invalidates the previous one.
+func (a *app) preparedView() *datatable.PreparedView {
+	if a.dtPrepared == nil {
+		a.dtPrepared = a.dt.PrepareView(a.dtWorking)
+	}
+	return a.dtPrepared
+}
+
+func (a *app) invalidatePrepared() { a.dtPrepared = nil }
+
+// dtTableLegacy is the pre-v3 full-materialisation table layout, kept for
+// grouped views and quick search where every row has to be visible anyway.
+func (a *app) dtTableLegacy(c *ui.Context, vis []int, query string) {
+	t := c.Theme()
+	out := a.dt.RenderView(a.dtWorking)
+
+	if len(out.Flat) == 0 {
+		empty := "这张表还是空的"
+		if query != "" || len(a.dtWorking.Filter.Columns) > 0 {
+			empty = "没有匹配的记录"
+		}
+		ui.Row(c).Padding(24).Justify(ui.Center).Children(func() {
+			ui.Text(c, empty).FontSize(12).TextColor(t.TextMuted)
+		})
+		return
+	}
+
+	for _, g := range out.Groups {
+		rows := g.Rows
+		if query != "" {
+			var kept []datatable.ViewRow
+			for _, r := range rows {
+				if quickMatch(r, query) {
+					kept = append(kept, r)
+				}
+			}
+			rows = kept
+		}
+		if len(rows) == 0 {
+			continue
+		}
+		a.dtGroup(c, g.Key, rows, vis)
+	}
 }
 
 func (a *app) dtTableHeader(c *ui.Context, vis []int) {
@@ -427,6 +514,7 @@ func (a *app) tableSortBy(ci int, shift bool) {
 	}
 	a.dtWorking.Sort = rules
 	a.commitWorking()
+	a.invalidatePrepared()
 }
 
 func (a *app) hasColumnFilter(ci int) bool {
@@ -461,6 +549,7 @@ func (a *app) setColumnFilter(ci int, op string) {
 		Value:  a.dtFilterDraft[name],
 	})
 	a.commitWorking()
+	a.invalidatePrepared()
 }
 
 func (a *app) clearColumnFilter(ci int) {
@@ -477,6 +566,7 @@ func (a *app) clearColumnFilter(ci int) {
 	a.dtWorking.Filter.Columns = kept
 	delete(a.dtFilterDraft, name)
 	a.commitWorking()
+	a.invalidatePrepared()
 }
 
 // ---- row rendering ----
@@ -948,17 +1038,20 @@ func (a *app) openRelation(ref datatable.RelationRef) {
 // ---- row and field operations ----
 
 func (a *app) dtAddRow() {
-	if a.dt == nil {
+	if a.dt == nil || a.dt.ReadOnly() {
 		return
 	}
 	i := a.dt.AddRow()
+	if i < 0 {
+		return
+	}
 	a.dtSelRow = i
 	a.dtEditRow, a.dtEditCol = -1, -1
 	a.tableDirty()
 }
 
 func (a *app) dtRemoveRow() {
-	if a.dt == nil || a.dtSelRow < 0 {
+	if a.dt == nil || a.dtSelRow < 0 || a.dt.ReadOnly() {
 		return
 	}
 	if err := a.dt.RemoveRow(a.dtSelRow); err != nil {
@@ -1020,6 +1113,36 @@ func (a *app) dtRemoveField(i int) {
 }
 
 // ---- source view ----
+
+// openFolderTable treats a library directory as a read-only virtual table:
+// one row per file with its name, modification time, size and first line.
+// It is reached from the GEDIT_OPEN_DIR test hook and the folder data source.
+func (a *app) openFolderTable(rel string) {
+	t, err := datatable.LoadFolder(a.root, rel)
+	if err != nil {
+		a.err = "文件夹读取失败：" + err.Error()
+		return
+	}
+	a.dt = t
+	a.rel = rel
+	a.title = rel
+	a.kind = library.DataTable
+	a.dtSortCol, a.dtSortDesc = -1, false
+	a.dtFilter = ""
+	a.dtEditRow, a.dtEditCol = -1, -1
+	a.dtSelRow = -1
+	a.dtSource = false
+	a.dtFieldsOpen = false
+	a.dtReloadNote = ""
+	a.dtWorking = datatable.ViewMeta{}
+	a.dtViewPick = ""
+	a.dtBasePick = ""
+	a.initDtViewState(t)
+	a.dtPrepared = nil
+	a.dtBases = datatable.DiscoverBases(a.root)
+	a.openPath = filepath.Join(a.root, filepath.FromSlash(rel))
+	a.addTab(a.openPath)
+}
 
 func (a *app) datatableSource(c *ui.Context) {
 	t := c.Theme()

@@ -57,6 +57,26 @@ func main() {
 			}
 		}
 	}
+	// v3 test hooks: open a folder as a read-only virtual table, apply an
+	// external `.base` view, and scroll the prepared list to a target row.
+	if rel := os.Getenv("GEDIT_OPEN_DIR"); rel != "" {
+		a.openFolderTable(rel)
+	}
+	if v := os.Getenv("GEDIT_DT_BASE"); v != "" && a.dt != nil {
+		for _, b := range a.dtBases {
+			if b.Name == v {
+				a.dtWorking = b.ExternalView()
+				a.dtBasePick = v
+				a.dtViewPick = "外部 · " + v
+				break
+			}
+		}
+	}
+	if n := os.Getenv("GEDIT_DT_SCROLL"); n != "" && a.dt != nil {
+		if row, err := strconv.Atoi(n); err == nil {
+			a.dtList.ScrollTo(row, ui.Start)
+		}
+	}
 	// GEDIT_OPEN2 opens the second split pane or secondary window; it is
 	// applied once the primary window exists, in applyWindowQAHooks.
 	if os.Getenv("GEDIT_TRASH") == "1" {
