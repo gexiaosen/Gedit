@@ -76,6 +76,8 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdMcp(args)
 	case "agent":
 		return c.cmdAgent(args)
+	case "attachments":
+		return c.cmdAttachments(args)
 	default:
 		fmt.Fprintf(stderr, "未知命令: %s\n\n", cmd)
 		printHelp(stderr)
@@ -166,6 +168,10 @@ func printHelp(w io.Writer) {
                                 调用 MCP 服务器工具，返回结果文本
   agent run <动作> [--dry-run|--apply] [--args '<json>']
                                 运行内置 Agent 动作；默认 dry-run 预览，--apply 落盘并写历史
+  attachments unused            列出未被文档引用的附件（预览，不移动文件）
+  attachments clean [--apply]   未引用附件移入附件回收站（默认 dry-run；--apply 执行，可撤销）
+  attachments undo [名称]       撤销最近一次（或指定）附件清理
+  attachments list              列出历史附件清理记录
 
 全局参数:
   --library <目录>, -L <目录>  文档库目录（或环境变量 GEDIT_LIBRARY）；

@@ -18,6 +18,10 @@ import (
 var bootAt = time.Now()
 
 func main() {
+	if ext := externalTarget(); ext != "" {
+		runExternal(ext)
+		return
+	}
 	root, err := initialRoot()
 	if err != nil {
 		log.Fatal(err)
@@ -224,6 +228,84 @@ func main() {
 	}
 	if a.lock != nil {
 		_ = a.lock.Release()
+	}
+}
+
+// externalTarget resolves a document path passed on the command line (or the
+// GEDIT_OPEN_FILE test hook) that sits outside any library. The library
+// selector wins over a bare path so existing library test hooks keep working.
+func externalTarget() string {
+	if os.Getenv("GEDIT_LIBRARY") != "" {
+		return ""
+	}
+	return externalTargetFromArgs(os.Args, os.Getenv("GEDIT_OPEN_FILE"))
+}
+
+// externalTargetFromArgs is the testable half of externalTarget: it inspects
+// argv (program name first) and the GEDIT_OPEN_FILE hook, returning the
+// outside-library document to open, or an empty string.
+func externalTargetFromArgs(argv []string, envFile string) string {
+	if envFile != "" && supportedExternalFile(envFile) {
+		return envFile
+	}
+	args := argv[1:]
+	var positional []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--open":
+			if i+1 < len(args) {
+				i++
+				positional = append(positional, args[i])
+			}
+		case strings.HasPrefix(a, "--open="):
+			positional = append(positional, strings.TrimPrefix(a, "--open="))
+		case a == "--library" || a == "-L":
+			i++
+		case strings.HasPrefix(a, "--library="), a == "--json":
+			// 库选择器与全局开关不参与文件识别。
+		default:
+			positional = append(positional, a)
+		}
+	}
+	for _, p := range positional {
+		if supportedExternalFile(p) {
+			return p
+		}
+	}
+	return ""
+}
+
+// runExternal opens a single outside-library document in an independent
+// window: no library scan, no library lock, no shared session state.
+func runExternal(path string) {
+	ext, err := newExtDoc(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	mygo.App.WhenReady(func() {
+		ext.win = mygo.NewWindow(mygo.WindowOptions{
+			Title:           "Gedit · " + ext.name,
+			Width:           1120,
+			Height:          760,
+			MinWidth:        900,
+			MinHeight:       560,
+			StateKey:        "external",
+			BackgroundColor: "#f5f5f5",
+			Content:         ui.View(ext.view),
+		})
+		if ext.win != nil {
+			ext.win.SetTitle("Gedit · " + ext.name)
+			ext.win.OnFileDrop(func(e *mygo.FileDropEvent) {
+				for _, p := range e.Paths {
+					ext.openFile(p)
+				}
+			})
+			ext.win.OnClose(ext.onClose)
+		}
+	})
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
 	}
 }
 
