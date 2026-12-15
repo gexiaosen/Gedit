@@ -1,8 +1,23 @@
 # Gedit
 
-Gedit 是一个本地优先的 Markdown 与 DocxXML 笔记编辑器，用 Go + MyGo 写成，兼容 Quiet 的文档库格式。当前是 **0.2.0**：同时打开多个库，文档可置顶、可在侧栏拖放移动；Markdown 所见即所得编辑与源码无损编辑，DocxXML 结构化阅读、常见块富文本编辑（Callout、图片属性、附件、文字色）、复杂块源码编辑与逐字节写回；文档可加评论与回复；`.csv` 文件以数据表网格编辑；子文档链接与特殊块不丢内容；导出 HTML / Markdown / PDF / 打印，导入 Obsidian / Logseq / Typora 等文件夹；标签、别名、图标、封面、字数统计与模板占位符齐全；浅色/深色/跟随系统、字号、行高、页宽、打字机、段落聚焦可调；全库搜索支持正则与拼音；版本快照、回收站、原子写与文件操作撤销；另有功能对齐 GUI 的 `gedit` 命令行。
+Gedit 是一个本地优先的 Markdown 与 DocxXML 笔记编辑器，用 Go + MyGo 写成，兼容 Quiet 的文档库格式。当前是 **0.2.1**（GPL-3.0）：同时打开多个库，文档可置顶、可在侧栏拖放移动；Markdown 所见即所得编辑与源码无损编辑，DocxXML 结构化阅读、常见块富文本编辑（Callout、图片属性、附件、文字色）、复杂块源码编辑与逐字节写回；文档可加评论与回复；`.csv` 文件以数据表网格编辑；子文档链接与特殊块不丢内容；导出 HTML / Markdown / PDF / 打印，导入 Obsidian / Logseq / Typora 等文件夹；标签、别名、图标、封面、字数统计与模板占位符齐全；浅色/深色/跟随系统、字号、行高、页宽、打字机、段落聚焦可调；全库搜索支持正则与拼音；版本快照、回收站、原子写与文件操作撤销；另有功能对齐 GUI 的 `gedit` 命令行。
 
 UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不带圆角的白色纸面。
+
+## 0.2.1 新增
+
+| 领域 | 内容 |
+|---|---|
+| 窗口形态 | 窗口内分屏（左右/上下，比例 25–75，持久化）；多窗口打开同一库（库锁引用计数，最后一个窗口释放）；快速笔记窗口追加到 `收件箱.md`（带时间前缀）；托盘入口（缺少系统托盘后端时降级为应用内入口） |
+| 表格与特殊块 | DocxXML 表格合并/拆分单元格（占用网格 + 合并记录还原被覆盖内容）、`<colgroup><col width>` 列宽；倒计时、按钮、`<time>` 提醒三类特殊块的结构化渲染与源码编辑 |
+| 数据表 v2 | 一份 CSV 多视图（表格/看板/日历/表单），多列排序、逐列筛选、分组；看板用「移动到…」下拉替代拖放；公式列（`round/if/contains/date`，出错显示 `#ERR`）；关联列（相对路径 + 首列值 chip）；CLI `table views` / `table view`；10 万行视图渲染 216 ms |
+| 主题与字体 | 四套主题：浅色、深色、纸张（暖白）、午夜（深蓝）；14 类代码高亮 token 随主题切换；界面/正文/等宽字体可分开选择，探测系统已装字体并附 curated 名单 |
+| 评论锚点与表情 | 评论锚定到块与字符区间，原文改动后先尝试按引文重定位，找不到则标记「原文已修改」而不丢评论；8 个固定表情按作者去重；文档头显示未解决/已解决/已失效徽章 |
+| 拼写检查 | 内置约 2 万高频词（gzip 55 KB），跳过代码、URL、双链、驼峰、缩写与中文；波浪线标注 + 建议菜单 + 用户词典 |
+| Vim 键位 | 源码编辑器 `hjkl w b e 0 $ gg G i I a A o O x dd yy p P u Ctrl-r v y d / ? n N :w :q :noh`，Normal 模式绕过输入法；状态栏显示 `-- NORMAL --` / `-- INSERT --` / `-- VISUAL --` |
+| MCP 与 Agent 面板 | stdio MCP 客户端（`Content-Length` 帧、4 MiB 上限、30 s 超时、握手与 tools/resources/prompts）；内置 Agent 动作 read-doc / search-library / replace-text / new-doc / insert-block / organize-tags，dry-run 预览差异，应用走快照 + 原子写，写操作记账到 `agent-log.jsonl` |
+| CLI | 新增 `mcp list|call`、`agent run`、`migrate --dry-run|--apply` |
+| 工程 | GitHub Actions：ubuntu + macos-14 (arm64) + macos-13 (x86_64)，gofmt/vet/build/test/race/冒烟；tag 触发 linux deb/rpm/tar.gz 与 darwin 未签名包；5 个 fuzz 目标；`scripts/bench.sh` |
 
 ## 0.2.0 新增
 
@@ -47,6 +62,14 @@ UI 是浅色中性风格：侧栏平铺在窗口底色上，正文是一张不�
 - `I3-22` 评论（a16）：文档头「评论」右侧面板，未解决/已解决/全部筛选，新建、回复、解决、重开、删除确认；DocxXML 存 `<comments>` 块，Markdown 存 `.gedit/comments/` sidecar，作者名取设置或 `USER`
 - `I3-23` 数据表 v1（a16）：`.csv` 识别为数据表，网格内联编辑、增删行列与字段、类型（文本/数字/日期/勾选/单选）、排序与筛选、源码视图；元数据存 `.gedit/datatable/`，写回 CSV 原子替换并留快照
 - `I3-24` CLI v2（a16）：`ls cat new search outline backlinks tags props mv rm trash export version table`，`--json`、`--library/-L`、`GEDIT_LIBRARY`，退出码 0/1/2
+- `I4-25` 窗口形态（0.2.1）：窗口内分屏（左右/上下、比例 25–75、重启保留）；`⌘N` 多窗口共用同一库，库锁按窗口引用计数；`⌘⇧N` 快速笔记写入 `收件箱.md`；托盘入口，缺后端时降级为应用内入口
+- `I4-26` DocxXML 表格合并与特殊块（0.2.1）：单元格合并/拆分与占用网格、列宽 `colgroup`；倒计时、按钮、`<time>` 提醒块结构化编辑；样例见 `testdata/sample-library/子目录/表格与特殊块.xml`
+- `I4-27` 数据表 v2（0.2.1）：一份 CSV 多视图（表格/看板/日历/表单）、多列排序、逐列筛选、分组、公式列、关联列；看板以「移动到…」下拉改分组；CLI `table views` / `table view`
+- `I4-28` 主题与字体（0.2.1）：浅色/深色/纸张/午夜四套主题，代码高亮 token 随之切换；界面、正文、等宽字体分别可选，说明见 `docs/THEMES-FONTS.md`
+- `I4-29` 评论锚点与表情（0.2.1）：评论锚定块与字符区间，原文改动后按引文重定位，失败标「原文已修改」；8 个固定表情按作者去重；文档头未解决/已解决/已失效徽章
+- `I4-30` 拼写与 Vim（0.2.1）：内置高频词库、波浪线、建议与用户词典；源码编辑器 Vim 常用移动/插入/修改/撤销/搜索/`:w :q` 命令，Normal 模式绕过输入法，说明见 `docs/EDITING.md`
+- `I4-31` MCP 与 Agent（0.2.1）：本地 stdio MCP 客户端与内置 Agent 动作，dry-run 预览、快照落盘、操作记账；CLI `mcp list|call`、`agent run`
+- `I4-32` 工程与发布（0.2.1）：CI 覆盖 ubuntu 与 macOS 双架构，tag 出 linux deb/rpm/tar.gz 与 darwin 未签名包；fuzz 目标 5 个；`gedit migrate` 从旧布局迁移
 - `.excalidraw` 显示为“不支持”，不渲染、不写入
 
 ## 运行
