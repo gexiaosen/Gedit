@@ -86,7 +86,7 @@ func (a *app) persistTableMeta() {
 // keys become the default legacy view; a saved last view wins when present.
 func (a *app) initDtViewState(t *datatable.Table) {
 	a.dtCollapsed = map[string]bool{}
-	a.dtCalMonth = time.Now()
+	a.dtCalMonth = time.Time{}
 	a.dtCalSel = ""
 	a.dtFormIdx = 0
 	a.dtRelCache = map[string]*datatable.Table{}
@@ -823,15 +823,30 @@ func canonicalBool(checked bool) string {
 func (a *app) dtCalendar(c *ui.Context) {
 	t := c.Theme()
 	out := a.dt.RenderView(a.dtWorking)
+	if a.dtCalMonth.IsZero() {
+		a.dtCalMonth = a.defaultCalMonth(out)
+	}
 	month := a.dtCalMonth
 	y, m := month.Year(), int(month.Month())
+	monthPrefix := fmt.Sprintf("%04d-%02d", y, m)
+	monthRows := 0
+	for key, rows := range out.Calendar {
+		if strings.HasPrefix(key, monthPrefix) {
+			monthRows += len(rows)
+		}
+	}
+	today := time.Now().Format("2006-01-02")
 
 	ui.Column(c).Fill().Padding(10, 14).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if ui.Button(c, "‹").Label(i18n.T("dt.prevMonth")).Width(26).Height(24).Padding(0, 0).Clicked() {
 				a.dtCalMonth = time.Date(y, time.Month(m-1), 1, 0, 0, 0, 0, time.Local)
 			}
-			ui.Text(c, fmt.Sprintf("%d 年 %d 月", y, m)).FontSize(14).Bold().Grow(1)
+			ui.Text(c, i18n.T("dt.yearMonth", map[string]any{"Year": y, "Month": m})).FontSize(14).Bold().Grow(1)
+			if ui.Button(c, i18n.T("dt.today")).Height(24).Padding(0, 8).Clicked() {
+				now := time.Now()
+				a.dtCalMonth = time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.Local)
+			}
 			if ui.Button(c, "›").Label(i18n.T("dt.nextMonth")).Width(26).Height(24).Padding(0, 0).Clicked() {
 				a.dtCalMonth = time.Date(y, time.Month(m+1), 1, 0, 0, 0, 0, time.Local)
 			}
@@ -845,6 +860,12 @@ func (a *app) dtCalendar(c *ui.Context) {
 				})
 			}
 		})
+
+		if monthRows == 0 {
+			ui.Row(c).Padding(12).Justify(ui.Center).Children(func() {
+				ui.Text(c, i18n.T("dt.emptyMonth")).FontSize(12).TextColor(t.TextMuted)
+			})
+		}
 
 		first := time.Date(y, time.Month(m), 1, 0, 0, 0, 0, time.Local)
 		daysIn := time.Date(y, time.Month(m+1), 0, 0, 0, 0, 0, time.Local).Day()
@@ -863,14 +884,20 @@ func (a *app) dtCalendar(c *ui.Context) {
 						key := time.Date(y, time.Month(m), day, 0, 0, 0, 0, time.Local).Format("2006-01-02")
 						rows := out.Calendar[key]
 						cell.BorderWidth(1, 1, 1, 1).BorderColor(semBorder(t))
-						if key == a.dtCalSel {
+						isToday := key == today
+						if key == a.dtCalSel || isToday {
 							cell.Background(t.SurfaceHover)
 						}
 						if cell.Clicked() {
 							a.dtCalSel = key
 						}
 						cell.Children(func() {
-							ui.Text(c, strconv.Itoa(day)).FontSize(11.5).Bold()
+							dayText := strconv.Itoa(day)
+							if isToday || key == a.dtCalSel {
+								ui.Text(c, dayText).FontSize(11.5).Bold()
+							} else {
+								ui.Text(c, dayText).FontSize(11.5)
+							}
 							if len(rows) > 0 {
 								ui.Text(c, strconv.Itoa(len(rows))+" 条").FontSize(10.5).TextColor(t.TextMuted)
 								preview := rows[0].Cells[out.TitleField]
@@ -896,6 +923,26 @@ func (a *app) dtCalendar(c *ui.Context) {
 			}
 		}
 	})
+}
+
+// defaultCalMonth picks the month the calendar opens on: the current month
+// when it holds records, otherwise the most recent month that does; an empty
+// table falls back to the current month.
+func (a *app) defaultCalMonth(out datatable.ViewOutput) time.Time {
+	now := time.Now()
+	nowPrefix := now.Format("2006-01")
+	for key := range out.Calendar {
+		if strings.HasPrefix(key, nowPrefix) {
+			return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.Local)
+		}
+	}
+	if n := len(out.CalendarOrder); n > 0 {
+		last := out.CalendarOrder[n-1]
+		if parsed, err := time.ParseInLocation("2006-01-02", last, time.Local); err == nil {
+			return time.Date(parsed.Year(), parsed.Month(), 1, 0, 0, 0, 0, time.Local)
+		}
+	}
+	return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.Local)
 }
 
 // ---- form view ----

@@ -101,6 +101,19 @@ step "数据表列表 gedit table list" go run ./cmd/gedit --library "$LIB" tabl
 step "数据表结构化输出 gedit table list --json" go run ./cmd/gedit --library "$LIB" --json table list 项目清单.csv
 step "数据表加行 gedit table add-row" go run ./cmd/gedit --library "$LIB" table add-row 项目清单.csv
 
+# --- 3b. 评论 CLI 往返（Markdown sidecar，与 GUI 同一份存储） --------------------
+echo "==> 评论 CLI 往返"
+step "评论新建 gedit comment add" go run ./cmd/gedit --library "$LIB" comment add 北京笔记.md --body "冒烟评论" --author smoke
+step "评论列表 gedit comment list --json" go run ./cmd/gedit --library "$LIB" --json comment list 北京笔记.md
+cid="$(go run ./cmd/gedit --library "$LIB" --json comment list 北京笔记.md | python3 -c 'import sys,json; t=json.load(sys.stdin)["threads"]; print(t[0]["id"] if t else "")')"
+[[ -n "$cid" ]] || fail_step "评论 CLI（未取到评论 id）"
+step "评论回复 gedit comment reply" go run ./cmd/gedit --library "$LIB" comment reply 北京笔记.md "$cid" --body "跟进" --author smoke
+step "评论解决 gedit comment resolve" go run ./cmd/gedit --library "$LIB" comment resolve 北京笔记.md "$cid"
+step "评论表情 gedit comment react" go run ./cmd/gedit --library "$LIB" comment react 北京笔记.md "$cid" 👍
+step "评论删除 gedit comment delete --yes" go run ./cmd/gedit --library "$LIB" comment delete 北京笔记.md "$cid" --yes
+comment_count="$(go run ./cmd/gedit --library "$LIB" --json comment list 北京笔记.md | python3 -c 'import sys,json; print(len(json.load(sys.stdin)["threads"]))')"
+[[ "$comment_count" == "0" ]] || fail_step "评论 CLI（删除后列表非空: $comment_count）"
+
 # --- 4. DocxXML AllBlocks 往返测试（用例名不存在时跳过并说明） -----------------
 
 echo "==> DocxXML AllBlocks 测试"
