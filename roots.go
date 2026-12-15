@@ -74,6 +74,14 @@ func (a *app) bootLibrary() {
 	a.filter()
 
 	a.restoreSession()
+	if a.pendingOpenRel != "" {
+		if f, ok := a.fileByRel(a.pendingOpenRel); ok {
+			a.nav = true
+			a.open(f)
+			a.nav = false
+		}
+		a.pendingOpenRel = ""
+	}
 	a.sessionLoaded = true
 	a.purgeExpiredTrash()
 	a.refreshTrash()

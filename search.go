@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -26,6 +27,12 @@ type searchHit struct {
 	File    library.File
 	Snippet string
 	Score   int
+	// Lines holds up to the first three matched source lines with their
+	// offsets; Total is the whole-document hit count and More the number of
+	// matched lines folded away past the visible three.
+	Lines []search.LineHit
+	Total int
+	More  int
 }
 
 const (
@@ -119,7 +126,20 @@ func (a *app) searchLibrary(query string) []searchHit {
 		if sn == "" {
 			sn = filepath.ToSlash(f.Rel)
 		}
-		hits = append(hits, searchHit{File: f, Snippet: sn, Score: score})
+		lineHits := search.GroupByLine(text, bodyHits)
+		more := 0
+		if len(lineHits) > 3 {
+			more = len(lineHits) - 3
+			lineHits = lineHits[:3]
+		}
+		hits = append(hits, searchHit{
+			File:    f,
+			Snippet: sn,
+			Score:   score,
+			Lines:   lineHits,
+			Total:   len(titleHits) + len(bodyHits),
+			More:    more,
+		})
 	}
 	sort.SliceStable(hits, func(i, j int) bool {
 		if hits[i].Score != hits[j].Score {
@@ -211,7 +231,19 @@ func (a *app) searchRow(c *ui.Context, h searchHit, i int) {
 		})
 		ui.Column(c).Grow(1).Gap(1).Children(func() {
 			ui.Text(c, h.File.Title).FontSize(12.5).MaxLines(1)
-			ui.Text(c, h.Snippet).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1)
+			ui.Row(c).WidthPercent(100).Gap(6).Children(func() {
+				detail := h.Snippet
+				if len(h.Lines) > 0 {
+					detail = h.Lines[0].LineText
+				}
+				ui.Text(c, detail).FontSize(10.5).TextColor(t.TextMuted).MaxLines(1).Grow(1)
+				if h.Total > 0 {
+					ui.Text(c, fmt.Sprintf("%d 处", h.Total)).FontSize(10).TextColor(t.TextMuted)
+				}
+				if h.More > 0 {
+					ui.Text(c, fmt.Sprintf("还有 %d 处", h.More)).FontSize(10).TextColor(t.TextMuted)
+				}
+			})
 		})
 	})
 }

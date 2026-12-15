@@ -1,15 +1,18 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gexiaosen/gedit/internal/docxml"
 	"github.com/gexiaosen/gedit/internal/library"
+	"github.com/gexiaosen/gedit/internal/recent"
 	"github.com/gexiaosen/gedit/internal/safety"
 	"github.com/gexiaosen/gedit/internal/search"
 )
@@ -335,16 +338,31 @@ func (c *cli) cmdNew(argv []string) int {
 
 // ---- search ----
 
-const searchHelp = `用法: gedit search <关键词> [--regex] [--pinyin]
+const searchHelp = `用法: gedit search <关键词> [--regex] [--pinyin] [--lines]
 
 在标题、路径、正文中搜索，忽略大小写。默认子串匹配（空格分词、全部词
 命中）；--regex 使用 Go 正则；--pinyin 让中文同时匹配全拼与首字母。
-输出: 相对路径: 摘要。
+--lines 输出逐行命中元信息：标题、文件名、相对路径、命中行号、命中行
+片段与字节偏移、命中总数；同一文件只列前 3 行，其余计入 more。
+输出: 相对路径: 摘要；--lines 时附带逐行明细。
 `
 
+type searchLineRow struct {
+	Line   int    `json:"line"`
+	Start  int    `json:"start"`
+	End    int    `json:"end"`
+	Text   string `json:"text"`
+	Marked string `json:"marked,omitempty"`
+}
+
 type searchRow struct {
-	Rel     string `json:"rel"`
-	Snippet string `json:"snippet"`
+	Rel     string          `json:"rel"`
+	Snippet string          `json:"snippet"`
+	Title   string          `json:"title,omitempty"`
+	Name    string          `json:"name,omitempty"`
+	Total   int             `json:"total,omitempty"`
+	Lines   []searchLineRow `json:"lines,omitempty"`
+	More    int             `json:"more,omitempty"`
 }
 
 func (c *cli) cmdSearch(argv []string) int {
@@ -355,7 +373,8 @@ func (c *cli) cmdSearch(argv []string) int {
 	fs := newFlagSet("search", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, searchHelp) })
 	useRegex := fs.Bool("regex", false, "按正则表达式搜索")
 	pinyin := fs.Bool("pinyin", false, "拼音搜索（暂未支持）")
-	if err := fs.Parse(reorderArgs(argv, []string{"regex", "pinyin"}, nil)); err != nil {
+	lines := fs.Bool("lines", false, "输出逐行命中元信息（行号、片段、偏移、总数）")
+	if err := fs.Parse(reorderArgs(argv, []string{"regex", "pinyin", "lines"}, nil)); err != nil {
 		return c.failUsage("解析 search 参数: %v", err)
 	}
 	args := fs.Args()
@@ -391,11 +410,81 @@ func (c *cli) cmdSearch(argv []string) int {
 		if line == "" {
 			line = summary(body, f.Title)
 		}
-		rows = append(rows, searchRow{Rel: f.Rel, Snippet: line})
+		row := searchRow{Rel: f.Rel, Snippet: line, Title: f.Title, Name: f.Name, Total: len(titleHits) + len(bodyHits)}
+		if *lines {
+			lineHits := search.GroupByLine(body, bodyHits)
+			row.More = 0
+			if len(lineHits) > 3 {
+				row.More = len(lineHits) - 3
+				lineHits = lineHits[:3]
+			}
+			for _, lh := range lineHits {
+				start, end := 0, 0
+				if len(lh.Offsets) > 0 {
+					start, end = lh.Offsets[0].Start, lh.Offsets[0].End
+				}
+				row.Lines = append(row.Lines, searchLineRow{
+					Line:   lh.Line + 1,
+					Start:  start,
+					End:    end,
+					Text:   lh.LineText,
+					Marked: search.Marked(lh, body),
+				})
+			}
+		}
+		rows = append(rows, row)
 		if !c.json {
 			fmt.Fprintf(c.stdout, "%s: %s\n", f.Rel, line)
+			if *lines {
+				for _, l := range row.Lines {
+					fmt.Fprintf(c.stdout, "  行%d: %s\n", l.Line, l.Text)
+				}
+				if row.More > 0 {
+					fmt.Fprintf(c.stdout, "  还有 %d 处\n", row.More)
+				}
+			}
 		}
 	}
 	c.emit(map[string]any{"items": rows})
+	return exitOK
+}
+
+// ---- recent ----
+
+const recentHelp = `用法: gedit recent [--json]
+
+列出最近打开的文档（跨库，最近 20 条，最新在前）。
+--json 输出数组，字段: id / title / library / path / openedAt（RFC3339）。
+纯文本输出: 标题	库名 · 相对路径 · 相对时间。
+`
+
+func (c *cli) cmdRecent(argv []string) int {
+	if helpWanted(argv) {
+		fmt.Fprint(c.stdout, recentHelp)
+		return exitOK
+	}
+	fs := newFlagSet("recent", c.stdout, c.stderr, func(w io.Writer) { fmt.Fprint(w, recentHelp) })
+	if err := fs.Parse(reorderArgs(argv, nil, nil)); err != nil {
+		return c.failUsage("解析 recent 参数: %v", err)
+	}
+	store := recent.Load(recent.DefaultPath())
+	if store.Entries == nil {
+		store.Entries = []recent.Entry{}
+	}
+	if c.json {
+		if err := json.NewEncoder(c.stdout).Encode(store.Entries); err != nil {
+			return c.failBusiness("输出 recent 失败: %v", err)
+		}
+		return exitOK
+	}
+	if len(store.Entries) == 0 {
+		fmt.Fprintln(c.stdout, "（还没有最近打开的文档）")
+		return exitOK
+	}
+	now := time.Now()
+	for _, e := range store.Entries {
+		fmt.Fprintf(c.stdout, "%s\t%s · %s · %s\n",
+			e.Title, filepath.Base(e.Library), e.Path, recent.RelativeTime(e.OpenedAt, now))
+	}
 	return exitOK
 }

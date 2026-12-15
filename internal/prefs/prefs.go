@@ -127,6 +127,10 @@ type Settings struct {
 	// VimClipboard shares the Vim yank/put register with the system
 	// clipboard; off keeps Vim's register inside the app only.
 	VimClipboard bool `json:"vimClipboard"`
+	// ChildPages renders the incoming-link "子页面" block at the end of a
+	// document and expands child pages under the sidebar tree node. It is on
+	// by default; turning it off hides both without dropping the links.
+	ChildPages bool `json:"childPages"`
 }
 
 // Default returns the factory settings.
@@ -143,6 +147,7 @@ func Default() Settings {
 		VersionMinIntervalSec: 0,
 		TrashRetentionDays:    DefaultTrashDays,
 		SpellLang:             DefaultSpellLang,
+		ChildPages:            true,
 	}
 }
 
@@ -180,6 +185,7 @@ type rawSettings struct {
 	SpellLang             *string  `json:"spellLang"`
 	VimKeys               *bool    `json:"vimKeys"`
 	VimClipboard          *bool    `json:"vimClipboard"`
+	ChildPages            *bool    `json:"childPages"`
 }
 
 // Load reads the settings file. A missing file, corrupt JSON, or an out of
@@ -249,6 +255,11 @@ func Load(root string) Settings {
 	if raw.VimClipboard != nil {
 		out.VimClipboard = *raw.VimClipboard
 	}
+	if raw.ChildPages != nil {
+		out.ChildPages = *raw.ChildPages
+	} else {
+		out.ChildPages = true
+	}
 	return out
 }
 
@@ -289,6 +300,7 @@ func (s Settings) Normalize() Settings {
 		SpellLang:             normalizeSpellLang(s.SpellLang),
 		VimKeys:               s.VimKeys,
 		VimClipboard:          s.VimClipboard,
+		ChildPages:            s.ChildPages,
 	}
 }
 

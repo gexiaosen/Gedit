@@ -50,6 +50,8 @@ func run(argv []string, stdout, stderr io.Writer) int {
 		return c.cmdSearch(args)
 	case "outline":
 		return c.cmdOutline(args)
+	case "recent":
+		return c.cmdRecent(args)
 	case "backlinks":
 		return c.cmdBacklinks(args)
 	case "tags":
@@ -142,6 +144,7 @@ func printHelp(w io.Writer) {
   search <关键词> [--regex] [--pinyin]
                                按标题 / 路径 / 正文搜索（忽略大小写）
   outline <相对路径>           按标题层级输出大纲（缩进 + 行号）
+  recent [--json]             列出最近打开的文档（跨库）；--json 输出 id/title/library/path/openedAt 数组
   backlinks <相对路径>         列出库内引用该文档的来源文档
   tags [--list] [相对路径]     读取文档标签；--list 汇总全库标签及计数
   props <相对路径>             读取文档 front matter（标签 / 别名 / 图标 / 封面 / 日期）
