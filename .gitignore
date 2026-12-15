@@ -11,3 +11,4 @@ screenshots/windows/*.log
 screenshots/windows/.*
 ._*
 .DS_Store
+/logo/
